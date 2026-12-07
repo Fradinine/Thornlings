@@ -11,9 +11,10 @@ let keys={},joy={x:0,z:0},pid=null;const stick=$('stick');function reset(){pid=n
 function message(t){$('notice').textContent=t;$('notice').hidden=false;noticeUntil=performance.now()+2200}
 function local(e){return innerHeight>innerWidth?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY}}
 function rectLocal(el){let r=el.getBoundingClientRect();return innerHeight>innerWidth?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.left,y:r.top,w:r.width,h:r.height}}
-function slot(e){let p=local(e),r=rectLocal(cells);return {x:Math.floor((p.x-r.x)/r.w*4),y:Math.floor((p.y-r.y)/r.h*3)}}
+function dragPoint(e){let p=local(e),offset=e.pointerType==='touch'?{x:36,y:48}:{x:0,y:0};return {x:p.x-offset.x,y:p.y-offset.y}}
+function slot(e){let p=dragPoint(e),r=rectLocal(cells);return {x:Math.floor((p.x-r.x)/r.w*4),y:Math.floor((p.y-r.y)/r.h*3)}}
 function drawPack(x=-99,y=-99){let i=s.drag,ok=i&&fits(s,i,x,y);Array.from(cells.children).forEach((c,k)=>{let a=k%4,b=Math.floor(k/4),p=s.pack.find(p=>a>=p.gx&&a<p.gx+p.w&&b>=p.gy&&b<p.gy+p.h);c.textContent=p?(a===p.gx&&b===p.gy?s.items[p.itemId].icon:'▪'):'';c.className='cell'+(i&&a>=x&&a<x+i.w&&b>=y&&b<y+i.h?(ok?' valid':' invalid'):'')})}
-function dragMove(e){let p=local(e);$('ghost').style.left=p.x+'px';$('ghost').style.top=p.y+'px';let q=slot(e);drawPack(q.x,q.y)}
+function dragMove(e){let p=dragPoint(e);$('ghost').style.left=p.x+'px';$('ghost').style.top=p.y+'px';let q=slot(e);drawPack(q.x,q.y)}
 function closeDrag(){dragId=null;$('pack').hidden=$('ghost').hidden=true}
 act.onpointerdown=e=>{if(dragId!==null)return;if(atExit(s)&&s.pack.length){if(interact(s))message('Loot deposited');else message('Wagon away — wait');return}let i=beginDrag(s);if(!i)return;dragId=e.pointerId;act.setPointerCapture(dragId);$('pack').hidden=$('ghost').hidden=false;$('ghost').textContent=i.icon;dragMove(e)};
 act.onpointermove=e=>{if(e.pointerId===dragId)dragMove(e)};
