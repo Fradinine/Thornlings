@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprite Rig Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a game-dev workbench, practical and crisp
+   IDEA: a sprite on a level tile, driven by one JSON script
+   PICTURE: the live animated sprite standing on a pixel ground strip
+   COLOUR and TYPE: charcoal bench, teal accent; Silkscreen titles, Rubik text
+   LAYOUT: stage + quick controls left, spec editor + export right; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eceeec,#121418);--panel:light-dark(#fff,#1b1e24);--line:light-dark(#d3d8d5,#2d313a);--ink:light-dark(#15171a,#e9ebee);--mute:light-dark(#5a6168,#9aa1ab);--acc:#13a89c;--acc-ink:light-dark(#0b6d65,#5fe0d4);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Silkscreen,monospace;font-weight:400;margin:0;line-height:1.1}
+button,select,input,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;padding:16px max(4vw,16px) 8px}
+header h1{font-size:28px}header p{margin:0;color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;padding:8px max(4vw,16px) 32px;max-width:1240px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stage{display:grid;place-items:center;background:#20242c;border-radius:8px;min-height:340px;overflow:hidden}
+.stage canvas{image-rendering:pixelated;display:block;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+label{font-size:13px;color:var(--mute);display:grid;gap:2px}
+select,input[type=number]{min-height:40px;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+button{min-height:40px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+button.go{background:var(--acc);border-color:var(--acc);color:#04201d}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-top:10px}.strip canvas{image-rendering:pixelated;background:#2a2f38;border-radius:4px;cursor:pointer;flex:none;border:2px solid transparent}
+.strip canvas.on{border-color:var(--acc)}
+h2{font-size:16px;margin-bottom:8px}
+textarea{width:100%;min-height:300px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:vertical}
+#msg{font-size:13px;min-height:20px;margin-top:6px;white-space:pre-wrap}#msg.bad{color:var(--bad)}#msg.ok{color:var(--acc-ink)}
+.sheet{margin-top:10px;max-height:260px;overflow:auto;background:#2a2f38;border-radius:6px}.sheet img{image-rendering:pixelated;display:block}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mute);font-size:14px}pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radius:6px}
+.note{font-size:13px;color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.pgrid button{padding:4px;display:grid;gap:4px;justify-items:center;font-size:13px;background:#2a2f38;color:#e9ebee;border-color:#3a404c}
+.pgrid canvas{image-rendering:pixelated;width:96px;height:96px}
+.wide{grid-column:1/-1}
+.sk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.sk{grid-template-columns:minmax(0,1fr)}}
+#skCv{width:100%;aspect-ratio:3/2;background:#20242c;border-radius:8px;touch-action:none;display:block;margin-top:8px;cursor:crosshair}
+.vb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04201d}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px;align-items:end}
+.xyz{display:flex;gap:4px}.xyz input{width:100%}
+input[type=text]{min-height:40px;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+label.chk{display:flex;align-items:center;gap:8px;min-height:40px;color:var(--ink)}label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+h3{font-size:14px;margin:16px 0 6px;font-weight:600}
+.plist{display:grid;gap:6px}.plist>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}.plist>div span{flex:1 1 140px}.plist button{min-height:36px;padding:2px 10px}
+.colrow label{display:flex;flex-direction:column;align-items:center;font-size:12px}
+input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+</style>
+<header><h1>Sprite Rig Studio</h1><p>Pixel-art characters from a 3D rig: every direction and animation from one JSON spec.</p></header>
+<main>
+<section class="card">
+  <div class="stage" id="stageBox"><canvas id="stage" width="48" height="64" aria-label="Animated sprite preview"></canvas></div>
+  <div class="row">
+    <label>Character<select id="preset"></select></label>
+    <label>Animation<select id="anim"></select></label>
+    <label>Direction<select id="dir"></select></label>
+    <label>Ground<select id="ground"><option value="grass">Grass</option><option value="stone">Stone</option><option value="night">Night</option><option value="none">None</option></select></label>
+    <button id="play" aria-pressed="true">Pause</button>
+  </div>
+  <label style="margin-top:8px">Frame <input type="range" id="scrub" min="0" max="7" value="0"></label>
+  <div class="strip" id="dirStrip" aria-label="All directions"></div>
+  <div class="strip" id="frameStrip" aria-label="Frames"></div>
+  <h2 style="margin-top:16px">Portraits</h2>
+  <p class="note">Close-up expressions for dialogue. Select one to save it as a PNG.</p>
+  <div class="pgrid" id="portraits"></div>
+</section>
+<section class="card">
+  <h2>Spec</h2>
+  <textarea id="spec" spellcheck="false" aria-label="Sprite spec JSON"></textarea>
+  <div class="row"><button class="go" id="apply">Apply spec</button><button id="fmt">Tidy JSON</button><button id="copySpec">Copy spec</button></div>
+  <div id="msg" role="status"></div>
+  <h2 style="margin-top:14px">Export</h2>
+  <div class="row">
+    <label>Scale<select id="scale"><option>1</option><option>2</option><option>4</option></select></label>
+    <button class="go" id="build">Build sprite sheet</button><button id="savePng" disabled>Save sheet PNG</button><button id="saveJson" disabled>Save sheet JSON</button><button id="saveFrame">Save frame PNG</button>
+  </div>
+  <p class="note" id="sheetInfo">The sheet has one row per animation and direction, one column per frame. The JSON uses the Aseprite format that Godot, Unity and Phaser importers read.</p>
+  <div class="sheet" id="sheetBox" hidden><img id="sheetImg" alt="Sprite sheet"></div>
+  <details><summary>Spec reference</summary><pre id="help"></pre></details>
+</section>
+<section class="card wide" id="skelCard">
+  <h2>Skeleton</h2>
+  <p class="note" id="skelNote"></p>
+  <div id="skelHuman" hidden><div class="row"><button class="go" id="newCreature">Start a new creature</button></div></div>
+  <div id="skelEd" hidden><div class="sk">
+    <div>
+      <div class="row" role="group" aria-label="Diagram view"><button class="vb" data-v="side" aria-pressed="true">Side</button><button class="vb" data-v="top" aria-pressed="false">Top</button><button class="vb" data-v="front" aria-pressed="false">Front</button></div>
+      <canvas id="skCv" aria-label="Skeleton diagram. Drag a round handle to move a joint, or a square handle to change a bone's length and direction."></canvas>
+      <p class="note">Tap a bone to select it. Drag the <b>round</b> handle to move its joint, the <b>square</b> handle to stretch or turn it. Mirrored bones are edited on one side and the other side copies them. The arrow points to the front.</p>
+    </div>
+    <div>
+      <div class="row"><label>Bone<select id="bSel"></select></label></div>
+      <div class="row"><button id="bAdd">Add child bone</button><button id="bLegs">Add leg pair here</button><button id="bDup">Duplicate</button><button id="bDel">Delete</button></div>
+      <div class="fgrid" id="bFields"></div>
+      <h3>Parts on this bone</h3>
+      <div class="plist" id="pList"></div>
+      <div class="row" id="pAdd"><button data-part="eyes">+ Eyes</button><button data-part="ears">+ Ears</button><button data-part="horns">+ Horns</button><button data-part="snout">+ Snout</button><button data-part="spikes">+ Spikes</button><button data-part="tuft">+ Tuft</button></div>
+      <h3>Creature</h3>
+      <div class="row"><label>Name<input type="text" id="cName"></label></div>
+      <div class="row colrow" id="colRow"></div>
+      <div class="row"><button id="blankCreature">New blank creature</button></div>
+    </div>
+  </div></div>
+</section>
+</main>
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), SR = window.SpriteRig;
+const DEFAULT = { character: 'braided-scout', view: { mode: '34', dirs: 8, size: [48, 64] }, animations: ['idle', 'walk', 'run', 'attack', 'hurt'] };
+let spec = DEFAULT, R = SR.resolve(spec), cache = new Map(), ver = 0, anim = 'walk', dirName = null, frame = 0, playing = true, last = 0, sheet = null, downloads = null;
+try { const s = localStorage.getItem('srs-spec'); if (s) { spec = JSON.parse(s); R = SR.resolve(spec); } } catch (e) {}
+function say(t, cls) { const m = $('msg'); m.textContent = t; m.className = cls || ''; }
+function frameOf(a, d, f) { const k = ver + '|' + a + '|' + d + '|' + f; let fr = cache.get(k); if (!fr) { fr = SR.renderFrame(R, { anim: a, dir: d, frame: f }); cache.set(k, fr); } return fr; }
+function toCanvas(fr, cv, k) { cv.width = fr.w * k; cv.height = fr.h * k; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const t = document.createElement('canvas'); t.width = fr.w; t.height = fr.h; t.getContext('2d').putImageData(new ImageData(fr.rgba, fr.w, fr.h), 0, 0); c.drawImage(t, 0, 0, fr.w * k, fr.h * k); }
+const GROUNDS = { grass: ['#3e6b34', '#4c7d3c', '#335a2c', '#2b2f38'], stone: ['#6a6a70', '#7a7a80', '#56565c', '#2b2f38'], night: ['#1c2438', '#24304a', '#151b2b', '#0e1220'] };
+function drawStage() {
+  const box = $('stageBox'), fr = frameOf(anim, dirName, frame), W = fr.w, H = fr.h, k = Math.max(2, Math.floor(Math.min((box.clientWidth - 16) / W, 420 / H)));
+  const cv = $('stage'); cv.width = W * k; cv.height = H * k; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const g = GROUNDS[$('ground').value];
+  c.fillStyle = g ? g[3] : '#20242c'; c.fillRect(0, 0, cv.width, cv.height);
+  if (g) { for (let y = H - 6; y < H; y++) for (let x = 0; x < W; x++) { const n = (x * 73 + y * 151) % 7; c.fillStyle = y === H - 6 ? g[2] : n === 0 ? g[1] : n === 1 ? g[2] : g[0]; c.fillRect(x * k, y * k, k, k); }
+    c.fillStyle = 'rgba(0,0,0,.28)'; for (let x = -Math.round(W * .22); x <= Math.round(W * .22); x++) c.fillRect((W / 2 + x) * k, (H - 4) * k, k, k * (Math.abs(x) < W * .14 ? 2 : 1)); }
+  const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(new ImageData(fr.rgba, W, H), 0, 0); c.drawImage(t, 0, 0, W * k, H * k);
+}
+function strips() {
+  const ds = SR.directions(R.view), a = R.anims[anim];
+  $('dirStrip').innerHTML = ''; ds.forEach(d => { const cv = document.createElement('canvas'); toCanvas(frameOf(anim, d[0], 0), cv, 1.5); cv.title = d[0]; cv.className = d[0] === dirName ? 'on' : '';
+    cv.tabIndex = 0; cv.onclick = cv.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; dirName = d[0]; $('dir').value = d[0]; strips(); }; $('dirStrip').append(cv); });
+  $('frameStrip').innerHTML = ''; for (let f = 0; f < a.frames; f++) { const cv = document.createElement('canvas'); toCanvas(frameOf(anim, dirName, f), cv, 1.5); cv.title = 'Frame ' + f; cv.className = f === frame && !playing ? 'on' : '';
+    cv.tabIndex = 0; cv.onclick = () => { setPlaying(false); frame = f; $('scrub').value = f; strips(); drawStage(); }; $('frameStrip').append(cv); }
+}
+function fillSelects() {
+  const ds = SR.directions(R.view); if (!ds.find(d => d[0] === dirName)) dirName = (ds[R.view.mode === 'side' ? 0 : 1] || ds[0])[0];
+  if (!R.anims[anim]) anim = Object.keys(R.anims)[0];
+  $('anim').innerHTML = Object.keys(R.anims).map(n => `<option>${n}</option>`).join(''); $('anim').value = anim;
+  $('dir').innerHTML = ds.map(d => `<option>${d[0]}</option>`).join(''); $('dir').value = dirName;
+  const a = R.anims[anim]; $('scrub').max = a.frames - 1; frame = Math.min(frame, a.frames - 1); $('scrub').value = frame;
+  const cur = typeof spec.character === 'string' ? spec.character : (spec.character && spec.character.preset) || '';
+  const ps = Object.keys(SR.presets), og = (lab, list) => `<optgroup label="${lab}">` + list.map(p => `<option value="${p}">${SR.presets[p].name}</option>`).join('') + '</optgroup>';
+  $('preset').innerHTML = og('People', ps.filter(p => SR.presets[p].rig !== 'creature')) + og('Creatures', ps.filter(p => SR.presets[p].rig === 'creature')) + (cur && SR.presets[cur] ? '' : `<option value="">Custom: ${esc(R.character.name || 'unnamed')}</option>`);
+  $('preset').value = SR.presets[cur] ? cur : '';
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]); }
+let pTimer = 0; function schedulePortraits() { clearTimeout(pTimer); pTimer = setTimeout(portraits, 250); }
+function setSpec(s, quiet, o = {}) {
+  if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { say('JSON error: ' + e.message, 'bad'); return ['JSON error: ' + e.message]; } }
+  const errs = SR.validate(s); if (errs.length) { say(errs.join('\n'), 'bad'); return errs; }
+  spec = s; R = SR.resolve(spec); ver++; cache.clear(); sheet = null; $('savePng').disabled = $('saveJson').disabled = true; $('sheetBox').hidden = true;
+  try { localStorage.setItem('srs-spec', JSON.stringify(spec)); } catch (e) {}
+  $('spec').value = JSON.stringify(spec, null, 2); fillSelects(); if (!o.light) { strips(); schedulePortraits(); } drawStage();
+  if (o.fromEditor) drawSkel(); else syncEditor();
+  if (!quiet) say('Applied: ' + R.character.name + ', ' + Object.keys(R.anims).length + ' animations, ' + SR.directions(R.view).length + ' directions.', 'ok');
+  return [];
+}
+function portraits() { const box = $('portraits'); box.innerHTML = '';
+  for (const e of Object.keys(SR.expressions)) { const b = document.createElement('button'), cv = document.createElement('canvas'); const fr = SR.renderPortrait(spec, { expr: e });
+    toCanvas(fr, cv, 1); b.append(cv, e); b.title = 'Save the ' + e + ' portrait';
+    b.onclick = async () => save(`${slug()}_portrait_${e}.png`, await pngBlob(fr.w, fr.h, fr.rgba, +$('scale').value)); box.append(b); } }
+function setPlaying(p) { playing = p; $('play').textContent = p ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', p); }
+function tick(ts) { const a = R.anims[anim]; if (playing && ts - last > 1000 / a.fps) { last = ts; frame = (frame + 1) % a.frames; $('scrub').value = frame; drawStage(); } requestAnimationFrame(tick); }
+function pngBlob(w, h, rgba, k) { const cv = document.createElement('canvas'); toCanvas({ w, h, rgba }, cv, k); return new Promise(r => cv.toBlob(r, 'image/png')); }
+async function save(name, data) { if (!downloads) { try { const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); say('Saved ' + name, 'ok'); } catch (e) { say('Could not save here. Right-click or long-press the sheet image to save it, or use Copy spec.', 'bad'); } return; }
+  try { await downloads.save({ filename: name, data }); say('Saved ' + name, 'ok'); } catch (e) { say(e.code === 'declined' ? 'Save cancelled.' : 'Could not save: ' + (e.message || e.code), 'bad'); } }
+const slug = () => (R.character.name || 'sprite').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function buildSheet() { const k = +$('scale').value; sheet = SR.renderSheet(R, { image: slug() + '_sheet.png' }); sheet.k = k;
+  const cv = document.createElement('canvas'); toCanvas(sheet, cv, k); $('sheetImg').src = cv.toDataURL('image/png'); $('sheetBox').hidden = false;
+  $('sheetInfo').textContent = `${sheet.w * k}×${sheet.h * k} px, ${sheet.json.frames.length} frames, ${sheet.json.meta.frameTags.length} rows (${sheet.json.meta.frameTags.map(t => t.name).join(', ')}).`;
+  $('savePng').disabled = $('saveJson').disabled = false; return sheet; }
+
+$('apply').onclick = () => setSpec($('spec').value);
+$('fmt').onclick = () => { try { $('spec').value = JSON.stringify(JSON.parse($('spec').value), null, 2); say(''); } catch (e) { say('JSON error: ' + e.message, 'bad'); } };
+$('copySpec').onclick = async () => { try { await navigator.clipboard.writeText($('spec').value); say('Spec copied.', 'ok'); } catch (e) { say('Copy blocked here. Select the text and copy it.', 'bad'); } };
+$('preset').onchange = () => { const p = $('preset').value; if (!p) return; const s = JSON.parse(JSON.stringify(spec)), pr = SR.presets[p], isC = pr.rig === 'creature', wasC = R.character.rig === 'creature';
+  s.character = p; s.view = Object.assign({}, s.view, { size: isC ? (pr.size || [64, 48]) : wasC ? [48, 64] : ((s.view || {}).size || [48, 64]) });
+  if (isC !== wasC) delete s.animations; setSpec(s); };
+$('anim').onchange = () => { anim = $('anim').value; frame = 0; fillSelects(); strips(); drawStage(); };
+$('dir').onchange = () => { dirName = $('dir').value; strips(); drawStage(); };
+$('ground').onchange = drawStage;
+$('play').onclick = () => { setPlaying(!playing); strips(); };
+$('scrub').oninput = () => { setPlaying(false); frame = +$('scrub').value; strips(); drawStage(); };
+$('build').onclick = () => { say('Rendering…'); setTimeout(() => { buildSheet(); say('Sheet ready.', 'ok'); }, 20); };
+$('savePng').onclick = async () => sheet && save(slug() + '_sheet.png', await pngBlob(sheet.w, sheet.h, sheet.rgba, sheet.k));
+$('saveJson').onclick = () => { if (!sheet) return; const j = JSON.parse(JSON.stringify(sheet.json)); if (sheet.k > 1) { j.frames.forEach(f => { for (const o of [f.frame, f.spriteSourceSize, f.sourceSize]) for (const key in o) o[key] *= sheet.k; }); j.meta.size.w *= sheet.k; j.meta.size.h *= sheet.k; j.meta.scale = String(sheet.k); }
+  save(slug() + '_sheet.json', JSON.stringify(j, null, 1)); };
+$('saveFrame').onclick = async () => { const fr = frameOf(anim, dirName, frame); save(`${slug()}_${anim}_${dirName}_${frame}.png`, await pngBlob(fr.w, fr.h, fr.rgba, +$('scale').value)); };
+$('help').textContent = SR.help;
+new ResizeObserver(drawStage).observe($('stageBox'));
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+
+/* ---------- skeleton editor ---------- */
+let ed = null, selB = null, skView = 'side', drag = null, skTimer = 0, skMap = null;
+const deep = o => JSON.parse(JSON.stringify(o)), r1 = v => Math.round(v * 10) / 10;
+const v3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], scl = (a, s) => a.map(x => x * s);
+const segOf = b => Array.isArray(b.seg) && b.seg.length === 3 ? b.seg.map(Number) : [0, -4, 0];
+const radOf = b => Array.isArray(b.r) ? Math.max(...b.r.map(Number)) : (+b.r || 2);
+const bone = () => ed && ed.bones.find(b => b.name === selB);
+const byName = n => ed.bones.find(b => b.name === n);
+const parentSeg = b => { const p = b.parent && byName(b.parent); return p ? segOf(p).slice() : [0, 0, 0]; };
+const isDesc = (n, anc) => { let p = byName(n), g = 0; while (p && p.parent && g++ < 64) { if (p.parent === anc) return true; p = byName(p.parent); } return false; };
+const uniq = base => { let i = 1, n = base; while (ed.bones.some(b => b.name === n)) n = base + (++i); return n; };
+const MATS = () => Object.keys(Object.assign({}, SR.creatureBase.colors, ed.colors || {})).concat(['eye']);
+function syncEditor() {
+  const isC = R.character.rig === 'creature';
+  $('skelEd').hidden = !isC; $('skelHuman').hidden = isC;
+  $('skelNote').textContent = isC ? 'Every bone moves by its role: legs step, tails and spines wave, wings fold and flap, jaws and pincers bite. So walk, run, attack and hurt work on any creature you build.'
+    : 'People use the built-in humanoid skeleton. Pick an animal under Character, or start a creature of your own.';
+  if (!isC) { ed = null; return; }
+  ed = deep(R.character); if (!bone()) selB = (ed.bones.find(b => !b.parent) || ed.bones[0] || {}).name;
+  renderEditor();
+}
+function renderEditor() { fillBoneSel(); renderFields(); renderParts(); renderColours(); drawSkel(); }
+function fillBoneSel() {
+  const depth = b => { let d = 0, p = b; while (p && p.parent && d < 40) { p = byName(p.parent); d++; } return d; };
+  const order = [], walk = n => { ed.bones.filter(b => (b.parent || null) === n).forEach(b => { order.push(b); walk(b.name); }); };
+  walk(null); ed.bones.forEach(b => { if (!order.includes(b)) order.push(b); });
+  $('bSel').innerHTML = order.map(b => `<option value="${esc(b.name)}">${' '.repeat(depth(b))}${esc(b.name)}${b.mirror ? ' (L+R)' : ''} · ${esc(b.role || 'none')}</option>`).join('');
+  $('bSel').value = selB || '';
+}
+function renderFields() {
+  const b = bone(), F = $('bFields'); if (!b) { F.innerHTML = ''; return; }
+  const opt = (arr, v) => arr.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const others = ed.bones.filter(x => x.name !== b.name && !isDesc(x.name, b.name)).map(x => x.name);
+  const shp = b.shape || 'cap', nr = shp === 'ell' || shp === 'box' ? 3 : shp === 'sph' ? 1 : shp === 'none' ? 0 : 2, r = Array.isArray(b.r) ? b.r : [b.r ?? 2, b.r ?? 1.6];
+  const n3 = (k, v, ph) => `<div class="xyz">${[0,1,2].map(i => `<input type="number" step="0.5" data-k="${k}" data-i="${i}" value="${v ? v[i] : ''}" placeholder="${ph ? ph[i] : ''}" aria-label="${k} ${'xyz'[i]}">`).join('')}</div>`;
+  const rl = shp === 'ell' || shp === 'box' ? 'Size x y z' : shp === 'sph' ? 'Radius' : 'Thickness start, end';
+  F.innerHTML = `<label>Name<input type="text" data-f="name" value="${esc(b.name)}"></label>
+    <label>Attached to<select data-f="parent"><option value="">Nothing (root)</option>${opt(others, b.parent || '')}</select></label>
+    <label>Role (how it moves)<select data-f="role">${opt(SR.roles, b.role || 'none')}</select></label>
+    <label>Shape<select data-f="shape">${opt(SR.boneShapes, shp)}</select></label>
+    <label>Colour<select data-f="mat">${opt(MATS(), b.mat || 'body')}</select></label>
+    <label class="chk"><input type="checkbox" data-f="mirror"${b.mirror ? ' checked' : ''}> Mirror left and right</label>
+    <label>Joint position x y z${n3('at', b.at, parentSeg(b))}</label>
+    <label>Bone length and direction${n3('seg', segOf(b))}</label>
+    ${nr ? `<label>${rl}<div class="xyz">${[...Array(nr)].map((_, i) => `<input type="number" step="0.1" min="0.1" data-k="r" data-i="${i}" value="${r[i] ?? r[0]}" aria-label="${rl} ${i + 1}">`).join('')}</div></label>` : ''}
+    <label>Step timing 0 to 1<input type="number" step="0.05" min="0" max="1" data-f="phase" value="${b.phase ?? 0}"></label>
+    <label>Motion amount<input type="number" step="0.1" min="0" data-f="amp" value="${b.amp ?? 1}"></label>
+    <label>Folds<select data-f="bend"><option value="1">Normal way</option><option value="-1"${+b.bend === -1 ? ' selected' : ''}>Reversed</option></select></label>
+    <label>Pattern<select data-f="pattern">${opt(['none','stripes','spots'], b.pattern || 'none')}</select></label>
+    <label>Pattern colour<select data-f="patternMat">${opt(MATS(), b.patternMat || 'dark')}</select></label>
+    <label class="chk"><input type="checkbox" data-f="belly"${b.belly ? ' checked' : ''}> Lighter belly</label>`;
+}
+function onField(el, full) {
+  const b = bone(); if (!b) return;
+  if (el.dataset.k) { const k = el.dataset.k, i = +el.dataset.i, v = parseFloat(el.value);
+    if (k === 'r') { if (!isFinite(v)) return; const rr = Array.isArray(b.r) ? b.r.slice() : [b.r ?? 2, b.r ?? 1.6]; rr[i] = Math.max(.1, v); b.r = rr; }
+    else if (k === 'at' && el.value === '' && [...$('bFields').querySelectorAll('[data-k=at]')].every(x => x.value === '')) delete b.at;
+    else { if (!isFinite(v)) return; const cur = Array.isArray(b[k]) ? b[k].slice() : (k === 'at' ? parentSeg(b) : segOf(b)); cur[i] = v; b[k] = cur; } }
+  else { const f = el.dataset.f; let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (f === 'name') { v = v.trim().replace(/[^A-Za-z0-9_-]/g, '');
+      if (!v || ed.bones.some(x => x !== b && x.name === v)) { say('Each bone needs its own name, using letters and numbers.', 'bad'); el.value = b.name; return; }
+      ed.bones.forEach(x => { if (x.parent === b.name) x.parent = v; }); b.name = v; selB = v; }
+    else if (f === 'parent') { if (v) b.parent = v; else { if (ed.bones.some(x => x !== b && !x.parent)) { say('Only one bone can be the root. Attach this bone to another one.', 'bad'); el.value = b.parent || ''; return; } delete b.parent; } }
+    else if (f === 'phase' || f === 'amp') { const n = parseFloat(v); if (!isFinite(n)) return; b[f] = n; }
+    else if (f === 'bend') { if (+v === 1) delete b.bend; else b.bend = -1; }
+    else if (f === 'mirror' || f === 'belly') { if (v) b[f] = true; else delete b[f];
+      if (f === 'mirror' && v && b.at && Math.abs(b.at[0]) < .5) say('Tip: move a mirrored bone off the middle (joint x) so its two copies separate.', 'ok'); }
+    else b[f] = v;
+    if (['name','parent','mirror','role'].includes(f)) fillBoneSel(); if (['shape','parent'].includes(f)) renderFields(); }
+  schedule(full);
+}
+function schedule(full) { drawSkel(); clearTimeout(skTimer); skTimer = setTimeout(() => commit(false), full ? 0 : 300); }
+function commit(light) {
+  const s = deep(spec); s.character = deep(ed);
+  if (Array.isArray(s.animations)) { s.animations = s.animations.filter(a => typeof a !== 'string' || SR.creatureAnims[a]); if (!s.animations.length) delete s.animations; }
+  const errs = setSpec(s, true, { fromEditor: true, light });
+  if (!errs.length && !light) say('Skeleton updated: ' + ed.bones.length + ' bones.', 'ok');
+}
+function renderParts() {
+  const b = bone(), L = $('pList'); if (!b) { L.innerHTML = ''; return; }
+  const ps = b.parts || [], nm = { sph:'ball', ell:'oval', cap:'capsule', cone:'cone', box:'box' };
+  L.innerHTML = ps.length ? ps.map((p, i) => `<div><span>${esc(nm[p.shape] || p.shape)} · ${esc(p.mat || (p.color ? p.color : 'body'))}${p.mirror ? ' · pair' : ''}</span>
+    <button data-pi="${i}" data-op="up">Bigger</button><button data-pi="${i}" data-op="down">Smaller</button><button data-pi="${i}" data-op="del">Remove</button></div>`).join('')
+    : '<p class="note" style="margin:0">None yet. Add eyes, ears, horns and more below.</p>';
+}
+function scalePart(p, k) { for (const key of ['r','r1','r2','ra','rb']) if (p[key] != null) p[key] = Array.isArray(p[key]) ? p[key].map(x => r1(x * k * 100) / 100) : Math.round(p[key] * k * 100) / 100;
+  if (p.shape === 'box' && Array.isArray(p.b)) p.b = p.b.map(x => x * k); if ((p.shape === 'cap' || p.shape === 'cone') && p.a && p.b) p.b = v3(p.a, scl(sub(p.b, p.a), k)).map(x => Math.round(x * 100) / 100); }
+function addPart(kind) {
+  const b = bone(); if (!b) return; const pr = radOf(b), sg = segOf(b), mid = scl(sg, .5), R2 = x => Math.round(x * 100) / 100, P = a => a.map(R2), parts = b.parts || (b.parts = []);
+  if (kind === 'eyes') parts.push({ shape:'sph', c:P(v3(mid, [pr*.42, pr*.32, pr*.4])), r:R2(Math.max(.35, pr*.17)), mat:'eye', mirror:true });
+  if (kind === 'ears') parts.push({ shape:'sph', c:P(v3(mid, [pr*.62, pr*.85, -pr*.15])), r:R2(pr*.3), mat:b.mat || 'body', mirror:true });
+  if (kind === 'horns') { const a = v3(mid, [pr*.4, pr*.75, 0]); parts.push({ shape:'cone', a:P(a), b:P(v3(a, [pr*.35, pr*1.2, -pr*.4])), ra:R2(pr*.22), rb:.05, mat:'horn', mirror:true }); }
+  if (kind === 'snout') { const a = v3(sg, [0, -pr*.3, 0]), e = v3(a, [0, -pr*.1, pr*1.1]); parts.push({ shape:'cap', a:P(a), b:P(e), r1:R2(pr*.55), r2:R2(pr*.42), mat:'belly' }, { shape:'sph', c:P(v3(e, [0, .1, pr*.4])), r:R2(pr*.2), mat:'dark', snap:true }); }
+  if (kind === 'spikes') for (let i = 0; i < 3; i++) { const a = v3(scl(sg, .2 + .3*i), [0, pr*.75, 0]); parts.push({ shape:'cone', a:P(a), b:P(v3(a, [0, pr*.8, -pr*.3])), ra:R2(pr*.25), rb:.05, mat:'horn' }); }
+  if (kind === 'tuft') parts.push({ shape:'sph', c:P(sg), r:R2(pr*1.3), mat:'accent' });
+  renderParts(); schedule(true);
+}
+function renderColours() {
+  const col = Object.assign({}, SR.creatureBase.colors, ed.colors || {});
+  $('colRow').innerHTML = Object.keys(col).map(k => `<label>${k}<input type="color" data-c="${k}" value="${col[k]}"></label>`).join('')
+    + `<label>eyes<input type="color" data-c="@eyes" value="${ed.eyes || '#141010'}"></label><label>outline<input type="color" data-c="@outline" value="${ed.outline || '#1a1418'}"></label>`;
+  $('cName').value = ed.name || '';
+}
+function addLegPair() {
+  const b = bone(); if (!b) return; const pr = radOf(b), mid = scl(segOf(b), .5), base = uniq('leg');
+  const n = ed.bones.filter(x => x.role === 'leg' && x.mirror && x.parent === b.name).length, ph = [0, .25, .5, .75][n % 4], R1 = x => r1(Math.max(.2, x));
+  ed.bones.push({ name: base, parent: b.name, role: 'leg', mirror: true, phase: ph, at: [r1(Math.max(1, pr*.6)), r1(-pr*.35), r1(mid[2])], seg: [0, r1(-pr*1.2), 0], r: [R1(pr*.42), R1(pr*.35)], mat: b.mat || 'body' },
+    { name: base + 'Shin', parent: base, role: 'leg', seg: [0, r1(-pr*1.1), .2], r: [R1(pr*.34), R1(pr*.3)], mat: b.mat || 'body' },
+    { name: base + 'Foot', parent: base + 'Shin', role: 'foot', seg: [0, -.2, r1(Math.max(.6, pr*.45))], r: [R1(pr*.32), R1(pr*.28)], mat: 'accent' });
+  selB = base; renderEditor(); schedule(true);
+}
+function addChild() {
+  const b = bone(); if (!b) return; const sg = segOf(b), L = Math.hypot(...sg) || 1, pr = radOf(b), name = uniq('bone');
+  ed.bones.push({ name, parent: b.name, role: 'none', seg: sg.map(x => r1(x / L * Math.max(2, L * .6))), r: [r1(Math.max(.3, pr*.6)), r1(Math.max(.2, pr*.45))], mat: b.mat || 'body' });
+  selB = name; renderEditor(); schedule(true);
+}
+function dupBone() {
+  const b = bone(); if (!b) return; if (!b.parent) { say('The root bone cannot be duplicated. Duplicate one of its children instead.', 'bad'); return; }
+  const sub = ed.bones.filter(x => x === b || isDesc(x.name, b.name)), map = {};
+  sub.forEach(x => { map[x.name] = uniq(x.name.replace(/\d+$/, '') + '2'); ed.bones.push({ name: map[x.name] }); });
+  sub.forEach(x => { const c = deep(x); c.name = map[x.name]; if (map[x.parent]) c.parent = map[x.parent]; if (x === b) c.at = v3(b.at || parentSeg(b), [0, 0, -Math.max(1, r1(radOf(b) * 2))]).map(r1);
+    const i = ed.bones.findIndex(y => y.name === c.name); ed.bones[i] = c; });
+  selB = map[b.name]; renderEditor(); schedule(true);
+}
+function delBone() {
+  const b = bone(); if (!b) return; if (!b.parent) { say('The root bone holds everything else, so it cannot be deleted.', 'bad'); return; }
+  const kill = new Set(ed.bones.filter(x => x === b || isDesc(x.name, b.name)).map(x => x.name));
+  ed.bones = ed.bones.filter(x => !kill.has(x.name)); selB = b.parent; renderEditor(); schedule(true);
+  say('Deleted ' + kill.size + ' bone' + (kill.size > 1 ? 's' : '') + '.', 'ok');
+}
+function blankCreature() {
+  const c = { rig: 'creature', name: 'New creature', colors: deep(SR.creatureBase.colors), eyes: '#141010', outline: '#1a1418',
+    bones: [ { name: 'body', role: 'spine', at: [0, 8, -5], seg: [0, 0, 10], r: [4, 4.4], belly: true },
+             { name: 'head', parent: 'body', role: 'head', at: [0, 3, 13], seg: [0, 0, 2.5], r: [3.2, 2.6], parts: [{ shape: 'sph', c: [1.4, 1, 2.6], r: .55, mat: 'eye', mirror: true }] } ] };
+  const s = deep(spec); s.character = c; s.view = Object.assign({}, s.view, { size: [64, 48] }); delete s.animations; selB = 'body'; setSpec(s);
+  say('Blank creature ready: a body and a head. Select the body and use "Add leg pair here" to give it legs.', 'ok');
+}
+/* diagram */
+const proj = p => skView === 'side' ? [p[2], p[1]] : skView === 'top' ? [p[0], p[2]] : [p[0], p[1]];
+function drawSkel() {
+  if (!ed || $('skelEd').hidden) return; const cv = $('skCv'), dpr = window.devicePixelRatio || 1, Wc = cv.clientWidth || 480, Hc = Math.round(Wc * 2 / 3);
+  cv.width = Wc * dpr; cv.height = Hc * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#20242c'; c.fillRect(0, 0, Wc, Hc);
+  let CR; try { CR = SR.creatureRig(ed); } catch (e) { return; }
+  const raw = p => sub(p, CR.shift); /* un-centred positions stay put while you drag */
+  if (!drag || !skMap) { let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; const ext = (p, r = 0) => { const [u, v] = proj(raw(p)); u0 = Math.min(u0, u - r); u1 = Math.max(u1, u + r); v0 = Math.min(v0, v - r); v1 = Math.max(v1, v + r); };
+    CR.blobs.forEach(o => ext(o.c, o.r)); CR.bones.forEach(b => { ext(b.wp); ext(v3(b.wp, segOf(b))); });
+    const k = Math.min((Wc - 48) / (u1 - u0 || 1), (Hc - 48) / (v1 - v0 || 1)); skMap = { k, ox: Wc / 2 - (u0 + u1) / 2 * k, oy: Hc / 2 + (v0 + v1) / 2 * k }; }
+  const { k, ox, oy } = skMap, S = p => { const [u, v] = proj(raw(p)); return [ox + u * k, oy - v * k]; }; skMap.S = S; skMap.CR = CR;
+  if (skView !== 'top') { const g = oy + CR.shift[1] * k; c.strokeStyle = '#4a5060'; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(0, g); c.lineTo(Wc, g); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#7a8090'; c.font = '12px Rubik, sans-serif'; c.fillText('ground', 8, g - 5); }
+  const col = Object.assign({}, SR.creatureBase.colors, ed.colors || {}), di = skView === 'side' ? 0 : skView === 'top' ? 1 : 2;
+  CR.blobs.slice().sort((a, b) => a.c[di] - b.c[di]).forEach(o => { const [x, y] = S(o.c); c.globalAlpha = o.mat === 'eye' ? .9 : .45;
+    c.fillStyle = o.mat === 'eye' ? (ed.eyes || '#141010') : o.mat.startsWith('col#') ? o.mat.slice(3) : (col[o.mat] || col.body); c.beginPath(); c.arc(x, y, Math.max(1.5, o.r * k), 0, 7); c.fill(); });
+  c.globalAlpha = 1;
+  for (const b of CR.bones) { const a = S(b.wp), t = S(v3(b.wp, segOf(b))), on = b.src === selB;
+    c.strokeStyle = on ? '#5fe0d4' : b.mir ? 'rgba(233,235,238,.28)' : 'rgba(233,235,238,.85)'; c.lineWidth = on ? 3 : 1.5;
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(t[0], t[1]); c.stroke(); c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(a[0], a[1], on ? 3 : 2.5, 0, 7); c.fill(); }
+  const sb = CR.bones.find(b => b.src === selB && !b.mir);
+  if (sb) { const a = S(sb.wp), t = S(v3(sb.wp, segOf(sb)));
+    if (sb.parent) { c.fillStyle = '#13a89c'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(a[0], a[1], 8, 0, 7); c.fill(); c.stroke(); }
+    c.fillStyle = '#f0c85a'; c.strokeStyle = '#fff'; c.fillRect(t[0] - 6, t[1] - 6, 12, 12); c.strokeRect(t[0] - 6, t[1] - 6, 12, 12);
+    c.fillStyle = '#e9ebee'; c.font = '600 13px Rubik, sans-serif'; c.fillText(selB, t[0] + 10, t[1] - 8); }
+  /* front arrow */
+  c.strokeStyle = c.fillStyle = '#9aa1ab'; c.lineWidth = 2; c.font = '12px Rubik, sans-serif';
+  if (skView === 'side') { c.beginPath(); c.moveTo(Wc - 70, 18); c.lineTo(Wc - 20, 18); c.lineTo(Wc - 28, 12); c.moveTo(Wc - 20, 18); c.lineTo(Wc - 28, 24); c.stroke(); c.fillText('front', Wc - 70, 36); }
+  else if (skView === 'top') { c.beginPath(); c.moveTo(Wc - 24, 60); c.lineTo(Wc - 24, 14); c.lineTo(Wc - 30, 22); c.moveTo(Wc - 24, 14); c.lineTo(Wc - 18, 22); c.stroke(); c.fillText('front', Wc - 60, 30); }
+  else c.fillText('facing you', Wc - 76, 20);
+}
+function skPt(e) { const r = $('skCv').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+$('skCv').onpointerdown = e => {
+  if (!skMap || !skMap.CR) return; const p = skPt(e), S = skMap.S, list = skMap.CR.bones.filter(b => !b.mir), d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const sel = list.find(b => b.src === selB); let hit = null;
+  for (const b of [sel, ...list]) { if (!b) continue; const a = S(b.wp), t = S(v3(b.wp, segOf(b)));
+    if (d2(t, p) < 14) { hit = { b, kind: 'seg' }; break; } if (b.parent && d2(a, p) < 14) { hit = { b, kind: 'at' }; break; } }
+  if (!hit) { let md = 12; for (const b of list) { const a = S(b.wp), t = S(v3(b.wp, segOf(b))), ab = [t[0] - a[0], t[1] - a[1]], L2 = ab[0] ** 2 + ab[1] ** 2 || 1;
+      const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / L2)), d = d2(p, [a[0] + ab[0] * u, a[1] + ab[1] * u]); if (d < md) { md = d; hit = { b, kind: null }; } } }
+  if (!hit) return;
+  selB = hit.b.src; const src = bone();
+  if (hit.kind && src) { drag = { kind: hit.kind, src, x0: p[0], y0: p[1], start: (hit.kind === 'at' ? (src.at || parentSeg(src)) : segOf(src)).slice(), t: 0 }; $('skCv').setPointerCapture(e.pointerId); }
+  fillBoneSel(); renderFields(); renderParts(); drawSkel();
+};
+$('skCv').onpointermove = e => { if (!drag) return; const p = skPt(e), du = (p[0] - drag.x0) / skMap.k, dv = -(p[1] - drag.y0) / skMap.k, v = drag.start.slice();
+  if (skView === 'side') { v[2] += du; v[1] += dv; } else if (skView === 'top') { v[0] += du; v[2] += dv; } else { v[0] += du; v[1] += dv; }
+  drag.src[drag.kind] = v.map(r1); drawSkel(); if (!drag.t) drag.t = setTimeout(() => { if (drag) { drag.t = 0; commit(true); } }, 110); };
+$('skCv').onpointerup = $('skCv').onpointercancel = () => { if (!drag) return; clearTimeout(drag.t); drag = null; skMap = null; renderFields(); commit(false); };
+document.querySelectorAll('.vb').forEach(btn => btn.onclick = () => { skView = btn.dataset.v; document.querySelectorAll('.vb').forEach(x => x.setAttribute('aria-pressed', x === btn)); skMap = null; drawSkel(); });
+$('bSel').onchange = () => { selB = $('bSel').value; renderFields(); renderParts(); drawSkel(); };
+$('bFields').addEventListener('change', e => onField(e.target, true));
+$('bFields').addEventListener('input', e => { if (e.target.type === 'number') onField(e.target, false); });
+$('pList').onclick = e => { const t = e.target.closest('button'), b = bone(); if (!t || !b) return; const i = +t.dataset.pi;
+  if (t.dataset.op === 'del') b.parts.splice(i, 1); else scalePart(b.parts[i], t.dataset.op === 'up' ? 1.2 : 1 / 1.2); renderParts(); schedule(true); };
+$('pAdd').onclick = e => { const t = e.target.closest('button'); if (t) addPart(t.dataset.part); };
+$('colRow').addEventListener('input', e => { const k = e.target.dataset.c; if (!k) return; if (k[0] === '@') ed[k.slice(1)] = e.target.value; else { ed.colors = ed.colors || {}; ed.colors[k] = e.target.value; } schedule(false); });
+$('cName').onchange = () => { ed.name = $('cName').value.trim() || 'Creature'; schedule(true); };
+$('bAdd').onclick = addChild; $('bLegs').onclick = addLegPair; $('bDup').onclick = dupBone; $('bDel').onclick = delBone;
+$('blankCreature').onclick = blankCreature; $('newCreature').onclick = blankCreature;
+new ResizeObserver(() => { if (!drag) { skMap = null; drawSkel(); } }).observe($('skCv'));
+
+/* API for scripted use: window.studio */
+window.studio = {
+  setSpec: s => setSpec(s), getSpec: () => JSON.parse(JSON.stringify(spec)), resolved: () => R,
+  show: (o = {}) => { if (o.anim) anim = o.anim; if (o.dir) dirName = o.dir; if (o.frame != null) { frame = o.frame; setPlaying(false); } fillSelects(); strips(); drawStage(); return { anim, dir: dirName, frame }; },
+  ascii: (o = {}) => SR.ascii(frameOf(o.anim || anim, o.dir || dirName, o.frame != null ? o.frame : frame)),
+  frameDataURL: (o = {}) => { const cv = document.createElement('canvas'); toCanvas(frameOf(o.anim || anim, o.dir || dirName, o.frame != null ? o.frame : frame), cv, o.scale || 1); return cv.toDataURL('image/png'); },
+  sheet: (scale = 1) => { $('scale').value = String(scale); const s = buildSheet(); return { w: s.w * scale, h: s.h * scale, frames: s.json.frames.length, tags: s.json.meta.frameTags.map(t => t.name) }; },
+  portrait: (expr = 'neutral', o = {}) => { const fr = SR.renderPortrait(spec, Object.assign({ expr }, o)); const cv = document.createElement('canvas'); toCanvas(fr, cv, o.scale || 1); return cv.toDataURL('image/png'); },
+  sheetJSON: () => sheet && sheet.json, help: SR.help, SpriteRig: SR,
+};
+setSpec(spec, true); requestAnimationFrame(tick);
+}
+</script>
+</body></html>

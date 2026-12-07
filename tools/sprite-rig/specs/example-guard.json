@@ -1,0 +1,5 @@
+{
+  "character": { "preset": "old-hunter", "name": "Village guard" },
+  "view": { "mode": "top", "dirs": 4, "size": [32, 32] },
+  "animations": ["idle", "walk", "run"]
+}

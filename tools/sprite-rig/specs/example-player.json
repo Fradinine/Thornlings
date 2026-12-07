@@ -1,0 +1,5 @@
+{
+  "character": { "preset": "braided-scout", "name": "Thornling thief" },
+  "view": { "mode": "top", "dirs": 4, "size": [32, 32] },
+  "animations": ["idle", "walk", "run"]
+}
