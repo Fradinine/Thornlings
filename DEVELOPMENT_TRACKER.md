@@ -1,0 +1,235 @@
+# Thornlings — Development Tracker backup
+
+Source: https://docs.google.com/document/d/1_FH0RALmfOXos2s3qLec_KabOmrPW4uJkXycvUsRzJc
+
+Full tracker text snapshot, with latest implementation update appended. Earlier entries are retained for history.
+
+# Thornlings | Development Tracker
+
+Living project checklist • Updated December 7, 2026
+
+## Project vision
+
+Create a single-player real-time isometric woodland stealth roguelite for mobile and PC. Scout human settlements, deploy tiny Thornlings, steal valuables, rescue recruits and return to camp. Each village is one run targeting 30+ minutes; each house is a biome and each room a challenge. Richer, more secure villages are higher difficulty runs with greater risk and rewards. Successful runs end with surviving Thornlings warm and happy beneath their thorn bush through winter. Landscape analog controls; whimsical woodland art; cozy and mischievous atmosphere. The three-house canvas prototype is a technical test, not the final run structure.
+
+## Current milestone: mobile prototype
+
+Source: v0.3 committed. Last reported live version: v0.2. Deployment of v0.3 is not verified. Priority: resolve publishing and test controls on a physical phone before expanding scope.
+
+Repository: https://github.com/Fradinine/Thornlings
+
+Play: https://fradinine.github.io/Thornlings/
+
+Original plan: https://docs.google.com/document/d/1ijj9Diftj8Ee-bqcThdPz267WfFSRrRSYdoB35SDg98/edit
+
+Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
+
+## Master development checklist
+
+☑ = completed setup or accepted task; ◐ = implemented/drafted but incomplete or awaiting validation; ☐ = pending. Do not mark complete solely because code was committed.
+
+### Phase 1 — Foundation
+
+☑ T01 | Shared workspace and GitHub access — ChatGPT
+
+☑ T02 | Initial design and development plan — ChatGPT
+
+◐ T03 | Canvas prototype implemented; modular Three.js foundation and Godot portability pending
+
+◐ T04 | Mobile input and keyboard — v0.3 analog joystick and landscape prompt; phone test pending
+
+◐ T05 | Movement and collision — basic logic tested; full playtest pending
+
+◐ T06 | First house map — treasure reachability tested; design polish pending
+
+### Phase 2 — Core stealth loop
+
+◐ T07 | Enemy patrols and navigation — implemented; stuck-guard and pursuit testing pending
+
+◐ T08 | Vision, hearing, suspicion and chase — implemented; fairness and occlusion audit pending
+
+◐ T09 | Loot and inventory — automatic pickup and count implemented; inventory system pending
+
+◐ T11 | Three-stage prototype exists; replace fixed victory with escalating settlement progression
+
+◐ T12 | Prototype victory/capture tested; implement health, individual capture and run-end rules
+
+◐ T12 | Victory, defeat and restart — victory and capture logic tests passed; full run and restart validation pending
+
+### Phase 3 — Review, art and expansion
+
+☐ T13 | Architecture review — Claude
+
+☐ T14 | Bug and stealth audit — Claude
+
+☐ T15 | Mobile performance review — Claude
+
+☐ T16 | Woodland character sprites, environments and UI — ChatGPT
+
+☐ T17 | Seeded layout generation and reachability — Claude
+
+☐ T18 | Progression and equipment — Claude
+
+☐ T19 | Integration, balance and release packaging — ChatGPT
+
+☐ T20 | Physical phone playtest and milestone approval — Ian
+
+## Release and quality gates
+
+☑ GitHub source write access confirmed
+
+☑ v0.1–v0.3 source committed
+
+☐ Verify v0.3 GitHub Pages deployment and visible version label
+
+☐ Test Android Chrome in landscape; joystick drag, release, diagonal and simultaneous sneak
+
+☐ Test iOS Safari; safe areas, rotation, no accidental scroll or zoom
+
+☐ Verify walls block movement and sight; guards patrol, pursue and recover reliably
+
+☐ Complete three distinct houses without debug shortcuts; test capture and restart
+
+☐ Measure sustained 30+ FPS on representative mobile hardware
+
+☐ Ian approves controls, difficulty and gameplay before expansion
+
+## Release history and evidence
+
+v0.1 — Basic canvas game, directional buttons, patrols, loot, three repeated stages. Commit 4ed7d4d.
+
+v0.2 — Responsive layout, guard pathfinding, minor house variation, wall-aware pickup. Commit 2036b80. Automated checks passed: movement, spawn clearance, loot reachability in all three stages, victory and capture.
+
+v0.3 — Landscape-first layout, analog thumbstick, dead zone, variable speed and recentering. Commit 6fc5f62. Automated checks passed: diagonal normalization, partial speed, dead zone, movement integration and recentering. Physical touchscreen and live deployment unverified.
+
+## Next actions and ownership
+
+1. ChatGPT: diagnose deployment and verify live version; Ian may need to adjust Pages settings if connector access is insufficient.
+
+2. Ian: test the live build on phone and report control feel, layout and bugs.
+
+3. ChatGPT: fix mobile issues, implement hiding and distinct house layouts, improve guard behavior.
+
+4. Claude: architecture, stealth and performance review from December 10; no immediate action required. Coordinate separate branches before edits.
+
+## Milestones and maintenance
+
+Open decisions: successful run completion or retirement, recovery after total capture, equipment retention rules, backpack dimensions and rotation, AI order details, health recovery and knockout duration. Current canvas graphics are placeholders; physical device performance unverified.
+
+After each work session, update task status, version, test evidence, blockers, next action and owner. Record actual deployment separately from source commits. Ian approves major scope changes. ChatGPT and Claude should avoid concurrent edits to the same module; use GitHub handoffs and separate branches.
+
+Open decisions: final camera perspective, art integration, difficulty balance and future engine choice. Current canvas graphics are placeholders; no physical device performance measurements yet.
+
+Approved design foundation — December 7, 2026
+
+Camera: isometric. Art: whimsical woodland. Tone: cozy and mischievous. Platform: mobile and PC. Runs target 30+ minutes; handcrafted rooms assembled randomly; escalating guards, security and complexity. Physical limited-space backpack; equipment and unlockable characters.
+
+Camp loop: scout and choose villages; each day deploy individual Thornlings to different villages or group them in one. Rescue imprisoned Thornlings to grow the camp. Completing villages unlocks richer settlements as higher difficulty runs with greater risk and rewards. Exact day scheduling remains open. Switch between Thornlings while other squad members follow AI orders. A run fails when every Thornling is captured.
+
+Combat: tiny Thornlings cannot fight humans head-on. Stealth attacks knock out unaware humans; alerted humans require expendable equipment for knockouts. Capture encounters can cost loot or health; zero health means knockout, capture and loss of that Thornling. Captured Thornlings can reappear as prisoners in future runs.
+
+Technical direction: Three.js browser development first, eventual Godot migration. Use modular JavaScript, separate simulation from rendering/input, versioned JSON for rooms, items, characters and saves, and portable assets such as glTF or sprites. Godot requires a port, not direct code import. Orthographic 3D camera is a proposed implementation. Validate mobile performance before committing to art complexity.
+
+Expanded checklist — new scope
+
+◐ T21 | Three.js isometric renderer and portable simulation architecture — v0.4 source committed; browser validation pending
+
+☐ T22 | Camp roster, daily deployment and scouting — ChatGPT / Claude
+
+☐ T23 | Village-as-run, house-as-biome, room-as-challenge hierarchy and escalating village difficulty — Claude
+
+☐ T24 | Modular room assembly and connectivity validation — Claude (extends T17)
+
+☐ T25 | Health, loot loss and individual capture — ChatGPT
+
+☐ T26 | Stealth knockout and consumable equipment — ChatGPT / Claude
+
+☐ T27 | Rescue and recruit prisoners; elevated security, irreversible house departure, persistent prisoner pool — ChatGPT
+
+☐ T28 | Real-time grid backpack, shaped items, dropped-item noise and AI reactions — Claude (extends T09/T18)
+
+☐ T29 | Multiple Thornling deployment, character switching and AI orders — design approved; implementation pending
+
+☐ T30 | Save/resume, persistent roster, equipment, camp upgrades and captured-character records — design approved; implementation pending
+
+☐ T31 | 30+ minute run balance and mobile/PC testing — team
+
+☐ T32 | Godot migration proof of concept and asset/data compatibility — team
+
+Next milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
+
+Approved squad, inventory and persistence decisions — December 7, 2026
+
+Squad control: directly control one Thornling at a time and switch characters; other squad members follow AI orders. Proposed initial orders: follow, hold, hide and return to extraction; exact orders need approval.
+
+Run failure: every Thornling is captured. Surviving Thornlings, equipment and camp upgrades carry over between runs. Captured Thornlings may appear as prisoners in future runs; retain stable character IDs and capture records so rescued characters can be restored without duplication. Successful runs end with a cozy winter beneath the thorn bush. Hybrid winter completion approved: limited days, minimum supplies and optional early retirement. Exact thresholds, recovery after total capture and equipment retention details remain undecided.
+
+Backpack: limited grid-based inventory with differently shaped items, inspired by Resident Evil. Store item footprints and placement separately from rendering; rotation and backpack sizes remain undecided.
+
+Acceptance checks: switch characters without losing AI orders; validate item placement and prevent overlap; persist roster, equipment and camp upgrades across run boundaries; record capture and allow future rescue without duplicate characters; verify total-capture failure. These are planned tests, not completed features.
+
+Approved world structure, rescue and meta progression — December 7, 2026
+
+World hierarchy: each room is a distinct challenge; each house is a biome; each village is a complete run. Richer and more secure villages are higher difficulties with greater risk and rewards. Human-scale furniture and objects should feel enormous to tiny Thornlings. Successful ending: surviving Thornlings happily spend winter warm beneath their thorn bush. All-captured failure remains in effect. Hybrid winter completion approved: limited days, minimum supplies and optional early retirement. Exact day count, supply quota and insufficient-supplies outcome remain open.
+
+Capture: humans hold captured Thornlings at secured locations with heightened alert. Rescue is possible before leaving that house, at high risk. Leaving without rescue permanently closes return to that house for the current run. Unrescued Thornlings enter a persistent prisoner pool and may appear in future runs with original name, appearance, inventory, equipment and other character state intact. On rescue remove the prisoner record and restore the same unique character to the roster; they cannot spawn again as a prisoner unless captured again. Use atomic roster/prisoner transitions and unique IDs to prevent duplication.
+
+Backpack: grid-based packing happens in real time without pausing the world. Dropped items can make noise and alert humans or pets, potentially forcing escape. Item/surface-dependent noise and intentional distractions are proposed, not approved. AI must continue updating while inventory is open.
+
+Meta progression: cosmetics personalize the first Thornling; unlock starting equipment, abilities that may change appearance, and skills improving stealth, speed or other gameplay capabilities. Existing persistence of surviving characters, equipment and camp upgrades remains approved. Exact unlock currency, balance and starting roster rules remain open.
+
+☐ T33 | Room-scale environmental challenges and house biome identity — team
+
+☐ T34 | Hybrid winter deadline, minimum supplies, optional early retirement and winter ending — design approved; implementation pending
+
+☐ T35 | Persistent prisoner lifecycle, secured rescue and no-return house state — team (extends T27/T30)
+
+☐ T36 | Real-time backpack and item-drop sound events for humans/pets — team (extends T28)
+
+☐ T37 | Meta unlocks: cosmetics, starting equipment, appearance-changing abilities and skills — team (extends T18)
+
+Acceptance: complete a village and reach winter; leave a house with an unrescued prisoner and verify re-entry blocked; restore that exact character in a later run with inventory intact and no duplicate prisoner record; capture again and verify eligibility restored; verify AI continues during backpack management and dropped items can trigger investigation. No implementation claimed.
+
+Approved winter completion system — December 7, 2026
+
+Hybrid: each village run has limited in-game days before winter, a minimum supply requirement, and optional early retirement once the requirement is met. Players may continue raiding for additional rewards before the deadline. Successful runs end with surviving Thornlings warm beneath their thorn bush; total capture remains a defeat condition. Exact day count, supply types and thresholds, scaling with camp size and village difficulty, and the outcome of insufficient supplies at the deadline remain open. Proposed acceptance tests: deadline advances with days; early retirement is available when supplies meet the threshold; sufficient supplies at the deadline trigger winter success; total capture triggers defeat. Implementation and balance testing pending.
+
+Approved persistent village main menu — December 7, 2026
+
+Between runs, the main menu depicts the persistent Thornling village beneath the thorn bush. A fresh save starts with a village doing okay but on the edge of collapse. Successful runs bringing home comfort/cuddly items and surplus supplies improve the village visually; poor runs can rapidly return it to poverty. True thriving requires maximum-difficulty runs with loot beyond minimum survival needs. Prosperity is intentionally hard to gain and easy to lose, with little impact on gameplay strength. Display a persistent year counter representing runs undertaken; exact increment timing for failed/abandoned runs remains open. Preserve village state and year in save data independently of active run state.
+
+Proposed, not approved: a numeric prosperity score, four visual stages (struggling, stable, prosperous, thriving), distinct comfort-item classification, gradual visual upgrades, and a village-centered menu with scouting, customization and records. Exact scoring, decay, thresholds and menu layout remain open. Avoid a poverty-driven gameplay difficulty spiral.
+
+☐ T38 | Persistent village main menu, year counter and save integration — team
+
+☐ T39 | Prosperity scoring, maximum-difficulty thriving gate and surplus comfort loot — team
+
+☐ T40 | Village visual evolution and decline with minimal gameplay impact — team
+
+Acceptance: fresh save displays near-collapse village; year counter persists across runs; good surplus runs improve village, poor runs can reduce prosperity; maximum thriving requires qualifying maximum-difficulty surplus runs; poverty does not materially weaken core gameplay; save/reload preserves village appearance and year. Implementation pending.
+
+v0.4 Three.js prototype — December 7, 2026
+
+Source: https://github.com/Fradinine/Thornlings/tree/main/v04 ; intended play URL: https://fradinine.github.io/Thornlings/v04/ . Preserved v0.3 root. Commits 614e3e4 (core), d2a47c1 (HTML), b791039 (renderer). Plain JS simulation separate from Three.js renderer/input; Y-up world, x/z simulation, fixed 60 Hz steps. Basic single-room raids, patrol, proximity/occlusion detection, health, knockout, consumable gear, loot/extraction, daily camp, winter deadline and retirement. Automated core smoke checks passed for pickup, extraction, retirement and alerted knockout. Browser rendering, deployment, physical touch and performance not verified. Temporary values: 3 days, 5 supplies, 3 loot capacity, one Thornling. Missing: grid inventory, persistence, squad/rescue, procedural rooms, proper guard pathfinding, village prosperity and art. CDN dependency pinned Three.js 0.170.0; future local bundling recommended. Godot migration requires porting JS logic; reusable data and behavioral tests are the intended contract.
+
+Loot interaction and extraction design — December 7, 2026
+
+Approved: contextual Interact button displays nearby stealable loot. Drag loot from button to automatically open central grid backpack; release in empty valid footprint to store. Releasing over occupied space drops item and generates noise. Drag back to Interact button to quietly place item on ground. Movement and simulation continue while packing; backpack obstructs central view. Support simultaneous joystick and loot drag on mobile. At exit, unload backpack loot without ending raid, enabling repeat trips. Proposed wagon: finite capacity, carries piles/heavy loot; when full another Thornling team transports it to village and returns after a delay, during which further deposits are unavailable. Wagon capacity, timing, dispatch rules and heavy item handling remain open. Proposed UI: green/red placement preview, noisy outside-grid release, auto-close after resolved drag. Exact rules for drag while moving out of reach and capture during drag remain open.
+
+☐ T41 | Contextual loot drag, real-time backpack placement and quiet cancellation — team (extends T28/T36)
+
+☐ T42 | Repeatable exit unloading and extraction separate from ending raid — team
+
+☐ T43 | Finite wagon capacity, transport/return cycle and heavy loot — proposed design, pending details
+
+Acceptance: drag from contextual button; place valid item without overlap; invalid occupied placement drops item and emits noise; return to button quietly drops; move with independent touch while packing and AI continues; unload at exit without advancing day; wagon capacity/return tests after design approval. No code changes in this design update.
+
+## Latest implementation and Claude handoff
+
+Latest implementation update — v0.4.2 and v0.5 — December 7, 2026
+v0.4.2: landscape-only rotated layout without blocking prompt, contextual Interact label, directional 120-degree wall-clipped guard vision. Commits 4b54103, 6e67fa5, 22b4dcd. Direction and wall detection tests passed.
+v0.5: https://fradinine.github.io/Thornlings/v05/ ; source https://github.com/Fradinine/Thornlings/tree/main/v05 . Commits d5b403f, 9ccd743, a08a8ff. Portable core: 4x3 grid, contextual drag, placement validation, noisy drops, quiet cancellation, noise investigation, repeat unloading, four-item wagon with 12-second return, separate raid ending. Core tests passed for placement, overlap/noise, quiet cancellation, unloading, raid end and wagon return. Browser adapter syntax checked; live deployment, rendering and physical multitouch unverified. Heavy/team carrying, pets, item rotation and rearrangement pending. Temporary values not final balance.
+◐ T41 | v0.5 drag inventory implemented; mobile validation pending
+◐ T42 | v0.5 repeat unloading implemented; playtest pending
+◐ T43 | v0.5 wagon cycle implemented; heavy loot pending
+Claude handoff: review v05/core.js and main.js for inventory lifecycle, guard navigation, multitouch and Godot portability; do not edit concurrently without coordination. Earlier milestone statements are historical; this update supersedes them.
