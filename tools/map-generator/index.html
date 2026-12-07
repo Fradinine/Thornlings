@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1b33">
+<title>Goblin Heist Map Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Rubik:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: same scrappy goblin DM screen, now with a map drawer to compare five takes.
+IDEA: a seeded battle-grid map of each heist location, editable room by room.
+PICTURE: the generated map itself, full width under the controls.
+COLOUR and TYPE: the DM screen's night navy, goblin orange, snow blue; Bree Serif, Rubik, JetBrains Mono.
+LAYOUT: one 460px phone column so it drops straight into the DM screen later.
+*/
+:root{
+  color-scheme:dark;
+  --bg:#0e1a32; --band:#132447; --card:#1d3463; --card2:#264179; --line:#33508f; --line2:#4566aa;
+  --ink:#f1f5ff; --mute:#a9bbe0; --dim:#7f93bf;
+  --or:#ffa83d; --or-ink:#3b1f00; --gr:#86e451; --rd:#ff6b5e; --bl:#45a2ff; --cy:#9be6ff; --pk:#ff8fc8;
+  --disp:"Bree Serif",Georgia,serif; --body:Rubik,system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0a1328;color:var(--ink);font:500 15px/1.45 var(--body)}
+body{overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible,[data-act]:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.app{max-width:460px;margin:0 auto;min-height:100vh;background:var(--bg);box-shadow:0 0 0 1px #1f3260;padding-bottom:28px}
+.hd{background:linear-gradient(180deg,var(--band),#11203f);border-bottom:1px solid var(--line);padding:16px 16px 12px}
+.eye{font:800 11px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+h1{font:400 30px/1.05 var(--disp);margin:4px 0 4px}
+h2{font:400 19px/1.15 var(--disp);margin:0}
+.sub{color:var(--mute);font-size:13.5px}
+.body{padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 0 rgba(0,0,0,.25)}
+.row{display:flex;align-items:center;gap:8px}.sp{justify-content:space-between}.grow{flex:1}.mt{margin-top:10px}.mt6{margin-top:6px}
+.small{font-size:12.5px;line-height:1.4}.mute{color:var(--mute)}.or{color:var(--or)}
+.mono{font-family:var(--mono);font-weight:800}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line2);font-weight:700;line-height:1.15;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 rgba(0,0,0,.3)}
+.b:active{transform:translateY(1px);box-shadow:none}
+.b.or{background:var(--or);color:var(--or-ink);border-color:#ffc47a}
+.b.sm{min-height:36px;padding:6px 10px;font-size:13px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opt{min-height:44px;border-radius:12px;border:2px solid var(--line2);background:var(--card2);font-weight:800;font-size:13.5px}
+.opt.on{border-color:var(--bl);color:var(--cy);background:#1d4383;box-shadow:0 0 0 3px rgba(69,162,255,.18)}
+.tog{min-height:38px;border-radius:10px;border:2px solid var(--line2);background:var(--card2);font-weight:800;font-size:12.5px;color:var(--mute)}
+.tog.on{background:#1a4320;border-color:#5fc23a;color:var(--gr)}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{min-height:34px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);font-weight:800;font-size:12.5px;color:var(--mute)}
+.pill.on{background:var(--cy);color:#08243a;border-color:var(--cy)}
+.seed{font:800 13px var(--mono);color:var(--or);background:rgba(0,0,0,.22);border-radius:8px;padding:6px 9px;white-space:nowrap}
+.map{border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;background:#0b1529}
+.map svg{display:block;width:100%;height:auto}
+.map [data-act]{cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700;margin:6px 6px 0 0;background:var(--card2);color:var(--mute)}
+.chip i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:800 10px var(--body);font-style:normal;color:#10182c;border:2px solid #10182c}
+.chip.sq{padding-left:6px}.chip.sq i{border-radius:4px;width:14px;height:14px;border:0}
+.dl{display:grid;grid-template-columns:76px 1fr;gap:6px 10px;margin-top:10px;font-size:13.5px}.dl dt{color:var(--mute)}.dl dd{margin:0}
+.info dl{grid-template-columns:86px 1fr}
+.lr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:12px;background:var(--card2);border:1px solid var(--line2);margin-top:6px;min-height:44px}
+.lr.on{border-color:var(--cy);background:#1d4383;box-shadow:0 0 0 3px rgba(155,230,255,.22)}
+.lr .nm{flex:1;font-weight:700;font-size:14px}.lr .s{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--body);color:#10182c;border:2px solid #10182c}
+.pic{flex:none;width:26px;height:26px;border-radius:6px;background:#c08a55;display:block}
+.cz{flex:none;font:800 11px var(--body);color:var(--or-ink);background:var(--or);border-radius:999px;padding:2px 8px}
+.sec{font:800 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:14px}
+.all{margin-top:12px;border:1px solid var(--line2);border-radius:14px;background:rgba(0,0,0,.14);padding:4px 8px 8px}
+.all>summary,.grp>summary{list-style:none;cursor:pointer}.all>summary::-webkit-details-marker,.grp>summary::-webkit-details-marker{display:none}
+.allsum{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 2px}.allsum .s{display:block;font-size:12.5px;color:var(--mute)}
+.chev{flex:none;width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);margin:-4px 4px 0}
+details[open]>summary .chev{transform:rotate(-135deg);margin-top:4px}
+.cnt{flex:none;font:800 13px var(--mono);color:var(--or);min-width:30px;text-align:right}
+.gsub{margin:0 0 6px 14px;padding-left:10px;border-left:2px solid var(--line2)}
+.edbar{background:#12385a;border:1px solid var(--cy);border-radius:12px;padding:10px 12px;margin-top:10px}
+.edbar .t{font-weight:700;color:var(--cy);font-size:13.5px}
+.inp{background:#0f1d3b;border:1px solid var(--line2);border-radius:10px;padding:0 12px;height:40px;font:700 16px var(--mono);color:var(--ink);outline:0}.inp:focus{border-color:var(--cy)}
+.b:disabled{opacity:.45;cursor:default}
+.map.editing svg{cursor:crosshair}
+.mwrap{position:relative}
+.mset{position:absolute;top:10px;right:10px;z-index:3;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line2);box-shadow:0 3px 10px rgba(8,16,40,.45)}
+.mset.on{background:var(--or);color:var(--or-ink);border-color:#ffc47a}
+.mset .dot{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:var(--gr);border:2px solid var(--bg)}
+.mpanel{display:none;position:absolute;top:62px;left:8px;right:8px;z-index:4;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:14px;box-shadow:0 14px 34px rgba(4,10,28,.6)}
+.mpanel.on{display:block}
+.msheet{display:none;position:fixed;left:50%;transform:translateX(-50%);width:min(460px,100%);bottom:0;z-index:35;max-height:62vh;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line2);border-bottom:0;border-radius:20px 20px 0 0;padding:6px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -14px 34px rgba(4,10,28,.6)}
+.msheet.on{display:block;animation:sheetUp .18s ease-out}
+.grabz{margin:-6px -14px 2px;padding:8px 0;touch-action:none;cursor:grab}
+.msheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line2);margin:2px auto 10px}
+@keyframes sheetUp{from{transform:translate(-50%,24px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;transition:.22s;background:#f1f5ff;color:#0e1a32;padding:10px 16px;border-radius:12px;font-weight:700;z-index:80;max-width:90vw;text-align:center;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hd">
+    <div class="eye">Goblin Heist</div>
+    <h1>Map generator</h1>
+    <div class="sub">Roll a building, tap a room to see what's inside, and edit it to match your table.</div>
+      </header>
+  <div class="body">
+    <div class="card" id="ctl"></div>
+    <div class="mwrap"><div class="map" id="map"></div><button class="mset" id="mset" data-act="panel" aria-label="Map settings" aria-expanded="false"></button><div class="mpanel" id="mpanel"></div></div>
+    <div id="floors"></div>
+    <div id="extra"></div>
+    <div class="msheet" id="msheet" role="dialog" aria-label="Room info"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const C=24;
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+let R=mul(1);
+const ri=(a,b)=>a+Math.floor(R()*(b-a+1));
+const pick=a=>a[Math.floor(R()*a.length)];
+const ch=p=>R()<p;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h;};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=e=>(e.v?'v':'h')+e.x+','+e.y;
+
+const NAMES={main:'Main room',kitchen:'Kitchen',bed:'Bedroom',pantry:'Pantry',tap:'Taproom',cellar:'Cellar stores',stair:'Stair hall',guest:'Guest room',landing:'Landing',hall:'Hallway',wine:'Wine cellar',shop:'Shop floor',store:'Storeroom',office:"Owner's nook",stalls:'Stalls',pen:"Bodacious's pen",tack:'Tack room',feed:'Feed store',loft:'Hay loft'};
+const FLOORK={kitchen:'st',pantry:'st',cellar:'st',wine:'st',stalls:'sw',pen:'sw',feed:'sw',loft:'sw'};
+const WALL={main:'#ecd6ad',bed:'#dde2f2',kitchen:'#d6cfc2',pantry:'#cfc6b6',tap:'#efd3a2',cellar:'#aaa59c',stair:'#e3cfa8',guest:'#e2dcef',landing:'#e3cfa8',hall:'#e3cfa8',wine:'#9c968c',shop:'#e8dcc0',store:'#d2c3a2',office:'#e6d6b8',stalls:'#c9a46a',pen:'#d4ad72',tack:'#c8a774',feed:'#d8b870',loft:'#cfa860'};
+
+/* ================= LAYOUT GENERATOR ================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]], BACK=[[0,-1],[1,0],[0,1],[-1,0]];
+const pcells=p=>Array.from({length:p.w||1},(_,k)=>[p.x+DIRS[p.r||0][0]*k,p.y+DIRS[p.r||0][1]*k]);
+const covers=(p,x,y)=>pcells(p).findIndex(([a,b])=>a===x&&b===y);
+const bbox=p=>{ const cs=pcells(p),xs=cs.map(c=>c[0]),ys=cs.map(c=>c[1]),x=Math.min(...xs),y=Math.min(...ys); return {x,y,w:Math.max(...xs)-x+1,h:Math.max(...ys)-y+1}; };
+const SEED=()=>S.seeds[S.type], SIZE=()=>S.sizes[S.type];
+const sz=(n,min)=>Math.max(min,Math.round(n*SIZE()/100));
+const occ=(F,x,y)=>F.occ.add(x+','+y);
+const free=(F,x,y)=>!F.occ.has(x+','+y);
+function block(F,e){ if(e.v){occ(F,e.x-1,e.y);occ(F,e.x,e.y);}else{occ(F,e.x,e.y-1);occ(F,e.x,e.y);} }
+const mir=(rooms,W)=>rooms.forEach(r=>r.x=W-r.x-r.w);
+function parts(len,n){
+  const b=Math.floor(len/n), a=Array(n).fill(b); let rem=len-b*n; for(let i=0;rem>0;i=(i+1)%n,rem--) a[i]++;
+  for(let k=0;k<n;k++){ const i=ri(0,n-1),j=ri(0,n-1); if(i!==j&&a[i]>3){a[i]--;a[j]++;} }
+  return a;
+}
+function mkFloor(name,W,H,level,rooms){
+  const cnt={},seen={};
+  rooms.forEach((r,i)=>{ r.id=i; cnt[r.kind]=(cnt[r.kind]||0)+1; });
+  rooms.forEach(r=>{ const b=NAMES[r.kind]; r.name=cnt[r.kind]>1?`${b} ${seen[r.kind]=(seen[r.kind]||0)+1}`:b; });
+  return {name,W,H,level,rooms,doors:[],props:[],tokens:[],windows:[],occ:new Set(),front:null,ox:0};
+}
+function door(F,a,b){
+  const A=F.rooms[a],B=F.rooms[b]; if(!A||!B||a===b) return false;
+  if(F.doors.some(o=>(o.a===a&&o.b===b)||(o.a===b&&o.b===a))) return true;
+  let d=null;
+  if(A.x+A.w===B.x||B.x+B.w===A.x){ const X=A.x+A.w===B.x?B.x:A.x, lo=Math.max(A.y,B.y), hi=Math.min(A.y+A.h,B.y+B.h); if(hi-lo>=1) d={x:X,y:hi-lo>2?ri(lo+1,hi-2):ri(lo,hi-1),v:true}; }
+  if(!d&&(A.y+A.h===B.y||B.y+B.h===A.y)){ const Y=A.y+A.h===B.y?B.y:A.y, lo=Math.max(A.x,B.x), hi=Math.min(A.x+A.w,B.x+B.w); if(hi-lo>=1) d={x:hi-lo>2?ri(lo+1,hi-2):ri(lo,hi-1),y:Y,v:false}; }
+  if(!d) return false;
+  d.a=a; d.b=b; F.doors.push(d); block(F,d); return true;
+}
+function connect(F,start=0){
+  for(let g=0;g<40;g++){
+    const seen=new Set([start]); let grow=true;
+    while(grow){ grow=false; F.doors.forEach(d=>{ if(seen.has(d.a)!==seen.has(d.b)){ seen.add(d.a); seen.add(d.b); grow=true; } }); }
+    const un=F.rooms.filter(r=>!seen.has(r.id)); if(!un.length) return;
+    let done=false; for(const u of un){ for(const s of seen) if(door(F,s,u.id)){ done=true; break; } if(done) break; }
+    if(!done) return;
+  }
+}
+const cellsOf=r=>{const a=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)a.push([x,y]);return a;};
+function outer(F,r){
+  const e=[];
+  if(r.y+r.h===F.H) for(let i=r.x;i<r.x+r.w;i++) e.push({x:i,y:F.H,v:false,side:'s'});
+  if(r.y===0) for(let i=r.x;i<r.x+r.w;i++) e.push({x:i,y:0,v:false,side:'n'});
+  if(r.x===0) for(let j=r.y;j<r.y+r.h;j++) e.push({x:0,y:j,v:true,side:'w'});
+  if(r.x+r.w===F.W) for(let j=r.y;j<r.y+r.h;j++) e.push({x:F.W,y:j,v:true,side:'e'});
+  return e;
+}
+function front(F,r,locked){
+  let c=outer(F,r).filter(e=>e.side==='s'); if(!c.length) c=outer(F,r);
+  const mid=c.length>2?c.slice(1,-1):c;
+  const e=mid[clamp(Math.floor(mid.length/2)+ri(-1,1),0,mid.length-1)];
+  F.front={...e,room:r.id,locked}; block(F,e);
+}
+function windows(F){
+  const f=F.front;
+  F.rooms.forEach(r=>{
+    let es=outer(F,r).filter(e=>!f||!(e.side===f.side&&Math.abs((e.v?e.y:e.x)-(f.v?f.y:f.x))<=1));
+    es=es.filter(e=>e.v?(e.y>0&&e.y<F.H-1):(e.x>0&&e.x<F.W-1));
+    const k=Math.min(es.length,ri(1,2));
+    for(let i=0;i<k;i++){ const e=es.splice(Math.floor(R()*es.length),1)[0]; F.windows.push(e); block(F,e); }
+  });
+}
+function rotFor(r,x,y){ if(y===r.y) return 0; if(x===r.x+r.w-1) return 1; if(y===r.y+r.h-1) return 2; if(x===r.x) return 3; return 0; }
+function place(F,r,k,o={}){
+  const all=cellsOf(r).filter(([x,y])=>free(F,x,y));
+  const T={outer:([x,y])=>x===0||y===0||x===F.W-1||y===F.H-1, wall:([x,y])=>x===r.x||y===r.y||x===r.x+r.w-1||y===r.y+r.h-1, mid:([x,y])=>x>r.x&&y>r.y&&x<r.x+r.w-1&&y<r.y+r.h-1};
+  const order=o.outer?['outer','wall']:o.wall?['wall']:o.mid?['mid']:[];
+  let cs=[]; for(const t of order){ cs=all.filter(T[t]); if(cs.length) break; }
+  if(!cs.length) cs=all; if(!cs.length) return null;
+  const [x,y]=pick(cs); occ(F,x,y);
+  const p={x,y,k,room:r.id,cozy:o.cozy||null,w:1,r:o.mid?0:rotFor(r,x,y)}; if(o.to!=null) p.to=o.to;
+  F.props.push(p); return p;
+}
+function line(F,r,k,len,o={}){
+  if(o.len0==null) o={...o,len0:len};
+  if(len<1) return null;
+  const inR=(x,y)=>x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h, inner=(x,y)=>x>r.x&&y>r.y&&x<r.x+r.w-1&&y<r.y+r.h-1, c=[];
+  for(let rot=0;rot<4;rot++) for(let y=r.y;y<r.y+r.h;y++) for(let x=r.x;x<r.x+r.w;x++){
+    const cs=pcells({x,y,w:len,r:rot});
+    if(!cs.every(([a,b])=>inR(a,b)&&(o.under||free(F,a,b)))) continue;
+    if(o.mid){ if(rot>1||!cs.every(([a,b])=>inner(a,b))) continue; }
+    else { const bk=BACK[rot]; if(!cs.every(([a,b])=>!inR(a+bk[0],b+bk[1]))) continue; }
+    c.push([x,y,rot]);
+  }
+  if(!c.length){ if(len>1) return line(F,r,k,len-1,o); if(o.mid) return line(F,r,k,o.len0,{...o,mid:false}); return null; }
+  const [x,y,rot]=pick(c), p={x,y,k,room:r.id,cozy:o.cozy||null,w:len,r:rot,under:!!o.under}; if(o.to!=null) p.to=o.to;
+  if(!o.under) pcells(p).forEach(([a,b])=>occ(F,a,b));
+  F.props.push(p); return p;
+}
+function near(F,r,x,y){ const cs=cellsOf(r).filter(([a,b])=>free(F,a,b)); if(!cs.length) return null; cs.sort((p,q)=>Math.hypot(p[0]-x,p[1]-y)-Math.hypot(q[0]-x,q[1]-y)); return cs[0]; }
+function tok(F,r,k,o={}){
+  let c=o.at?[o.at.x,o.at.y]:null;
+  if(!c){ if(o.nx!=null) c=near(F,r,o.nx,o.ny); else { const cs=cellsOf(r).filter(([a,b])=>free(F,a,b)); c=cs.length?pick(cs):null; } if(!c) return null; occ(F,c[0],c[1]); }
+  const t={x:c[0],y:c[1],k,room:r.id,slot:o.slot||0,a:!!o.a}; F.tokens.push(t); return t;
+}
+function table(F,r,chairs,k='table',len=1){
+  const t=len>1?line(F,r,k,len,{mid:1}):place(F,r,k,{mid:1}); if(!t) return null;
+  const ns=[];
+  pcells(t).forEach(([cx,cy])=>BACK.forEach(([dx,dy],bi)=>{ const a=cx+dx,b=cy+dy; if(a>=r.x&&b>=r.y&&a<r.x+r.w&&b<r.y+r.h&&free(F,a,b)&&covers(t,a,b)<0) ns.push([a,b,bi]); }));
+  for(let i=0;i<chairs&&ns.length;i++){ const [a,b,bi]=ns.splice(Math.floor(R()*ns.length),1)[0]; if(!free(F,a,b)){ i--; continue; } occ(F,a,b); F.props.push({x:a,y:b,k:'chair',room:r.id,w:1,r:bi}); }
+  return t;
+}
+function nearProp(F,r,anchor,k,cozy){ if(!anchor) return null; const c=near(F,r,anchor.x,anchor.y); if(!c) return null; occ(F,c[0],c[1]); const p={x:c[0],y:c[1],k,room:r.id,w:1,r:rotFor(r,c[0],c[1]),cozy:cozy||null}; F.props.push(p); return p; }
+
+/* ---- room kits ---- */
+function furnishMain(F,r){
+  const h=place(F,r,'hearth',{outer:1});
+  line(F,r,'rug',2,{mid:1,under:1,cozy:'Fluffy rug'});
+  nearProp(F,r,h,'rocker');
+  line(F,r,'couch',2,{cozy:'Couch cushions'});
+  table(F,r,2);
+  place(F,r,'chest',{wall:1,cozy:'Spare blanket'});
+  place(F,r,'basket',{wall:1,cozy:'Knitted blankets'});
+}
+function furnishKitchen(F,r,extra){
+  place(F,r,'stove',{outer:1});
+  table(F,r,2,'prep',2);
+  line(F,r,'kcounter',2);
+  place(F,r,'larder',{wall:1,cozy:'Snikkety snacks'});
+  place(F,r,'barrel',{wall:1});
+  place(F,r,'sack',{wall:1});
+  if(extra) place(F,r,'crate',{wall:1,cozy:extra});
+}
+function furnishPantry(F,r){
+  place(F,r,'larder',{wall:1,cozy:'Snikkety snacks'}); place(F,r,'larder',{wall:1});
+  place(F,r,'sack',{wall:1}); place(F,r,'barrel',{wall:1}); place(F,r,'crate',{wall:1,cozy:'Hot chocolate tin'});
+}
+function furnishBed(F,r,beds){
+  const out=[]; for(let i=0;i<beds;i++){ const b=place(F,r,'bed',{wall:1,cozy:'Blanket + 2 pillows'}); if(b) out.push(b); }
+  if(out[0]) nearProp(F,r,out[0],'stand');
+  place(F,r,'chest',{wall:1,cozy:'Spare blanket'});
+  if(ch(.6)) place(F,r,'wardrobe',{wall:1,cozy:'Warm socks & a bathrobe'});
+  return out;
+}
+
+/* ---- buildings ---- */
+function gHouse(){
+  const W=sz(ri(10,13),8), H=sz(ri(8,10),6), hb=Math.max(3,Math.round(H*.42)), hf=H-hb;
+  const kw=clamp(Math.round(W*.45),4,W-4), pw=clamp(kw-1,2,3), BW=W-pw;
+  const sx=Math.min(Math.round(BW/2)+ri(-1,1),W-kw-1), two=sx>=3&&BW-sx>=3;
+  const rooms=[{x:0,y:hb,w:W-kw,h:hf,kind:'main'},{x:W-kw,y:hb,w:kw,h:hf,kind:'kitchen'},{x:W-pw,y:0,w:pw,h:hb,kind:'pantry'}];
+  if(two) rooms.push({x:0,y:0,w:sx,h:hb,kind:'bed'},{x:sx,y:0,w:BW-sx,h:hb,kind:'bed'}); else rooms.push({x:0,y:0,w:BW,h:hb,kind:'bed'});
+  if(ch(.5)) mir(rooms,W);
+  const F=mkFloor('Ground floor',W,H,0,rooms);
+  door(F,0,1); door(F,1,2); F.rooms.slice(3).forEach(r=>{ if(!door(F,0,r.id)) door(F,1,r.id); }); connect(F);
+  const res=ri(1,6), allAwake=ch(.19), locked=ch(.55);
+  front(F,F.rooms[0],locked); windows(F);
+  furnishMain(F,F.rooms[0]); furnishKitchen(F,F.rooms[1]); furnishPantry(F,F.rooms[2]);
+  const brs=F.rooms.slice(3), nb=Math.ceil(res/2), beds=[];
+  brs.forEach((r,i)=>beds.push(...furnishBed(F,r,Math.max(1,Math.floor(nb/brs.length)+(i<nb%brs.length?1:0)))));
+  for(let i=0;i<res;i++){
+    if(allAwake) tok(F,ch(.6)?F.rooms[0]:pick(F.rooms),'awake',{a:1});
+    else { const b=beds[Math.floor(i/2)]||beds[0]; if(b) F.tokens.push({x:b.x,y:b.y,k:'sleep',room:b.room,slot:i%2,a:false}); }
+  }
+  return {type:'house',title:'House',floors:[F],summary:`${res} resident${res>1?'s':''}, ${allAwake?'ALL AWAKE':'asleep'} · ${locked?'door locked':'unlocked'}`};
+}
+function gInn(){
+  const W=sz(ri(16,19),10), H=sz(ri(11,13),8), hb=Math.max(3,Math.round(H*.38)), sw=2, pw=clamp(Math.round(W*.16),2,3), kw=W-sw-pw, mr=ch(.5);
+  const g=[{x:0,y:hb,w:W,h:H-hb,kind:'tap'},{x:0,y:0,w:kw,h:hb,kind:'kitchen'},{x:kw,y:0,w:pw,h:hb,kind:'pantry'},{x:W-sw,y:0,w:sw,h:hb,kind:'stair'}];
+  const u=[{x:W-sw,y:0,w:sw,h:hb,kind:'landing'},{x:0,y:hb,w:W,h:1,kind:'hall'}];
+  const nB=clamp(Math.floor((W-sw)/4),1,3), nF=clamp(Math.floor(W/4),1,4), back=[], fr=[];
+  let x=0; parts(W-sw,nB).forEach(w=>{ const r={x,y:0,w,h:hb,kind:'guest'}; u.push(r); back.push(r); x+=w; });
+  x=0; parts(W,nF).forEach(w=>{ const r={x,y:hb+1,w,h:H-hb-1,kind:'guest'}; u.push(r); fr.push(r); x+=w; });
+  const cw=kw+pw, chh=hb+ri(1,2);
+  const cl=cw>=7?[{x:0,y:0,w:cw-3,h:chh,kind:'cellar'},{x:cw-3,y:0,w:3,h:chh,kind:'wine'}]:[{x:0,y:0,w:cw,h:chh,kind:'cellar'}];
+  if(mr){ mir(g,W); mir(u,W); mir(cl,cw); }
+  const G=mkFloor('Ground floor',W,H,0,g), U=mkFloor('Upstairs',W,H,1,u), K=mkFloor('Cellar',cw,chh,-1,cl);
+  K.ox=mr?sw:0;
+  door(G,0,1); door(G,1,2); door(G,0,3); connect(G);
+  door(U,0,1); U.rooms.slice(2).forEach(r=>door(U,1,r.id));
+  [back,fr].forEach(row=>row.forEach((r,i)=>{ if(i&&ch(.15)) door(U,row[i-1].id,r.id); }));
+  connect(U,0);
+  if(K.rooms.length>1) door(K,0,1);
+  front(G,G.rooms[0],false); windows(G); windows(U);
+  // stairs: stair hall up, landing down, kitchen down to the cellar
+  const st=line(G,G.rooms[3],'stairs',Math.min(2,hb),{to:1});
+  if(st){ const p={...st,room:0,to:0}; U.props.push(p); pcells(p).forEach(([a,b])=>occ(U,a,b)); }
+  const ks=place(G,G.rooms[1],'stairs',{wall:1,to:2});
+  if(ks){ const kx=ks.x-K.ox, ky=Math.min(ks.y,chh-1), r=roomAtGen(K,kx,ky)||K.rooms[0]; K.props.push({x:kx,y:ky,k:'stairs',w:1,r:ks.r,room:r.id,to:0}); occ(K,kx,ky); }
+  // taproom
+  const tap=G.rooms[0];
+  const hh=place(G,tap,'hearth',{outer:1});
+  nearProp(G,tap,hh,'toy','Stuffed owlbear toy');
+  const bar=line(G,tap,'bar',Math.min(4,tap.w-2));
+  if(bar){ const c=pcells(bar)[1]||pcells(bar)[0], bk=BACK[bar.r]; tok(G,tap,'barman',{nx:c[0]-bk[0],ny:c[1]-bk[1],a:1}); }
+  line(G,tap,'bench',2);
+  const tabs=[], nt=clamp(Math.floor(tap.w*tap.h/14),1,3); for(let i=0;i<nt;i++){ const t=table(G,tap,2); if(t) tabs.push(t); }
+  const pat=ri(2,clamp(Math.floor(tap.w*tap.h/7),3,8));
+  for(let i=0;i<pat;i++){ const t=tabs.length?tabs[i%tabs.length]:{x:tap.x+1,y:tap.y+1}; tok(G,tap,'awake',{nx:t.x,ny:t.y,a:1}); }
+  place(G,tap,'barrel',{wall:1});
+  furnishKitchen(G,G.rooms[1],'Hot water bottles'); furnishPantry(G,G.rooms[2]);
+  // upstairs
+  line(U,U.rooms[1],'rug',Math.min(5,W-2),{under:1});
+  const gs=U.rooms.filter(r=>r.kind==='guest'), occN=Math.min(gs.length,ri(1,4)), od=shuffle([...gs]).slice(0,occN);
+  gs.forEach(r=>{ r.dc=ri(1,10)+ri(1,10)+2; const b=furnishBed(U,r,1)[0]; if(b&&od.includes(r)) tok(U,r,'sleep',{at:b}); });
+  // cellar
+  const c0=K.rooms[0]; for(let i=0;i<4;i++) place(K,c0,'barrel',{wall:1});
+  place(K,c0,'crate',{wall:1,cozy:'Spare bedding'}); place(K,c0,'crate',{wall:1}); place(K,c0,'sack',{wall:1}); place(K,c0,'sack',{wall:1});
+  if(K.rooms[1]){ place(K,K.rooms[1],'rack',{wall:1}); place(K,K.rooms[1],'rack',{wall:1}); place(K,K.rooms[1],'barrel',{wall:1}); }
+  return {type:'inn',title:'Hooting Owlbear Inn',floors:[G,U,K],summary:`Barman + ${pat} patrons in the taproom · ${occN} of ${gs.length} guest rooms asleep upstairs`};
+}
+const roomAtGen=(F,x,y)=>F.rooms.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+function gStore(){
+  const W=sz(ri(12,15),8), H=sz(ri(8,10),6), hb=Math.max(3,Math.round(H*.45)), ow=3;
+  const rooms=[{x:0,y:hb,w:W,h:H-hb,kind:'shop'},{x:0,y:0,w:W-ow,h:hb,kind:'store'},{x:W-ow,y:0,w:ow,h:hb,kind:'office'}];
+  if(ch(.5)) mir(rooms,W);
+  const F=mkFloor('Ground floor',W,H,0,rooms);
+  door(F,0,1); if(ch(.5)) door(F,1,2); else door(F,0,2); connect(F);
+  front(F,F.rooms[0],true); windows(F);
+  const sh=F.rooms[0]; line(F,sh,'counter',3);
+  for(let i=0;i<5;i++) place(F,sh,'shelf',{wall:1,cozy:i<2?'Winter gear':null});
+  place(F,sh,'barrel',{wall:1}); place(F,sh,'basket',{wall:1,cozy:'Shiny mittens'});
+  const st=F.rooms[1]; line(F,st,'sled',2,{cozy:'Big wooden sled'}); for(let i=0;i<3;i++) place(F,st,'crate',{wall:1,cozy:i===0?'Fur coats':null}); place(F,st,'sack',{wall:1});
+  const of=F.rooms[2]; place(F,of,'desk',{wall:1}); place(F,of,'chair',{wall:1}); place(F,of,'chest',{wall:1,cozy:'Wool socks & mittens'});
+  for(let i=0;i<3;i++) tok(F,pick(F.rooms),'cat',{a:1});
+  return {type:'store',title:'General Store',floors:[F],summary:'Locked tight · This, That and It (three cats) on patrol'};
+}
+function gStable(){
+  const W=sz(ri(14,17),9), H=sz(ri(8,10),6), sw=clamp(Math.round(W*.6),5,W-3), n=H>=9?3:2, hs=parts(H,n);
+  const kinds=n===3?['feed','tack','pen']:['feed','pen'], rooms=[{x:0,y:0,w:sw,h:H,kind:'stalls'}];
+  let y=0; hs.forEach((h,i)=>{ rooms.push({x:sw,y,w:W-sw,h,kind:kinds[i]}); y+=h; });
+  if(ch(.5)) mir(rooms,W);
+  const F=mkFloor('Ground floor',W,H,0,rooms);
+  F.rooms.slice(1).forEach(r=>door(F,0,r.id)); connect(F);
+  const locked=ch(.5); front(F,F.rooms[0],locked); windows(F);
+  const sl=F.rooms[0], by=k=>F.rooms.find(r=>r.kind===k);
+  const lad=place(F,sl,'ladder',{wall:1,to:1});
+  const hz=ri(2,8); let horses=0;
+  for(let i=0;i<hz;i++){ const s=place(F,sl,'stall',{wall:1}); if(s){ tok(F,sl,'horse',{at:s,a:1}); horses++; } }
+  const pen=by('pen'), pigA=ch(.5);
+  const bl=place(F,pen,'blanket',{mid:1,cozy:"Bodacious's thick blanket"}); if(bl) tok(F,pen,'pig',{at:bl,a:pigA});
+  place(F,pen,'hay',{wall:1});
+  const tk=by('tack'); if(tk){ place(F,tk,'saddle',{wall:1}); place(F,tk,'saddle',{wall:1}); place(F,tk,'chest',{wall:1,cozy:'Horse blankets'}); }
+  const fd=by('feed'); for(let i=0;i<3;i++) place(F,fd,'hay',{wall:1,cozy:i===0?'Hay (itchy bedding)':null}); place(F,fd,'barrel',{wall:1,cozy:'Apples & carrots'});
+  if(!tk) place(F,fd,'saddle',{wall:1});
+  tok(F,sl,'dog',{nx:F.front.x,ny:Math.min(F.H-1,F.front.y),a:1});
+  const hand=ch(.3);
+  if(hand){ const r=tk||sl, t=tok(F,r,'hand',{a:1}); if(t) nearProp(F,r,t,'lantern'); }
+  const U=mkFloor('Hay loft',W,H,1,[{x:0,y:0,w:W,h:H,kind:'loft'}]); windows(U);
+  if(lad){ U.props.push({x:lad.x,y:lad.y,k:'ladder',w:1,r:lad.r,room:0,to:0}); occ(U,lad.x,lad.y); }
+  for(let i=0;i<8;i++) place(U,U.rooms[0],'hay',{wall:1,cozy:i<2?'Loose hay':null});
+  return {type:'stable',title:'The Stable',floors:[F,U],summary:`${locked?'Locked':'Unlocked'} · ${horses} horses & mules · Bodacious ${pigA?'is AWAKE':'is snoring'}${hand?' · stablehand working late':' · dark inside'}`};
+}
+const GEN={house:gHouse,inn:gInn,store:gStore,stable:gStable};
+
+function desc(F,r){
+  const t=F.tokens.filter(x=>x.room===r.id), n=k=>t.filter(x=>x.k===k).length, w=[];
+  const pl=(k,one,many)=>{ const c=n(k); if(c) w.push(c===1?one:many.replace('#',c)); };
+  pl('barman','the barman','# barmen');
+  pl('awake',r.kind==='tap'?'1 patron':'1 villager awake',r.kind==='tap'?'# patrons':'# villagers awake');
+  pl('sleep','1 sleeper','# sleepers'); pl('hand','a stablehand with a lantern','# stablehands');
+  pl('dog','the guard mastiff','# mastiffs'); pl('horse','1 horse','# horses & mules'); pl('cat','1 cat','# cats');
+  const pig=t.find(x=>x.k==='pig'); if(pig) w.push(`Bodacious (${pig.a?'AWAKE':'snoring'})`);
+  const cz={}; F.props.filter(p=>p.room===r.id&&p.cozy).forEach(p=>cz[p.cozy]=(cz[p.cozy]||0)+1);
+  return {who:w.join(', ')||'Nobody here', cozy:Object.entries(cz).map(([k,v])=>v>1?`${k} ×${v}`:k), cz:Object.values(cz).reduce((a,b)=>a+b,0),
+    people:n('barman')+n('awake')+n('hand'), sleep:n('sleep'), animals:n('dog')+n('horse')+n('cat')+(pig?1:0)};
+}
+
+/* ================= SHARED DRAWING ================= */
+const seg=e=>e.v?[e.x*C,e.y*C,e.x*C,(e.y+1)*C]:[e.x*C,e.y*C,(e.x+1)*C,e.y*C];
+function edgeList(F){
+  const m=new Map(), add=(v,x,y)=>m.set(key({v,x,y}),{v,x,y});
+  F.rooms.forEach(r=>{ for(let i=r.x;i<r.x+r.w;i++){add(false,i,r.y);add(false,i,r.y+r.h);} for(let j=r.y;j<r.y+r.h;j++){add(true,r.x,j);add(true,r.x+r.w,j);} });
+  const skip=new Set([...F.doors.map(key),...F.windows.map(key),...(F.front?[key(F.front)]:[])]);
+  return [...m.values()].filter(e=>!skip.has(key(e))).map(e=>({...e,o:e.v?(e.x===0||e.x===F.W):(e.y===0||e.y===F.H)}));
+}
+const TK={sleep:['#c9d6f2','z'],awake:['#ff6b5e','!'],barman:['#ffa83d','B'],cat:['#f1f5ff','c'],dog:['#e0a050','M'],pig:['#ff8fc8','P'],horse:['#b07a45','H'],hand:['#ff6b5e','S']};
+const TKN={sleep:'Asleep',awake:'Awake villager',barman:'Barman',cat:'Cat',dog:'Mastiff',pig:'Bodacious',horse:'Horse / mule',hand:'Stablehand'};
+
+/* ---------- 1. battle grid ---------- */
+function pTop(p){
+  const x=p.x*C,y=p.y*C,w=(p.w||1)*C,c=C,m=x+c/2,n=y+c/2;
+  switch(p.k){
+    case 'bed': return `<rect x="${x+3}" y="${y+2}" width="${c-6}" height="${c-4}" rx="3" fill="#efe6d2" stroke="#5a4632"/><rect x="${x+5}" y="${y+4}" width="${c-10}" height="5" rx="2" fill="#fff"/><rect x="${x+3}" y="${y+11}" width="${c-6}" height="${c-13}" rx="2" fill="#6f86c9"/>`;
+    case 'table': return `<circle cx="${m}" cy="${n}" r="${c*.36}" fill="#8a5a2b" stroke="#4a2e14" stroke-width="1.5"/>`;
+    case 'chair': return `<rect x="${m-5}" y="${n-4}" width="10" height="9" rx="2" fill="#8a5a2b"/><rect x="${m-5}" y="${n-6}" width="10" height="3" rx="1" fill="#4a2e14"/>`;
+    case 'rug': return `<rect x="2" y="2" width="${w-4}" height="${c-4}" rx="9" fill="#8a2f4a" opacity=".92"/><rect x="6" y="6" width="${w-12}" height="${c-12}" rx="5" fill="none" stroke="#e8b04a" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+    case 'couch': return `<rect x="2" y="3" width="${w-4}" height="${c-6}" rx="6" fill="#5a6fb0" stroke="#2a3560" stroke-width="1.5"/><rect x="2" y="3" width="${w-4}" height="6" rx="3" fill="#3f5196"/><rect x="2" y="3" width="5" height="${c-6}" rx="2" fill="#3f5196"/><rect x="${w-7}" y="3" width="5" height="${c-6}" rx="2" fill="#3f5196"/>${w>c?`<path d="M${c} 10V${c-4}" stroke="#2a3560"/>`:''}`;
+    case 'rocker': return `<rect x="${m-6}" y="${n-5}" width="12" height="11" rx="3" fill="#8a5a2b"/><rect x="${m-6}" y="${n-8}" width="12" height="4" rx="1" fill="#5a3a1a"/><path d="M${m-8} ${n-7}v14M${m+8} ${n-7}v14" stroke="#4a2e14" stroke-width="2" stroke-linecap="round"/>`;
+    case 'prep': return `<rect x="2" y="4" width="${w-4}" height="${c-8}" rx="2" fill="#d2a46a" stroke="#6a4020" stroke-width="1.5"/><rect x="6" y="8" width="10" height="8" rx="1" fill="#efe6d2" stroke="#a08060"/><circle cx="${w-10}" cy="${n}" r="3" fill="#86e451"/><circle cx="${w-17}" cy="${n+2}" r="2.5" fill="#ff6b5e"/>`;
+    case 'kcounter': return `<rect x="1" y="2" width="${w-2}" height="${c-8}" fill="#9a7a5a" stroke="#4a2e14" stroke-width="1.5"/><rect x="1" y="2" width="${w-2}" height="4" fill="#c9b79a"/><rect x="${w-c+5}" y="7" width="${c-10}" height="7" rx="3" fill="#7fa8d6" stroke="#3a5a80"/>`;
+    case 'larder': return `<rect x="2" y="2" width="${c-4}" height="11" fill="#7b5a3a" stroke="#3a220e"/><circle cx="6.5" cy="7.5" r="2.6" fill="#ffa83d"/><circle cx="12" cy="7.5" r="2.6" fill="#ff6b5e"/><circle cx="17.5" cy="7.5" r="2.6" fill="#86e451"/>`;
+    case 'sack': return `<path d="M${m-7} ${n+8}q-3-10 4-12l-1-3h8l-1 3q7 2 4 12z" fill="#d8bf8f" stroke="#7a5a30" stroke-width="1.3"/>`;
+    case 'wardrobe': return `<rect x="2" y="2" width="${c-4}" height="12" rx="1" fill="#6a4424" stroke="#3a220e"/><path d="M${m} 2v12" stroke="#3a220e"/><circle cx="${m-2}" cy="8" r="1.2" fill="#ffd27a"/><circle cx="${m+2}" cy="8" r="1.2" fill="#ffd27a"/>`;
+    case 'stand': return `<rect x="${m-5}" y="4" width="10" height="10" rx="2" fill="#8a5a2b" stroke="#3a220e"/><circle cx="${m}" cy="9" r="2.5" fill="#ffd27a"/>`;
+    case 'bench': return `<rect x="2" y="4" width="${w-4}" height="7" rx="2" fill="#8a5a2b" stroke="#3a220e"/>`;
+    case 'rack': return `<rect x="2" y="2" width="${c-4}" height="12" fill="#5a3a1a"/>`+[[6,6],[12,6],[18,6],[6,11],[12,11],[18,11]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="2" fill="#7a1f3a"/>`).join('');
+    case 'basket': return `<circle cx="${m}" cy="${n}" r="8" fill="#c49a5a" stroke="#7a5a30" stroke-width="1.5"/><path d="M${m-6} ${n-4}l12 8M${m-6} ${n+4}l12-8" stroke="#7a5a30"/>`;
+    case 'hearth': return `<rect x="${x+1}" y="${y+1}" width="${c-2}" height="${c-2}" rx="3" fill="#5b4c46" stroke="#2c2420"/><circle cx="${m}" cy="${n}" r="6.5" fill="#ffa83d"/><circle cx="${m}" cy="${n}" r="3" fill="#fff1c2"/>`;
+    case 'stove': return `<rect x="${x+2}" y="${y+2}" width="${c-4}" height="${c-4}" rx="2" fill="#3b3b44"/>`+[[-4,-4],[4,-4],[-4,4],[4,4]].map(([a,b])=>`<circle cx="${m+a}" cy="${n+b}" r="2.4" fill="#7a7a86"/>`).join('');
+    case 'barrel': return `<circle cx="${m}" cy="${n}" r="${c*.33}" fill="#9a6a35" stroke="#4a2e14" stroke-width="1.5"/><circle cx="${m}" cy="${n}" r="${c*.17}" fill="none" stroke="#4a2e14"/>`;
+    case 'crate': return `<rect x="${x+4}" y="${y+4}" width="${c-8}" height="${c-8}" fill="#b08850" stroke="#5b4226" stroke-width="1.5"/><path d="M${x+4} ${y+4}L${x+c-4} ${y+c-4}M${x+c-4} ${y+4}L${x+4} ${y+c-4}" stroke="#5b4226"/>`;
+    case 'shelf': return `<rect x="${x+2}" y="${y+3}" width="${c-4}" height="${c-6}" rx="2" fill="#7b5a3a"/><rect x="${x+4}" y="${y+6}" width="5" height="5" fill="#ffa83d"/><rect x="${x+10}" y="${y+6}" width="5" height="5" fill="#9be6ff"/><rect x="${x+16}" y="${y+13}" width="4" height="5" fill="#ff8fc8"/><rect x="${x+5}" y="${y+13}" width="7" height="5" fill="#86e451"/>`;
+    case 'bar': case 'counter': return `<rect x="${x+1}" y="${y+5}" width="${w-2}" height="${c-10}" rx="3" fill="#6e4424" stroke="#3a220e" stroke-width="1.5"/><path d="M${x+4} ${y+8}H${x+w-4}" stroke="#a0683a" stroke-width="2"/>`;
+    case 'stairs': return `<rect x="1" y="1" width="${w-2}" height="${c-2}" fill="#8d6a48" stroke="#3a220e"/>`+Array.from({length:(p.w||1)*4},(_,k)=>`<path d="M${4+k*6} 2V${c-2}" stroke="#3a220e"/>`).join('')+`<path d="M${w-10} ${n-4}l5 4-5 4" fill="none" stroke="#ffd27a" stroke-width="2"/>`;
+    case 'chest': return `<rect x="${x+5}" y="${y+7}" width="${c-10}" height="${c-12}" rx="2" fill="#8b5a2b" stroke="#3a220e"/><path d="M${x+5} ${n}H${x+c-5}" stroke="#ffd27a" stroke-width="2"/>`;
+    case 'desk': return `<rect x="${x+3}" y="${y+6}" width="${c-6}" height="${c-12}" rx="2" fill="#7a5030" stroke="#3a220e"/><rect x="${m-3}" y="${n-3}" width="7" height="5" fill="#fff"/>`;
+    case 'stall': return `<rect x="${x+1}" y="${y+1}" width="${c-2}" height="${c-2}" fill="#d9bd6c" stroke="#6b4a26" stroke-width="2.5"/>`;
+    case 'hay': return `<rect x="${x+3}" y="${y+5}" width="${c-6}" height="${c-10}" rx="3" fill="#e2c25c" stroke="#a98a2c"/><path d="M${x+6} ${y+5}V${y+c-5}M${x+c-6} ${y+5}V${y+c-5}" stroke="#a98a2c"/>`;
+    case 'sled': return `<rect x="${x+3}" y="${y+5}" width="${w-6}" height="${c-10}" rx="5" fill="#a0522d" stroke="#4a2010" stroke-width="1.5"/><path d="M${x+2} ${y+4}H${x+w-2}M${x+2} ${y+c-4}H${x+w-2}" stroke="#4a2010" stroke-width="2"/>`;
+    case 'blanket': return `<rect x="${x+2}" y="${y+2}" width="${c-4}" height="${c-4}" rx="5" fill="#c9564b"/><path d="M${x+2} ${y+9}H${x+c-2}M${x+2} ${y+15}H${x+c-2}" stroke="#f1d3a0" stroke-width="2"/>`;
+    case 'saddle': return `<path d="M${x+4} ${n+4}a8 8 0 0 1 ${c-8} 0z" fill="#7a3f1f" stroke="#3a1a0a"/>`;
+    case 'ladder': return `<path d="M${x+7} ${y+2}V${y+c-2}M${x+c-7} ${y+2}V${y+c-2}M${x+7} ${y+7}H${x+c-7}M${x+7} ${y+12}H${x+c-7}M${x+7} ${y+17}H${x+c-7}" stroke="#5a3a1a" stroke-width="2"/>`;
+    case 'toy': return `<circle cx="${m-5}" cy="${n-6}" r="3" fill="#7a4b2a"/><circle cx="${m+5}" cy="${n-6}" r="3" fill="#7a4b2a"/><circle cx="${m}" cy="${n}" r="7.5" fill="#7a4b2a"/><circle cx="${m}" cy="${n+1}" r="4" fill="#d9a873"/><path d="M${m-1.5} ${n}l1.5 2 1.5-2z" fill="#3a220e"/>`;
+    case 'lantern': return `<circle cx="${m}" cy="${n}" r="9" fill="#ffd27a" opacity=".35"/><circle cx="${m}" cy="${n}" r="4" fill="#ffd27a" stroke="#6a4a10"/>`;
+  }
+  return '';
+}
+function tokSVG(t){
+  const [f,l0]=TK[t.k]; let cx=t.x*C+C/2, cy=t.y*C+C/2, r=C*.32;
+  const l=t.k==='pig'&&!t.a?'z':l0;
+  if(t.k==='sleep'){ cx+=t.slot?5:-5; cy-=3; r=C*.24; }
+  if(t.k==='cat') r=C*.25;
+  const loud=t.k==='pig'&&t.a;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" stroke="${loud?'#d6283c':'#10182c'}" stroke-width="${loud?3:2}"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-size="${r>7?10:8.5}" font-weight="800" fill="#10182c">${l}</text>`;
+}
+function dRect(e,fill,th=7){
+  const [x1,y1]=seg(e);
+  return e.v?`<rect x="${x1-th/2}" y="${y1+3}" width="${th}" height="${C-6}" rx="2" fill="${fill}" stroke="#231c18" stroke-width="1.5"/>`
+            :`<rect x="${x1+3}" y="${y1-th/2}" width="${C-6}" height="${th}" rx="2" fill="${fill}" stroke="#231c18" stroke-width="1.5"/>`;
+}
+function steps(F,P){
+  if(!F.front) return '';
+  const f=F.front, d={s:[0,1],n:[0,-1],w:[-1,0],e:[1,0]}[f.side];
+  const cx=f.v?f.x*C:f.x*C+C/2, cy=f.v?f.y*C+C/2:f.y*C; let s='';
+  for(let i=1;i<=6;i++){ const k=i*P/6.5, o=i%2?4:-4; s+=`<ellipse cx="${cx+d[0]*k+(d[1]?o:0)}" cy="${cy+d[1]*k+(d[0]?o:0)}" rx="${d[0]?3.5:2.5}" ry="${d[0]?2.5:3.5}" fill="#8fa3c4" opacity=".75"/>`; }
+  return s;
+}
+const pG=(p,f)=>`<g transform="translate(${p.x*C} ${p.y*C})${p.r?` rotate(${p.r*90} ${C/2} ${C/2})`:''}">${f({...p,x:0,y:0})}</g>`;
+function gridSVG(L,F){
+  const W=F.W*C,H=F.H*C,P=C*2,D=mul(SEED()+11);
+  let s=`<svg viewBox="${-P} ${-P} ${W+2*P} ${H+2*P}" xmlns="http://www.w3.org/2000/svg" font-family="Rubik,sans-serif" role="img" aria-label="Battle grid of ${esc(L.title)}"><defs>
+    <pattern id="pl" width="${C}" height="8" patternUnits="userSpaceOnUse"><rect width="${C}" height="8" fill="#c08a55"/><path d="M0 7.5H${C}M${C/2} 0V8" stroke="#a4703f"/></pattern>
+    <pattern id="st" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#a9afbd"/><path d="M0 .5H12M.5 0V6M6.5 6V12M0 6.5H12" stroke="#8c93a3"/></pattern>
+    <pattern id="sw" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#d7b866"/><path d="M0 8L8 0" stroke="#c4a352"/></pattern>
+    <pattern id="gd" width="${C}" height="${C}" patternUnits="userSpaceOnUse"><path d="M${C} 0H0V${C}" fill="none" stroke="rgba(20,20,40,.3)"/></pattern></defs>`;
+  s+=`<rect x="${-P}" y="${-P}" width="${W+2*P}" height="${H+2*P}" fill="#dde7f4"/>`;
+  for(let i=0;i<70;i++) s+=`<circle cx="${(-P+D()*(W+2*P)).toFixed(1)}" cy="${(-P+D()*(H+2*P)).toFixed(1)}" r="${(1+D()*2).toFixed(1)}" fill="#fff" opacity=".85"/>`;
+  s+=steps(F,P);
+  F.rooms.forEach(r=>s+=`<rect x="${r.x*C}" y="${r.y*C}" width="${r.w*C}" height="${r.h*C}" fill="url(#${FLOORK[r.kind]||'pl'})"/>`);
+  if(S.grid) s+=`<rect width="${W}" height="${H}" fill="url(#gd)"/>`;
+  if(S.hear) F.tokens.filter(t=>t.k!=='horse').forEach(t=>s+=`<circle cx="${t.x*C+C/2}" cy="${t.y*C+C/2}" r="${3*C}" fill="rgba(255,107,94,.13)" stroke="rgba(214,60,50,.6)" stroke-dasharray="4 4"/>`);
+  [...F.props.filter(p=>p.under),...F.props.filter(p=>!p.under)].forEach(p=>s+=pG(p,pTop));
+  if(S.cozy) F.props.filter(p=>p.cozy).forEach(p=>{ const b=bbox(p); s+=`<rect x="${b.x*C+1}" y="${b.y*C+1}" width="${b.w*C-2}" height="${b.h*C-2}" rx="5" fill="none" stroke="#ff9d1c" stroke-width="2.5"/>`; });
+  let a='',b=''; edgeList(F).forEach(e=>{ const [x1,y1,x2,y2]=seg(e), d=`M${x1} ${y1}L${x2} ${y2}`; if(e.o) a+=d; else b+=d; });
+  s+=`<path d="${b}" stroke="#231c18" stroke-width="4" stroke-linecap="square"/><path d="${a}" stroke="#231c18" stroke-width="6" stroke-linecap="square"/>`;
+  s+=F.doors.map(e=>dRect(e,'#9a6a3a')).join('')+F.windows.map(e=>dRect(e,'#bfe9ff',5)).join('');
+  if(F.front){ s+=dRect(F.front,'#ffa83d',8); if(F.front.locked){ const [x1,y1]=seg(F.front), cx=F.front.v?x1:x1+C/2, cy=F.front.v?y1+C/2:y1; s+=`<g transform="translate(${cx} ${cy})"><path d="M-3 -2v-3a3 3 0 0 1 6 0v3" fill="none" stroke="#231c18" stroke-width="2"/><rect x="-5" y="-2" width="10" height="7" rx="2" fill="#231c18"/></g>`; } }
+  const sr=S.room!=null&&F.rooms[S.room];
+  if(sr) s+=`<rect x="${sr.x*C+3}" y="${sr.y*C+3}" width="${sr.w*C-6}" height="${sr.h*C-6}" rx="5" fill="rgba(255,168,61,.12)" stroke="#ffa83d" stroke-width="3"/>`;
+  F.tokens.forEach(t=>s+=tokSVG(t));
+  const it=findIt(F,S.sel);
+  if(it){ const b=S.sel.t==='p'?bbox(it):{x:it.x,y:it.y,w:1,h:1}; s+=`<rect x="${b.x*C-2}" y="${b.y*C-2}" width="${b.w*C+4}" height="${b.h*C+4}" rx="7" fill="none" stroke="#2ad1ff" stroke-width="3" stroke-dasharray="5 3"/>`; }
+  if(S.edit) s+=`<rect x="-4" y="-4" width="${W+8}" height="${H+8}" fill="none" stroke="#2ad1ff" stroke-width="2" stroke-dasharray="8 6"/>`;
+  if(S.labels) F.rooms.forEach(r=>s+=`<text x="${(r.x+r.w/2)*C}" y="${r.y*C+12}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1b1410" stroke="#fff" stroke-opacity=".8" stroke-width="3" paint-order="stroke">${esc(r.name)}</text>`);
+  s+=`<text x="${-P+8}" y="${-P+22}" font-family="Bree Serif,serif" font-size="16" fill="#1b2a4a">${esc(L.title)} · ${esc(F.name)}</text><text x="${-P+8}" y="${H+P-12}" font-size="10" font-weight="700" fill="#4a5a78">1 square = 5 ft</text>`;
+  s+=`<rect data-act="cell" x="0" y="0" width="${W}" height="${H}" fill="transparent" style="cursor:${S.edit?'crosshair':'pointer'}"/>`;
+  return s+'</svg>';
+}
+
+function winRoom(F,e){ return F.rooms.find(r=>e.v?((e.x===r.x||e.x===r.x+r.w)&&e.y>=r.y&&e.y<r.y+r.h):((e.y===r.y||e.y===r.y+r.h)&&e.x>=r.x&&e.x<r.x+r.w)); }
+/* ================= UI ================= */
+const TYPES=[['house','House'],['inn','Inn'],['store','Store'],['stable','Stable']];
+let S={style:'grid',type:'house',seeds:{house:4821,inn:4821,store:4821,stable:4821},sizes:{house:70,inn:70,store:70,stable:70},locks:{},confirm:false,vseed:2417,floor:0,grid:true,labels:true,cozy:true,hear:false,node:'0',room:null,sel:null,edit:false,adding:null,edits:{},hist:[]};
+try{ Object.assign(S,JSON.parse(localStorage.getItem('ghMapMock2'))||{}); }catch(e){}
+if(!S.edits||typeof S.edits!=='object') S.edits={}; if(!Array.isArray(S.hist)) S.hist=[];
+if(S.sel&&!S.sel.id) S.sel=null;
+['house','inn','store','stable'].forEach(k=>{ S.seeds[k]=+S.seeds[k]||4821; S.sizes[k]=clamp(+S.sizes[k]||70,50,100); });
+if(!S.locks||typeof S.locks!=='object') S.locks={}; S.confirm=false; S.entry=false; S.panel=false;
+const save=()=>{ try{ localStorage.setItem('ghMapMock2',JSON.stringify(S)); }catch(e){} };
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('on'),2200); }
+
+const PN={bed:'Bed',table:'Table',chair:'Chair',hearth:'Hearth',stove:'Stove',barrel:'Barrel',crate:'Crate',shelf:'Shelf',bar:'Bar counter',counter:'Shop counter',stairs:'Stairs',chest:'Chest',desk:'Desk',stall:'Stall',hay:'Hay bale',sled:'Sled',blanket:'Blanket',saddle:'Saddle rack',ladder:'Ladder',toy:'Owlbear toy',lantern:'Lantern',
+  rug:'Rug',couch:'Couch',rocker:'Rocking chair',prep:'Prep table',kcounter:'Kitchen counter',larder:'Food shelves',sack:'Flour sack',wardrobe:'Wardrobe',stand:'Nightstand',bench:'Bench',rack:'Wine rack',basket:'Storage basket'};
+const DEFW={bar:3,counter:3,sled:2,couch:2,kcounter:2,bench:2,rug:2,prep:2};
+const COZYDEF={bed:'Blanket + 2 pillows',chest:'Spare blanket',couch:'Couch cushions',rug:'Fluffy rug',hay:'Loose hay',blanket:'Blanket',larder:'Snikkety snacks',wardrobe:'Warm socks & a bathrobe',basket:'Knitted blankets'};
+const KIT={main:['couch','rocker','rug','table','chair','chest','basket'],kitchen:['prep','kcounter','larder','stove','chair','barrel','sack'],pantry:['larder','sack','barrel','crate'],bed:['bed','stand','wardrobe','chest','rug'],
+  tap:['table','chair','bench','barrel','rug'],stair:['lantern','rug'],guest:['bed','stand','wardrobe','chest','rug'],hall:['rug','bench','lantern'],landing:['rug','lantern'],cellar:['barrel','rack','crate','sack'],wine:['rack','barrel'],
+  shop:['shelf','counter','barrel','basket'],store:['crate','sack','sled'],office:['desk','chair','chest'],stalls:['stall','hay'],pen:['blanket','hay'],tack:['saddle','chest'],feed:['hay','barrel','sack'],loft:['hay']};
+
+/* ---------- edits: replayed on top of the seed, keyed by building + size + floor ---------- */
+const ek=fi=>`${S.type}|${SEED()}|${SIZE()}|${fi}`;
+const roomAt=(F,x,y)=>F.rooms.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+function build(){
+  R=mul(SEED()^hash(S.type)); const L=GEN[S.type]();
+  L.floors.forEach((F,fi)=>{
+    F.props.forEach((p,i)=>p.id='p'+i); F.tokens.forEach((t,i)=>t.id='t'+i);
+    const E=S.edits[ek(fi)];
+    if(E){
+      (E.add||[]).forEach(a=>{ if(a.tok) F.tokens.push({id:a.id,x:a.x,y:a.y,k:a.tok,room:0,slot:0,a:a.tok!=='sleep'});
+        else F.props.push({id:a.id,x:a.x,y:a.y,k:a.k,w:a.w||1,r:a.r||0,room:0,cozy:COZYDEF[a.k]||null,under:a.k==='rug'}); });
+      const m=E.m||{}, del=E.del||{}, st=E.st||{};
+      F.props.forEach(p=>{ const v=m[p.id]; if(v){ p.x=v[0]; p.y=v[1]; p.r=v[2]||0; } });
+      F.tokens.forEach(t=>{ const v=m[t.id]; if(v){ t.x=v[0]; t.y=v[1]; } });
+      F.props=F.props.filter(p=>!del[p.id]); F.tokens=F.tokens.filter(t=>!del[t.id]);
+      F.tokens.forEach(t=>{ const s=st[t.id]; if(s==null) return; if(t.k==='pig') t.a=s==='awake'; else if(t.k==='sleep'||t.k==='awake'){ t.k=s; t.a=s==='awake'; } });
+    }
+    F.props.forEach(p=>{ const r=roomAt(F,p.x,p.y); if(r) p.room=r.id; });
+    F.tokens.forEach(t=>{ const r=roomAt(F,t.x,t.y); if(r) t.room=r.id; });
+    const g={}; F.tokens.forEach(t=>{ if(t.k==='sleep'){ const k=t.x+','+t.y; t.slot=g[k]=(g[k]??-1)+1; } });
+  });
+  return L;
+}
+const curF=()=>{ const L=build(); if(S.floor>=L.floors.length) S.floor=0; return [L,L.floors[S.floor]]; };
+const findIt=(F,sel)=>sel?(sel.t==='p'?F.props:F.tokens).find(o=>o.id===sel.id):null;
+function tokName(F,t){
+  const r=F.rooms[t.room];
+  if(t.k==='cat'){ const i=F.tokens.filter(x=>x.k==='cat').indexOf(t); return [['This','That','It'][i]||'Cat','Cat · AC 12, HP 2']; }
+  if(t.k==='pig') return ['Bodacious',t.a?'AWAKE and grumpy':'Snoring on her blanket'];
+  if(t.k==='awake') return [r&&r.kind==='tap'?'Patron':'Villager','Awake'];
+  if(t.k==='sleep') return ['Villager','Asleep'];
+  return [TKN[t.k],{barman:'Awake behind the bar',dog:'Guard dog · awake',horse:'In its stall',hand:'Working late, has a lantern'}[t.k]||''];
+}
+const itemName=(F,sel)=>{ const it=findIt(F,sel); return !it?'':sel.t==='t'?tokName(F,it)[0]:PN[it.k]; };
+const canWake=t=>t&&(t.k==='sleep'||t.k==='awake'||t.k==='pig');
+function canProp(F,spec,x,y,r,selfId){
+  const cs=pcells({x,y,w:spec.w||1,r}), self=selfId&&F.props.find(p=>p.id===selfId);
+  const ride=self&&!self.under?F.tokens.filter(t=>covers(self,t.x,t.y)>=0):[];
+  for(const [a,b] of cs){
+    if(a<0||b<0||a>=F.W||b>=F.H) return "It won't fit there";
+    if(spec.k==='rug') continue;
+    if(F.props.some(o=>o.id!==selfId&&!o.under&&covers(o,a,b)>=0)) return 'Something is already there';
+    if(F.tokens.some(t=>!ride.includes(t)&&t.x===a&&t.y===b)) return 'Someone is standing there';
+  }
+  return '';
+}
+function canTok(F,k,x,y,selfId){
+  if(x<0||y<0||x>=F.W||y>=F.H) return 'Off the map';
+  const oth=F.tokens.filter(o=>o.id!==selfId&&o.x===x&&o.y===y), bed=F.props.some(o=>o.k==='bed'&&covers(o,x,y)>=0);
+  if(oth.length&&!(bed&&k==='sleep'&&oth.length<2&&oth.every(o=>o.k==='sleep'))) return 'Someone is already there';
+  return '';
+}
+function edit(fn){
+  const k=ek(S.floor);
+  S.hist.push({k,prev:S.edits[k]?JSON.stringify(S.edits[k]):null}); if(S.hist.length>80) S.hist.shift();
+  const E=S.edits[k]=S.edits[k]||{}; E.m=E.m||{}; E.del=E.del||{}; E.add=E.add||[]; E.st=E.st||{}; E.n=E.n||0;
+  fn(E);
+}
+function relocate(F,E,p,nx,ny,nr){
+  if(!p.under){ const old=pcells(p), nw=pcells({...p,x:nx,y:ny,r:nr});
+    F.tokens.forEach(t=>{ const k=old.findIndex(([a,b])=>a===t.x&&b===t.y); if(k>=0) E.m[t.id]=[nw[k][0],nw[k][1]]; }); }
+  E.m[p.id]=[nx,ny,nr];
+}
+function exits(L,F,r){
+  const ex=F.doors.filter(x=>x.a===r.id||x.b===r.id).map(x=>F.rooms[x.a===r.id?x.b:x.a].name);
+  if(F.front&&F.front.room===r.id) ex.push(`front door${F.front.locked?' (locked)':''}`);
+  F.props.filter(p=>p.room===r.id&&p.to!=null&&L.floors[p.to]).forEach(p=>ex.push(`${p.k} ${L.floors[p.to].level>F.level?'up':'down'} to ${L.floors[p.to].name.toLowerCase()}`));
+  const w=F.windows.filter(e=>winRoom(F,e)===r).length;
+  return (ex.join(', ')||'none')+(w?` · ${w} window${w>1?'s':''}`:'');
+}
+const propIcon=p=>`<svg class="pic" viewBox="0 0 ${C} ${C}">${pTop({...p,x:0,y:0,w:1})}</svg>`;
+const gOpen=(k,force)=>force||!!(S.open&&S.open[k]);
+function contents(F,r,toks,props,tRow,pRow){
+  const groups=[], gm={}, base=`${S.type}|${S.floor}|${r.id}|`;
+  const add=(key,label,sub,icon,item,t)=>{ let g=gm[key]; if(!g){ g=gm[key]={key,label,sub,icon,items:[],t}; groups.push(g); } g.items.push(item); };
+  toks.forEach(t=>{ const [n,s]=tokName(F,t), c=TK[t.k], z=t.k==='sleep'||(t.k==='pig'&&!t.a);
+    add('t:'+t.k+':'+n+':'+(z?'z':'a'),n,s,`<span class="ic" style="background:${c[0]}${t.k==='pig'&&t.a?';border-color:#d6283c':''}">${t.k==='pig'&&!t.a?'z':c[1]}</span>`,t,'t'); });
+  props.forEach(p=>add('p:'+p.k,PN[p.k]||p.k,'',propIcon(p),p,'p'));
+  const nPeople=toks.length, nThings=props.length;
+  const selIn=g=>!!S.sel&&S.sel.t===g.t&&g.items.some(it=>it.id===S.sel.id);
+  const anySel=groups.some(selIn);
+  const head=`<summary class="allsum"><span class="grow"><b>In this room</b><span class="s">${nPeople} ${nPeople===1?'occupant':'occupants'} · ${nThings} ${nThings===1?'piece':'pieces'} of furniture</span></span><span class="chev"></span></summary>`;
+  if(!groups.length) return `<details class="all" data-g="${base}__all" ${gOpen(base+'__all',anySel)?'open':''}>${head}<div class="small mute mt6">Empty. Nobody and nothing here.</div></details>`;
+  const body=groups.map(g=>{
+    const cz=g.t==='p'?g.items.filter(p=>p.cozy).length:0;
+    if(g.items.length===1){ const row=g.t==='t'?tRow(g.items[0]):pRow(g.items[0]); return row.replace('<span class="nm">','<span class="nm">').replace(/<\/div>$/,'<span class="cnt">x1</span></div>'); }
+    return `<details class="grp" data-g="${base}${g.key}" ${gOpen(base+g.key,selIn(g))?'open':''}><summary class="lr"><span style="display:contents">${g.icon}</span><span class="nm">${esc(g.label)}${g.sub?`<span class="s">${esc(g.sub)}</span>`:''}</span>${cz?`<span class="cz">${cz} cozy</span>`:''}<span class="cnt">x${g.items.length}</span><span class="chev"></span></summary><div class="gsub">${g.items.map(it=>g.t==='t'?tRow(it):pRow(it)).join('')}</div></details>`;
+  }).join('');
+  return `<details class="all" data-g="${base}__all" ${gOpen(base+'__all',anySel)?'open':''}>${head}<div class="mt6">${body}</div></details>`;
+}
+function roomCard(L,F){
+  const r=S.room!=null?F.rooms[S.room]:null;
+  const edBtn=`<div class="row" style="gap:6px"><button class="b sm ${S.edit?'or':''}" data-act="edit">${S.edit?'Done':'Edit'}</button>${r?'<button class="b sm" data-act="closeSheet" aria-label="Close room info">Close</button>':''}</div>`;
+  if(!r) return `<div class="card"><div class="row sp"><div class="grow"><b>Tap a room on the map</b><div class="small mute">See everyone and everything in it.${S.edit?' In edit mode, tap anything to pick it up.':''}</div></div>${edBtn}</div></div>`;
+  const d=desc(F,r), on=(t,id)=>S.sel&&S.sel.t===t&&S.sel.id===id;
+  const toks=F.tokens.filter(t=>t.room===r.id), props=F.props.filter(p=>p.room===r.id&&p.k!=='chair'), chairs=F.props.filter(p=>p.room===r.id&&p.k==='chair');
+  const tRow=t=>{ const [n,s]=tokName(F,t), c=TK[t.k], asl=t.k==='sleep'||(t.k==='pig'&&!t.a);
+    return `<div class="lr${on('t',t.id)?' on':''}" data-act="pick" data-arg="t:${t.id}" tabindex="0" role="button"><span class="ic" style="background:${c[0]}${t.k==='pig'&&t.a?';border-color:#d6283c':''}">${t.k==='pig'&&!t.a?'z':c[1]}</span><span class="nm">${esc(n)}<span class="s">${esc(s)}</span></span>${canWake(t)?`<button class="b sm" data-act="wake" data-arg="${t.id}">${asl?'Wake up':'Put to sleep'}</button>`:''}</div>`; };
+  const pRow=p=>`<div class="lr${on('p',p.id)?' on':''}" data-act="pick" data-arg="p:${p.id}" tabindex="0" role="button">${propIcon(p)}<span class="nm">${PN[p.k]||p.k}${p.w>1?`<span class="s">${p.w} squares long</span>`:''}</span>${p.cozy?`<span class="cz">${esc(p.cozy)}</span>`:''}</div>`;
+  const kit=KIT[r.kind]||[];
+  const addSec=S.edit?`<div class="sec">Add to this room</div><div class="pills mt6">${kit.map(k=>btn('pill','add',k,'+ '+PN[k],S.adding===k)).join('')}${btn('pill','add','v-sleep','+ Sleeping villager',S.adding==='v-sleep')}${btn('pill','add','v-awake','+ Awake villager',S.adding==='v-awake')}</div>
+    <select class="sel mt" data-in="addsel" aria-label="Add something else"><option value="">Something else…</option>${Object.keys(PN).filter(k=>!['toy','stairs','ladder'].includes(k)).sort((a,b)=>PN[a].localeCompare(PN[b])).map(k=>`<option value="${k}">${PN[k]}</option>`).join('')}</select>`:'';
+  return `<div class="card">
+    <div class="row sp" style="align-items:flex-start"><div class="grow"><div class="eye">${esc(F.name)}</div><h2 style="font-size:23px">${esc(r.name)}</h2><div class="small mute">${r.w*5} × ${r.h*5} ft · Stealth DC ${10+d.people+d.sleep}</div></div>${edBtn}</div>
+    <dl class="dl"><dt>Exits</dt><dd>${esc(exits(L,F,r))}</dd>${r.dc?`<dt>Door</dt><dd>DC ${r.dc}${r.dc<10?' (unlocked)':''}</dd>`:''}<dt>Cozies</dt><dd>${d.cozy.length?esc(d.cozy.join(', ')):'<span class="mute">None here</span>'}</dd></dl>
+    ${contents(F,r,toks,[...props,...chairs],tRow,pRow)}
+    ${addSec}
+    <div class="small mute mt">${S.edit?'Pick something up, then tap the square it should move to. Beds, stalls and blankets carry whoever is on them.':'Tap a row to spot it on the map. Use Edit to move, add, rotate or remove things.'}</div></div>`;
+}
+function edBar(L,F){
+  if(!S.edit) return '';
+  const it=findIt(F,S.sel);
+  let msg, tools='';
+  if(S.adding){ const n=S.adding==='v-sleep'?'sleeping villager':S.adding==='v-awake'?'awake villager':(PN[S.adding]||'').toLowerCase(); msg=`Placing a <b>${esc(n)}</b>. Tap an empty square.`; tools='<button class="b sm" data-act="unpick">Cancel</button>'; }
+  else if(it){ msg=`Holding <b>${esc(itemName(F,S.sel))}</b>. Tap a square to move it.`;
+    tools=(S.sel.t==='p'?'<button class="b sm" data-act="rotate">Rotate</button>':'')+(S.sel.t==='t'&&canWake(it)?`<button class="b sm" data-act="wake" data-arg="${it.id}">${it.k==='sleep'||(it.k==='pig'&&!it.a)?'Wake up':'Put to sleep'}</button>`:'')+'<button class="b sm" data-act="remove" style="color:#ffb0a8">Remove</button><button class="b sm" data-act="unpick">Cancel</button>'; }
+  else msg='Tap anything on the map or in the room list to pick it up, or add something from the room card.';
+  const mine=Object.keys(S.edits).some(k=>k.startsWith(`${S.type}|${SEED()}|${SIZE()}|`));
+  return `<div class="edbar"><div class="t">${msg}</div>${tools?`<div class="row mt6" style="flex-wrap:wrap">${tools}</div>`:''}<div class="row mt6"><button class="b sm" data-act="undo" ${S.hist.length?'':'disabled'}>Undo</button><button class="b sm" data-act="resetMoves" ${mine?'':'disabled'}>Reset edits</button><span class="grow"></span><button class="b sm or" data-act="edit">Done</button></div></div>`;
+}
+
+const lockKey=()=>S.type;
+const lockName=()=>TYPES.find(t=>t[0]===S.type)[1];
+const SETI='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg>';
+const LOCKI=on=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2" fill="${on?'currentColor':'none'}"/><path d="M8 11V8a4 4 0 0 1 ${on?'8 0v3':'7.5-1.5'}"/></svg>`;
+const code=()=>`${SEED()}-${SIZE()}`;
+function parseCode(s){
+  const m=String(s||'').replace(/^[^\d]*/,'').trim().match(/^(\d{1,6})(?:\s*[-·\s]\s*(\d{2,3})%?)?$/);
+  if(!m) return null;
+  const seed=+m[1], size=m[2]!=null?+m[2]:SIZE();
+  if(seed<1||size<50||size>100||size%5) return null;
+  return {seed,size};
+}
+function seedRow(){
+  const on=!!S.locks[lockKey()], c=code(), tn=lockName().toLowerCase();
+  if(S.confirm&&!on) return `<div class="edbar" style="border-color:var(--or);background:#3a2a12"><div class="t" style="color:var(--or)">Reroll the ${esc(tn)}? This replaces map code ${c} with a brand-new layout.</div><div class="row mt6"><button class="b sm or" data-act="rerollYes">Yes, reroll</button><button class="b sm" data-act="rerollNo">Keep this one</button></div><div class="small mute mt6">To get it back later, note the code: ${c}.</div></div>`;
+  if(S.entry&&!on) return `<div class="edbar"><label class="t" for="seedIn">Type a map code to load that ${esc(tn)}</label><div class="row mt6"><input id="seedIn" class="inp grow" inputmode="numeric" autocomplete="off" placeholder="e.g. ${c}" value="${esc(S.entryVal||'')}" aria-describedby="seedHelp"><button class="b sm or" data-act="seedGo">Load</button><button class="b sm" data-act="seedNo">Cancel</button></div><div class="small mute mt6" id="seedHelp">Code = seed, dash, room size (50–100). Just a seed keeps your current size of ${SIZE()}%.</div></div>`;
+  return `<div class="row mt" style="flex-wrap:wrap"><span class="seed" title="Map code: seed and room size">${c}</span><button class="b sm" data-act="copyCode" aria-label="Copy map code">Copy</button>${on?'<span class="small" style="color:var(--gr);font-weight:800">In play</span>':''}<span class="grow"></span><button class="b sm" data-act="lock" aria-pressed="${on}" style="${on?'background:#1a4320;border-color:#5fc23a;color:var(--gr)':''}">${LOCKI(on)}${on?'Locked':'Lock'}</button><button class="b sm" data-act="seedEnter" ${on?'disabled title="Unlock to change the map"':''}>Enter code</button><button class="b sm ${on?'':'or'}" data-act="reroll" ${on?'disabled title="Unlock to reroll"':''}>Reroll</button></div>`;
+}
+const btn=(cls,act,arg,label,on)=>`<button class="${cls}${on?' on':''}" data-act="${act}" data-arg="${arg}">${label}</button>`;
+function render(){
+  $('#map').classList.toggle('editing',S.edit);
+  const [L,F]=curF();
+  if(S.sel&&!findIt(F,S.sel)) S.sel=null;
+  if(S.room!=null&&!F.rooms[S.room]) S.room=null;
+  const multi=L.floors.length>1;
+  const fl=L.floors.map((f,i)=>({f,i})).sort((a,b)=>a.f.level-b.f.level);
+  $('#ctl').innerHTML=`<div class="g4">${TYPES.map(([k,n])=>btn('opt','type',k,n,S.type===k)).join('')}</div>
+    <div class="mt"><b>${esc(L.title)}</b><div class="small mute">${esc(L.summary)}</div></div>`;
+  const pn=$('#mpanel'), ic=$('#mset');
+  pn.classList.toggle('on',!!S.panel); ic.classList.toggle('on',!!S.panel); ic.setAttribute('aria-expanded',!!S.panel);
+  ic.innerHTML=SETI+(S.locks[S.type]?'<span class="dot" title="Map locked"></span>':'');
+  pn.innerHTML=`<div class="row sp"><div class="grow"><div class="eye">Map settings</div><h2>${esc(L.title)}</h2></div><button class="b sm" data-act="panel" aria-label="Close map settings">Close</button></div>${seedRow()}
+    <div class="row mt"><span class="small" style="font-weight:800;white-space:nowrap">${TYPES.find(t=>t[0]===S.type)[1]} size</span><input type="range" min="50" max="100" step="5" value="${SIZE()}" data-in="size" aria-label="${TYPES.find(t=>t[0]===S.type)[1]} size" class="grow" style="accent-color:#ffa83d;height:32px" ${S.locks[S.type]?'disabled':''}><span class="mono small" id="szv" style="width:44px;text-align:right">${SIZE()}%</span></div>
+    <div class="g4 mt">${[['grid','Grid'],['labels','Labels'],['cozy','Cozies'],['hear','Hearing']].map(([k,n])=>btn('tog','tog',k,n,S[k])).join('')}</div>`;
+  $('#floors').innerHTML=`<div class="row" style="margin:0 0 10px;align-items:flex-start"><div class="grow">${multi?`<div class="pills">${fl.map(({f,i})=>btn('pill','floor',i,esc(f.name),S.floor===i)).join('')}</div>`:'<div class="small mute" style="padding-top:8px">Tap a room to see who and what is inside.</div>'}</div><button class="b sm ${S.edit?'or':''}" data-act="edit">${S.edit?'Done':'Edit'}</button></div>`;
+  {
+    $('#map').innerHTML=gridSVG(L,F);
+    const ks=[...new Set(F.tokens.map(t=>t.k))];
+    const sh=$('#msheet'), showSheet=S.room!=null&&F.rooms[S.room]&&S.sheet&&!(S.edit&&(S.sel||S.adding));
+    sh.classList.toggle('on',!!showSheet);
+    sh.innerHTML=showSheet?`<div class="grabz" data-drag="#msheet [data-act=closeSheet]" aria-hidden="true"><div class="grab"></div></div>`+roomCard(L,F).replace('<div class="card">','<div>'):'';
+    $('#extra').innerHTML=S.edit?`<div style="margin:0 0 4px">${edBar(L,F)}</div>`:'';
+    $('#mpanel').insertAdjacentHTML('beforeend',`<div style="height:1px;background:var(--line);margin:12px 0 8px"></div><div><div class="small mute">Orange outline = a cozy worth nicking. Orange door = front door${F.front&&F.front.locked?' (padlock = locked)':''}. Hearing rings are 15 ft.</div><div>${ks.map(k=>`<span class="chip"><i style="background:${TK[k][0]}">${TK[k][1]}</i>${TKN[k]}</span>`).join('')}</div></div>`);
+  }
+  save();
+}
+const clear=()=>{ S.node='0'; S.room=null; S.sel=null; S.adding=null; };
+const A={
+  type:k=>{ S.type=k; S.panel=false; S.confirm=false; S.entry=false; S.floor=0; clear(); S.edit=false; render(); },
+  reroll:()=>{ if(S.locks[lockKey()]){ toast('Locked. Unlock it first to reroll.'); return; } S.confirm=true; render(); },
+  seedEnter:()=>{ if(S.locks[S.type]){ toast('Locked. Unlock it first to change the map.'); return; } S.confirm=false; S.entry=true; S.entryVal=''; render(); const i=$('#seedIn'); if(i&&i.focus) i.focus(); },
+  seedNo:()=>{ S.entry=false; render(); },
+  seedGo:()=>{ const i=$('#seedIn'), v=i?i.value:''; const p=parseCode(v);
+    if(!p){ S.entryVal=v; render(); toast('Codes look like 4821-70 (seed, then size 50–100)'); const j=$('#seedIn'); if(j&&j.focus) j.focus(); return; }
+    S.seeds[S.type]=p.seed; S.sizes[S.type]=p.size; S.entry=false; clear(); S.edit=false; render(); toast(`Loaded ${lockName().toLowerCase()} ${p.seed}-${p.size}`); },
+  copyCode:()=>{ const c=`${lockName()} ${code()}`; try{ navigator.clipboard.writeText(c).then(()=>toast(`Copied "${c}"`),()=>toast(`Code: ${c}`)); }catch(e){ toast(`Code: ${c}`); } },
+  rerollNo:()=>{ S.confirm=false; render(); },
+  rerollYes:()=>{ const n=1000+Math.floor(Math.random()*9000); S.seeds[S.type]=n; S.confirm=false; clear(); S.edit=false; render(); toast(`Rerolled: seed #${n}`); },
+  lock:()=>{ const k=lockKey(); S.locks[k]=!S.locks[k]; S.confirm=false; S.entry=false; render(); toast(S.locks[k]?`${lockName()} locked in`:`${lockName()} unlocked`); },
+  floor:i=>{ S.floor=+i; clear(); render(); },
+  tog:k=>{ S[k]=!S[k]; render(); },
+  edit:()=>{ S.edit=!S.edit; S.sel=null; S.adding=null; render(); },
+  pick:arg=>{ const i=arg.indexOf(':'), t=arg.slice(0,i), id=arg.slice(i+1); S.adding=null; S.sel=S.sel&&S.sel.t===t&&S.sel.id===id?null:{t,id}; render(); },
+  unpick:()=>{ S.sel=null; S.adding=null; render(); },
+  add:k=>{ if(!k) return; S.adding=S.adding===k?null:k; S.sel=null; if(!S.edit) S.edit=true; render(); },
+  rotate:()=>{ const [,F]=curF(), p=findIt(F,S.sel); if(!p||S.sel.t!=='p') return;
+    for(let i=1;i<=4;i++){ const nr=((p.r||0)+i)%4; if(!canProp(F,p,p.x,p.y,nr,p.id)){ edit(E=>relocate(F,E,p,p.x,p.y,nr)); render(); return; } }
+    toast('No room to turn it here'); },
+  remove:()=>{ const [,F]=curF(), it=findIt(F,S.sel); if(!it) return; const nm=itemName(F,S.sel), id=it.id;
+    edit(E=>{ if(id[0]==='a') E.add=E.add.filter(a=>a.id!==id); else E.del[id]=1; delete E.m[id]; delete E.st[id]; });
+    S.sel=null; render(); toast(`${nm} removed`); },
+  wake:id=>{ const [,F]=curF(), t=F.tokens.find(x=>x.id===id); if(!canWake(t)) return;
+    const asl=t.k==='sleep'||(t.k==='pig'&&!t.a), ns=asl?'awake':'sleep';
+    edit(E=>{ E.st[id]=ns; }); render(); toast(`${tokName(F,t)[0]} is now ${asl?'awake':'asleep'}`); },
+  undo:()=>{ const rec=S.hist.pop(); if(!rec) return; if(rec.prev) S.edits[rec.k]=JSON.parse(rec.prev); else delete S.edits[rec.k]; S.sel=null; render(); toast('Undone'); },
+  resetMoves:()=>{ const pre=`${S.type}|${SEED()}|${SIZE()}|`; Object.keys(S.edits).forEach(k=>{ if(k.startsWith(pre)) delete S.edits[k]; }); S.hist=S.hist.filter(h=>!h.k.startsWith(pre)); S.sel=null; S.adding=null; render(); toast('Back to the rolled layout'); },
+  closeSheet:()=>{ S.sheet=false; S.sel=null; render(); },
+  panel:()=>{ S.panel=!S.panel; S.confirm=false; S.entry=false; render(); },
+  cell:(_,e,b)=>{
+    if(S.panel){ S.panel=false; render(); return; }
+    if(!e||(!e.clientX&&!e.clientY)) return;
+    const svg=b.ownerSVGElement, pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+    const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+    tapCell(Math.floor(q.x/C),Math.floor(q.y/C));
+  }
+};
+function tapCell(x,y){
+  const [,F]=curF();
+  if(x<0||y<0||x>=F.W||y>=F.H) return;
+  const r=roomAt(F,x,y), tk=F.tokens.find(t=>t.x===x&&t.y===y);
+  const pr=F.props.find(p=>!p.under&&covers(p,x,y)>=0)||F.props.find(p=>p.under&&covers(p,x,y)>=0);
+  if(!S.edit){ S.room=r?r.id:null; S.sheet=!!r; S.sel=tk?{t:'t',id:tk.id}:pr?{t:'p',id:pr.id}:null; render(); return; }
+  if(S.adding){
+    const k=S.adding, tokK=k==='v-sleep'?'sleep':k==='v-awake'?'awake':null, w=DEFW[k]||1;
+    let why, rot=0;
+    if(tokK) why=canTok(F,tokK,x,y);
+    else { const tries=[r?rotFor(r,x,y):0,0,1,2,3]; why=''; let ok=false; for(const t of tries){ const w2=canProp(F,{k,w},x,y,t); if(!w2){ rot=t; ok=true; break; } why=why||w2; } if(ok) why=''; }
+    if(why){ toast(why); return; }
+    edit(E=>{ const id='a'+(E.n++); E.add.push(tokK?{id,tok:tokK,x,y}:{id,k,x,y,w,r:rot}); });
+    const nm=tokK?(tokK==='sleep'?'Sleeping villager':'Awake villager'):PN[k];
+    S.adding=null; if(r) S.room=r.id; render(); toast(`${nm} added${r?' to '+r.name:''}`); return;
+  }
+  if(S.sel){
+    const it=findIt(F,S.sel);
+    if(it){
+      if(S.sel.t==='p'?covers(it,x,y)===0:(it.x===x&&it.y===y)){ S.sel=null; render(); return; }
+      const why=S.sel.t==='p'?canProp(F,it,x,y,it.r||0,it.id):canTok(F,it.k,x,y,it.id);
+      if(!why){ const nm=itemName(F,S.sel), isP=S.sel.t==='p'; edit(E=>{ if(isP) relocate(F,E,it,x,y,it.r||0); else E.m[it.id]=[x,y]; }); S.sel=null; render(); toast(`${nm} → ${r?r.name:'here'}`); return; }
+      if(!tk&&!pr){ toast(why); return; }
+    }
+  }
+  S.sel=tk?{t:'t',id:tk.id}:pr?{t:'p',id:pr.id}:null; if(r){ S.room=r.id; S.sheet=true; } render();
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b) return; const f=A[b.getAttribute('data-act')]; if(f) f(b.getAttribute('data-arg'),e,b); });
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='seedIn'){ e.preventDefault(); A.seedGo(); return; } if(e.key==='Escape'&&e.target.id==='seedIn'){ A.seedNo(); return; } if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-act][tabindex]')){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); } });
+document.addEventListener('toggle',e=>{ const d=e.target; if(d&&d.matches&&d.matches('details[data-g]')){ S.open=S.open||{}; S.open[d.dataset.g]=d.open; save(); } },true);
+document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.in==='size'){ const v=$('#szv'); if(v) v.textContent=e.target.value+'%'; } });
+document.addEventListener('change',e=>{ const d=e.target.dataset||{};
+  if(d.in==='size'){ if(S.locks[S.type]) return; S.sizes[S.type]=+e.target.value; clear(); render(); }
+  if(d.in==='addsel'){ A.add(e.target.value); } });
+let drag=null;
+document.addEventListener('pointerdown',e=>{ const g=e.target.closest('[data-drag]'); if(!g) return; const pn=g.parentElement; drag={g,pn,y:e.clientY,dy:0,id:e.pointerId}; pn.style.animation='none'; pn.style.transition='none'; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
+document.addEventListener('pointermove',e=>{ if(!drag||e.pointerId!==drag.id) return; drag.dy=Math.max(0,e.clientY-drag.y); drag.pn.style.transform=`translate(-50%,${drag.dy}px)`; });
+const endDrag=e=>{ if(!drag||(e&&e.pointerId!==drag.id)) return; const d0=drag; drag=null;
+  if(d0.dy>70){ const c=document.querySelector(d0.g.dataset.drag); d0.pn.style.transform=''; if(c) c.click(); }
+  else { d0.pn.style.transition='transform .15s ease-out'; d0.pn.style.transform='translate(-50%,0)'; setTimeout(()=>{ d0.pn.style.transform=''; d0.pn.style.transition=''; },160); } };
+document.addEventListener('pointerup',endDrag); document.addEventListener('pointercancel',endDrag);
+globalThis.__mm={S,render,build,tapCell,A};
+render();
+}
+</script>
+</body>
+</html>
