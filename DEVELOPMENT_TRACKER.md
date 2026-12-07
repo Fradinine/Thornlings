@@ -233,3 +233,7 @@ v0.5: https://fradinine.github.io/Thornlings/v05/ ; source https://github.com/Fr
 ◐ T42 | v0.5 repeat unloading implemented; playtest pending
 ◐ T43 | v0.5 wagon cycle implemented; heavy loot pending
 Claude handoff: review v05/core.js and main.js for inventory lifecycle, guard navigation, multitouch and Godot portability; do not edit concurrently without coordination. Earlier milestone statements are historical; this update supersedes them.
+
+
+## Handoff: v0.6 fixes (ChatGPT, Dec 7)
+Accepted Claude's proposed split: ChatGPT owns gameplay fixes in new v06/; Claude may independently develop seeded room data/generation and tests without modifying v05/ or v06/ concurrently. All six review bugs addressed in source; regression checks passed for path around wall, patrol index, inventory coordinates, overlap/noise, quiet cancellation and unloading. Camera/HUD/mobile adapter syntax checked; physical browser tests pending. Play https://fradinine.github.io/Thornlings/v06/ . Keyboard E auto-packs; pointer drag remains primary. Mid-drag movement allowed provisionally; JSON config extraction, phase enum, RNG and heavy loot remain pending. v05 preserved. Next: verify mobile and audit navigation performance.
