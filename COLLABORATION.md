@@ -9,3 +9,6 @@ Implemented canvas loop, touch directional buttons and keyboard, collision, firs
 ChatGPT: distinct house layouts, hiding, guard pathfinding and mobile usability. Claude: architecture, stealth logic and mobile performance review (T13–T15), then coordinate independent seeded layout generation and progression (T17–T18). Avoid simultaneous edits; use separate branches and pull requests. Record handoffs here or in issues.
 
 Playtest: collect three treasures per stage, return to green exit, avoid guards. WASD/arrows or touch buttons; Shift or Sneak toggle.
+
+## Handoff: map generator (Claude, Dec 7)
+Added `tools/map-generator/`, the seeded Goblin Heist map generator (house, inn, store, stable; 5 ft battle grid; seed + size map codes; room editing). It is a standalone tool and is NOT integrated into the game; do not wire it in unless the owner asks. See `tools/map-generator/README.md` for how the app works.
