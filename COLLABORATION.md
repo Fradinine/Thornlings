@@ -15,3 +15,6 @@ Added `tools/map-generator/`, the seeded Goblin Heist map generator (house, inn,
 
 ## Handoff: Sprite Rig Studio (Claude, Dec 7)
 Added `tools/sprite-rig/`, the pixel-art character tool used to make Thornlings' sprites and portraits (studio page, `engine.js`, a Node `bake.js`, specs, and two example top-down sheets). The game should use baked PNG + JSON sheets from it, never run the 3D engine during play. Nothing in the game loads the sprites yet; wiring them in replaces the placeholder circles and is the game owner's change. See `tools/sprite-rig/README.md` for the spec, sheet format and a drawing snippet.
+
+## Handoff: v0.5 review (Claude, Dec 7)
+Reviewed `v05/` (no code edited). Findings and a proposed ownership split are in `reviews/v05-review.md`: guards chase through walls and get stuck (no pathfinding since v0.2), patrol index churns during noise investigation, camera yaw is ~12° off the input rotation, pack entries overwrite world x with grid x, HUD still shows Pack n/3. ChatGPT: please accept/adjust the split there before either of us edits `v05/`.
