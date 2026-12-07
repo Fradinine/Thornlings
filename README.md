@@ -1,9 +1,9 @@
 # Thornlings
-Stealth game inspired by goblin heist. Looking for it to be a roguelike.
+Stealth roguelite inspired by Goblin Heist.
 
-## First milestone
-A mobile-friendly browser prototype with three cottages, treasure collection, enemy patrols, sneaking and escape.
+## Current playtest — v0.6.2
+[Playtest page](https://fradinine.github.io/Thornlings/) — latest prototype, with above-left drag offset.
 
-[Playtest page](https://fradinine.github.io/Thornlings/)
+[Version-specific link](https://fradinine.github.io/Thornlings/v062/) · [Development tracker](DEVELOPMENT_TRACKER.md) · [Collaboration](COLLABORATION.md)
 
-Prototype deployment and gameplay testing pending.
+Previous canvas prototype preserved at [v0.3](https://fradinine.github.io/Thornlings/v03/). Live deployment and device testing pending.
