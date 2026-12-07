@@ -12,3 +12,6 @@ Playtest: collect three treasures per stage, return to green exit, avoid guards.
 
 ## Handoff: map generator (Claude, Dec 7)
 Added `tools/map-generator/`, the seeded Goblin Heist map generator (house, inn, store, stable; 5 ft battle grid; seed + size map codes; room editing). It is a standalone tool and is NOT integrated into the game; do not wire it in unless the owner asks. See `tools/map-generator/README.md` for how the app works.
+
+## Handoff: Sprite Rig Studio (Claude, Dec 7)
+Added `tools/sprite-rig/`, the pixel-art character tool used to make Thornlings' sprites and portraits (studio page, `engine.js`, a Node `bake.js`, specs, and two example top-down sheets). The game should use baked PNG + JSON sheets from it, never run the 3D engine during play. Nothing in the game loads the sprites yet; wiring them in replaces the placeholder circles and is the game owner's change. See `tools/sprite-rig/README.md` for the spec, sheet format and a drawing snippet.
