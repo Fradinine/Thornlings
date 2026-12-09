@@ -156,7 +156,7 @@ Expanded checklist — new scope
 
 ☐ T31 | 30+ minute run balance and mobile/PC testing — team
 
-☐ T32 | Godot migration proof of concept and asset/data compatibility — team
+◐ T32 | Seeded cottage scene and collision checks running in Godot; playable raid pending — team
 
 Next milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
 
@@ -262,3 +262,9 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T10 | Each cottage has a hiding basket in the main room and one in a bedroom. Interact offers **Hide in basket** when the guard cannot see or reach the scout, then **Climb out** while the scout is hidden. Guard suspicion fades naturally and the guard returns to patrol.
 - Verification | The tests check that the baskets have reachable approaches and leave doorways, loot, and patrol points accessible across 1,000 seeds. Guard patrol simulations and the rotated portrait Chrome check for hiding and climbing out passed. Physical phone testing is pending.
+
+
+## Godot cottage scene — December 9, 2026
+
+- T32 | The Godot project at `godot/project.godot` opens a cottage built from browser seed `682-100`. It has an orthographic camera, wall and basket colliders, and markers for loot, patrol points, and the exit. The next step is moving a Thornling through the cottage.
+- Verification | The JSON matches the browser raid. The browser cottage tests passed, including 1,000 generated layouts and 80 guard patrols. Godot `4.7.2.stable.official.ed1daf0bf` imported and started the main scene headlessly. The smoke check verified 15 wall and basket colliders, 4 clear doorways, and the marker count.
