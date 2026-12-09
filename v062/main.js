@@ -1,5 +1,5 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {createRun,shapes,enter,tick,interact,knockout,knockoutMethod,retire,vision,rayDistance,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig,hidingSpotNearby,hide,emerge} from './core.js?v=062-hide';
+import {createRun,shapes,enter,tick,interact,knockout,knockoutMethod,canDropQuilt,dropQuilt,retire,vision,rayDistance,nearbyItems,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig,hidingSpotNearby,hide,emerge} from './core.js?v=062-controls';
 import {characterAnimationDuration, createCharacterSprite, hideCharacter, showCharacter, spriteDirection} from './character-sprites.js';
 const $=id=>document.getElementById(id);let s=createRun();const scene=new T.Scene();scene.background=new T.Color(0x263a2b);const camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);camera.position.set(21,19,19.5);camera.lookAt(6,0,4.5);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('view').appendChild(renderer.domElement);scene.add(new T.HemisphereLight(0xfff2cc,0x46523a,2));const light=new T.DirectionalLight(0xffe5bc,2);light.position.set(3,10,5);scene.add(light);
 function box(x,y,z,w,h,d,c){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
@@ -25,6 +25,7 @@ const guard = box(10, 1, 1, .75, 2, .75, 0xc18464);
 const lootSizes = [[.58,.58], [.32,.73], [.46,.46], [.76,.38], [.46,.46]];
 const items = shapes.map((item, index) => propSprite(item.name.toLowerCase(), ...lootSizes[index]));
 const wagon = propSprite('loot-wagon', 1.2, .9);
+const quilt = propSprite('cloth', 1.04, .62);
 
 const cottage = new T.Group();
 scene.add(cottage);
@@ -121,14 +122,32 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 let keys={},joy={x:0,z:0},pid=null;const stick=$('stick');function reset(){pid=null;joy={x:0,z:0};$('knob').style.transform='none';keys={}}function drag(e){let b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,portrait=innerHeight>innerWidth,x=(portrait?dy:dx)/34,z=(portrait?-dx:dy)/34,n=Math.max(1,Math.hypot(x,z));joy={x:x/n,z:z/n};$('knob').style.transform='translate('+joy.x*34+'px,'+joy.z*34+'px)'}stick.onpointerdown=e=>{if(pid!==null)return;pid=e.pointerId;stick.setPointerCapture(pid);drag(e)};stick.onpointermove=e=>{if(e.pointerId===pid)drag(e)};for(let k of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(k,e=>{if(e.pointerId===pid)reset()});
-addEventListener('keydown', e => {
-  const key = e.key.toLowerCase();
+const options = $('action-options'), cells = $('cells'), ghost = $('ghost');
+let dragId = null, dragSource = null, noticeUntil = 0;
+let gamepadActive = false, selectedControl = null, previousPadButtons = 0;
+let suppressPadPress = false;
+let shownActions = [];
+let shownActionSignature = '';
+
+addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  gamepadActive = false;
   keys[key] = true;
-  if (!e.repeat && key === 'e') activateInteraction();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key) && s.phase === 'raid') {
+    event.preventDefault();
+  }
+  if (event.repeat) return;
+  if (key === 'enter' && s.phase !== 'raid' && !event.target.closest?.('button')) {
+    $('panel').querySelector('button')?.click();
+  } else if (key === 'e') {
+    activateInteraction(shownActions.find(action => action.kind !== 'leave')?.id);
+  } else if (/^[1-9]$/.test(key)) {
+    activateInteraction(shownActions[Number(key) - 1]?.id);
+  }
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-const act = $('act'), cells = $('cells'), ghost = $('ghost');
-let dragId = null, noticeUntil = 0;
+addEventListener('keyup', event => { keys[event.key.toLowerCase()] = false; });
+addEventListener('pointerdown', () => { gamepadActive = false; });
 const packCells = Array.from({length: packSize.w * packSize.h}, (_, index) => {
   const cell = document.createElement('div');
   cell.className = 'cell';
@@ -140,7 +159,11 @@ const packCells = Array.from({length: packSize.w * packSize.h}, (_, index) => {
 function message(t){$('notice').textContent=t;$('notice').hidden=false;noticeUntil=performance.now()+2200}
 function local(e){return innerHeight>innerWidth?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY}}
 function rectLocal(el){let r=el.getBoundingClientRect();return innerHeight>innerWidth?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.left,y:r.top,w:r.width,h:r.height}}
-function dragPoint(e){let p=local(e),offset={x:56,y:72};return {x:p.x-offset.x,y:p.y-offset.y}}
+function dragPoint(event) {
+  const point = local(event);
+  if (event.pointerType === 'mouse') return point;
+  return {x: point.x - 56, y: point.y - 72};
+}
 function slot(point, grid) {
   return {
     x: Math.floor((point.x - grid.x) / grid.w * packSize.w),
@@ -190,9 +213,11 @@ function dragMove(e) {
 }
 function closeDrag() {
   const pointerId = dragId;
+  const source = dragSource;
   dragId = null;
+  dragSource = null;
   $('pack').hidden = ghost.hidden = true;
-  if (pointerId !== null && act.hasPointerCapture(pointerId)) act.releasePointerCapture(pointerId);
+  if (pointerId !== null && source.hasPointerCapture(pointerId)) source.releasePointerCapture(pointerId);
 }
 function cancelDrag() {
   if (dragId === null) return;
@@ -202,107 +227,220 @@ function cancelDrag() {
 function resetInput() {
   reset();
   cancelDrag();
+  suppressPadPress = true;
 }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) resetInput();
 });
-function currentInteraction(item = nearby(s)) {
-  if (s.phase !== 'raid' || s.drag) return null;
-  if (s.hidingSpot) return {kind: 'emerge', label: 'Climb out'};
-  const method = knockoutMethod(s);
-  if (method) {
-    return {kind: 'knockout', label: method === 'powder' ? 'Knock out (powder)' : 'Knock out'};
+function currentActions(loot = nearbyItems(s)) {
+  if (s.phase !== 'raid' || s.drag) return [];
+  if (s.hidingSpot) return [{id: 'emerge', kind: 'emerge', label: 'Climb out'}];
+
+  const actions = [];
+  if (knockoutMethod(s)) {
+    actions.push({id: 'knockout-powder', kind: 'knockout', label: 'Knock out (powder)'});
   }
-  if (atExit(s) && s.pack.length) return {kind: 'unload', label: s.away ? 'Wagon away' : 'Unload pack'};
-  if (hidingSpotNearby(s)) return {kind: 'hide', label: 'Hide in basket'};
-  if (item) return {kind: 'loot', label: item.name, item};
-  return null;
+  if (canDropQuilt(s)) {
+    actions.push({id: 'drop-quilt', kind: 'drop-quilt', label: 'Drop quilt'});
+  }
+
+  const exit = atExit(s);
+  if (exit && s.pack.length && !s.away) {
+    actions.push({id: 'unload', kind: 'unload', label: 'Unload pack'});
+  }
+  if (hidingSpotNearby(s)) {
+    actions.push({id: 'hide', kind: 'hide', label: 'Hide in basket'});
+  }
+  for (const item of loot) {
+    actions.push({id: 'loot-' + item.id, kind: 'loot', label: item.name, item});
+  }
+  if (exit) actions.push({id: 'leave', kind: 'leave', label: 'End raid'});
+  return actions;
 }
 
-function activateInteraction(pointer) {
-  const action = currentInteraction();
+function activateInteraction(id, pointer) {
+  if (!id) return;
+  const action = currentActions().find(choice => choice.id === id);
   if (!action) return;
-  if (action.kind === 'hide') {
-    if (hide(s)) message('Hidden');
-    return;
-  }
-  if (action.kind === 'emerge') {
-    emerge(s);
-    return;
-  }
-  if (action.kind === 'knockout') {
-    if (knockout(s)) {
-      attackDirection = spriteDirection(s.guard.x - s.player.x, s.guard.z - s.player.z);
-      scoutDirection = attackDirection;
-      attackStart = performance.now();
-      message('Human knocked out');
-    }
-    return;
-  }
-  if (action.kind === 'unload') {
-    message(interact(s) ? 'Loot deposited' : 'Wagon away — wait');
-    return;
-  }
-  if (!pointer) {
-    message(autoPack(s) ? 'Packed!' : 'No room in pack');
-    return;
-  }
 
-  const item = beginDrag(s);
+  switch (action.kind) {
+    case 'hide':
+      if (hide(s)) message('Hidden');
+      break;
+    case 'emerge':
+      emerge(s);
+      break;
+    case 'knockout':
+      if (knockout(s)) {
+        attackDirection = spriteDirection(s.guard.x - s.player.x, s.guard.z - s.player.z);
+        scoutDirection = attackDirection;
+        attackStart = performance.now();
+        message('Human knocked out');
+      }
+      break;
+    case 'drop-quilt':
+      if (dropQuilt(s)) message('The quilt knocked out the guard');
+      break;
+    case 'unload':
+      if (interact(s)) message('Loot deposited');
+      break;
+    case 'leave':
+      if (!leave(s)) message('Unload pack and wait for wagon first');
+      break;
+    case 'loot':
+      if (pointer) startLootDrag(action.item.id, pointer);
+      else message(autoPack(s, action.item.id) ? 'Packed!' : 'No room in pack');
+      break;
+  }
+}
+
+function startLootDrag(itemId, pointer) {
+  const item = beginDrag(s, itemId);
   if (!item) return;
   dragId = pointer.pointerId;
-  act.setPointerCapture(dragId);
+  dragSource = pointer.currentTarget;
+  dragSource.setPointerCapture(dragId);
   $('pack').hidden = ghost.hidden = false;
   drawPackedLoot();
   ghost.replaceChildren(lootPicture(item));
   dragMove(pointer);
 }
-act.onpointerdown = e => {
-  if (e.button === 0) activateInteraction(e);
-};
-act.onclick = e => {
-  if (e.detail === 0) activateInteraction();
-};
-act.onpointermove=e=>{if(e.pointerId===dragId)dragMove(e)};
-act.onpointerup=e=>{if(e.pointerId!==dragId)return;let r=act.getBoundingClientRect(),quiet=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom,q=slot(dragPoint(e),rectLocal(cells));let ok=finishDrag(s,q.x,q.y,quiet);closeDrag();message(ok?'Packed!':quiet?'Placed quietly':'Dropped! Noise!')};
-for (const event of ['pointercancel', 'lostpointercapture']) {
-  act.addEventListener(event, e => {
-    if (e.pointerId === dragId) cancelDrag();
-  });
+
+function releaseLoot(event) {
+  if (event.pointerId !== dragId) return;
+  const bounds = dragSource.getBoundingClientRect();
+  const quiet = event.clientX >= bounds.left && event.clientX <= bounds.right &&
+    event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+  const {x, y} = slot(dragPoint(event), rectLocal(cells));
+  const packed = finishDrag(s, x, y, quiet);
+  closeDrag();
+  message(packed ? 'Packed!' : quiet ? 'Placed quietly' : 'Dropped! Noise!');
 }
-$('leave').onclick=()=>{if(!leave(s))message('Unload pack and wait for wagon first')};
+
+addEventListener('pointermove', event => {
+  if (event.pointerId === dragId) dragMove(event);
+});
+addEventListener('pointerup', releaseLoot);
+addEventListener('pointercancel', event => {
+  if (event.pointerId === dragId) cancelDrag();
+});
+addEventListener('lostpointercapture', event => {
+  if (event.pointerId === dragId && event.target === dragSource) cancelDrag();
+});
+
+function createActionButton(action, index) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.action = action.id;
+  button.className = 'context-action';
+  button.textContent = action.label;
+  button.setAttribute('aria-keyshortcuts', String(index + 1));
+
+  const key = document.createElement('span');
+  key.className = 'action-key';
+  key.textContent = index + 1;
+  key.setAttribute('aria-hidden', 'true');
+  button.prepend(key);
+
+  if (action.item) {
+    const picture = lootPicture(action.item);
+    picture.alt = '';
+    button.insertBefore(picture, key.nextSibling);
+    button.title = 'Drag into the backpack';
+    button.onpointerdown = event => {
+      if (event.button === 0) activateInteraction(action.id, event);
+    };
+  }
+  button.onclick = event => {
+    if (!action.item || event.detail === 0) activateInteraction(action.id);
+  };
+  return button;
+}
+
+function drawActions(actions) {
+  const signature = actions.map(action => action.id).join(',');
+  if (signature === shownActionSignature) return;
+  const active = document.activeElement;
+  const focusedAction = options.contains(active) ? active.dataset.action : null;
+  shownActions = actions;
+  shownActionSignature = signature;
+  options.replaceChildren(...actions.map(createActionButton));
+  if (focusedAction) {
+    [...options.children].find(button => button.dataset.action === focusedAction)?.focus({preventScroll: true});
+  }
+}
+
+function selectableControls() {
+  return [...(s.phase === 'raid' ? options : $('panel')).querySelectorAll('button')];
+}
+
+function gamepadMovement() {
+  const pad = !document.hidden && navigator.getGamepads &&
+    Array.from(navigator.getGamepads()).find(device => device?.connected && device.mapping === 'standard');
+  if (!pad) {
+    gamepadActive = false;
+    previousPadButtons = 0;
+    return {x: 0, z: 0};
+  }
+
+  const buttons = (pad.buttons[0]?.pressed ? 1 : 0) |
+    (pad.buttons[12]?.pressed ? 2 : 0) | (pad.buttons[13]?.pressed ? 4 : 0);
+  const pressed = suppressPadPress ? 0 : buttons & ~previousPadButtons;
+  previousPadButtons = buttons;
+  suppressPadPress = !document.hasFocus();
+  if (suppressPadPress) return {x: 0, z: 0};
+
+  const x = pad.axes[0] ?? 0, z = pad.axes[1] ?? 0;
+  const magnitude = Math.hypot(x, z);
+  const strength = Math.min(1, Math.max(0, (magnitude - .18) / .82));
+  if (buttons || strength) gamepadActive = true;
+
+  if (pressed && !s.drag) {
+    const controls = selectableControls();
+    const index = Math.max(0, controls.findIndex(button => button.dataset.action === selectedControl));
+    const step = Number(Boolean(pressed & 4)) - Number(Boolean(pressed & 2));
+    const control = controls[(index + step + controls.length) % controls.length];
+    if (control) {
+      selectedControl = control.dataset.action;
+      if (pressed & 1) control.click();
+    }
+  }
+  return strength ? {x: x * strength / magnitude, z: z * strength / magnitude} : {x: 0, z: 0};
+}
+
+function showGamepadSelection() {
+  const previous = stage.querySelector('.gamepad-selected');
+  stage.classList.toggle('gamepad-active', gamepadActive);
+  if (!gamepadActive || s.drag) {
+    previous?.classList.remove('gamepad-selected');
+    return;
+  }
+  const controls = selectableControls();
+  const selected = controls.find(button => button.dataset.action === selectedControl) ?? controls[0];
+  if (previous !== selected) previous?.classList.remove('gamepad-selected');
+  selected?.classList.add('gamepad-selected');
+}
 
 let lastPhase = '';
-function ui(item) {
+function ui(loot) {
   const raid = s.phase === 'raid';
   $('stick').hidden = $('actions').hidden = !raid;
   $('panel').hidden = raid;
   $('hud').textContent = `v0.6.2 | Day ${Math.min(s.day, s.maxDays)}/${s.maxDays} | Supplies ${s.supplies}/${s.goal} | Pack ${usedCells(s)}/${packSize.w * packSize.h} | HP ${s.health} | Powder ${s.gear}`;
   if (raid) {
-    if (!s.drag) {
-      const action = currentInteraction(item);
-      const label = action?.label ?? 'Interact';
-      if (act.dataset.label !== label) {
-        act.dataset.label = label;
-        act.textContent = label;
-        if (action?.item) {
-          const picture = lootPicture(action.item);
-          picture.alt = '';
-          act.prepend(picture);
-        }
-      }
-    }
-    $('leave').hidden = !atExit(s);
+    if (!s.drag) drawActions(currentActions(loot));
     $('hud').textContent += ` | Alert ${Math.round(s.guard.alert * 100)}% | Wagon ${s.wagon}/${wagonConfig.capacity}${s.away ? ` (${Math.ceil(s.away)}s)` : ''} | Map ${s.house.code}`;
     if (s.hidingSpot) $('hud').textContent += ' | Hidden';
-  } else if (dragId !== null) {
-    closeDrag();
+  } else {
+    if (dragId !== null) closeDrag();
+    drawActions([]);
   }
   if (performance.now() > noticeUntil) $('notice').hidden = true;
   if (lastPhase === s.phase) return;
   lastPhase = s.phase;
   reset();
+  selectedControl = null;
 
   const panel = $('panel');
   panel.replaceChildren();
@@ -311,21 +449,27 @@ function ui(item) {
   title.textContent = s.phase === 'camp' ? 'Thorn bush camp' : s.phase === 'winter' ? 'A warm winter!' : 'Run lost';
   const description = document.createElement('p');
   description.textContent = s.phase === 'camp'
-    ? 'Explore a different cottage each raid. Hide in a basket to lose the guard, and return to the green exit to unload loot. Press E to interact.'
+    ? 'Explore a cottage, hide from the guard, and unload loot at the green exit.'
     : s.phase === 'winter' ? 'Your Thornling survived the winter.' : 'Captured or insufficient winter supplies.';
   panel.append(title, description);
-  function button(label, action) {
+  function button(id, label, action) {
     const control = document.createElement('button');
+    control.type = 'button';
+    control.dataset.action = id;
     control.textContent = label;
     control.onclick = action;
     panel.append(control);
   }
   if (s.phase === 'camp') {
-    button('Raid cottage', () => enter(s));
-    if (s.supplies >= s.goal) button('Retire for winter', () => retire(s));
+    button('raid', 'Raid cottage', () => enter(s));
+    if (s.supplies >= s.goal) button('retire', 'Retire for winter', () => retire(s));
   } else {
-    button('New run', () => { s = createRun(); lastPhase = ''; });
+    button('new-run', 'New run', () => { s = createRun(); lastPhase = ''; });
   }
+  const help = document.createElement('p');
+  help.className = 'controls-help';
+  help.textContent = 'Keyboard: WASD or arrows, E or number keys. Controller: left stick, D-pad ↑/↓, A (Cross).';
+  panel.append(help);
 }
 
 let previousFrame = performance.now(), accumulator = 0;
@@ -334,8 +478,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - previousFrame) / 1000);
   previousFrame = now;
-  const x = joy.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-  const z = joy.z + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const pad = gamepadMovement();
+  const x = joy.x + pad.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const z = joy.z + pad.z + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   const input = {x: (x + z) * .7071, z: (z - x) * .7071};
   if (!document.hidden) {
     accumulator += dt;
@@ -391,14 +536,17 @@ function frame(now) {
   }
 
   wagon.visible = raid && !s.away;
-  const target = nearby(s);
+  quilt.visible = raid;
+  if (raid) quilt.position.set(s.quilt.x, s.quilt.dropped ? .12 : 2.05, s.quilt.z);
+  const loot = nearbyItems(s);
   items.forEach((mesh, i) => {
     mesh.visible = raid && !s.items[i].taken;
     if (!raid) return;
     mesh.position.set(s.items[i].x, .08, s.items[i].z);
-    mesh.material.color.set(target?.id === i ? 0xffffff : 0xe6ddc9);
+    mesh.material.color.set(loot.some(item => item.id === i) ? 0xffffff : 0xe6ddc9);
   });
-  ui(target);
+  ui(loot);
+  showGamepadSelection();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

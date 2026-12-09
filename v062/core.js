@@ -24,6 +24,8 @@ export function enter(s) {
     house = buildCottage(seed, shapes.length);
   }
   s.house = house;
+  const [quiltX, quiltZ] = house.patrol[0];
+  s.quilt = {x: quiltX, z: quiltZ, dropped: false};
   s.phase = 'raid';
   s.player = {x: house.exit[0], z: house.exit[1]};
   const [[x, z], [nextX, nextZ]] = house.patrol;
@@ -252,9 +254,27 @@ export function tick(s, dt, input) {
 }
 export const wagonConfig={capacity:4,returnSeconds:12};
 export const packSize={w:4,h:3};
-export function nearby(s){if(s.phase!=="raid"||s.drag||s.hidingSpot)return null;return s.items.filter(i=>!i.taken&&dist(i,s.player)<1.2&&visible(s.house,i,s.player)).sort((a,b)=>dist(a,s.player)-dist(b,s.player))[0]||null}
+export function nearbyItems(s) {
+  if (s.phase !== 'raid' || s.drag || s.hidingSpot) return [];
+  return s.items.filter(item => !item.taken && dist(item, s.player) < 1.2 && visible(s.house, item, s.player));
+}
+
+export function nearby(s) {
+  return nearbyItems(s).sort((a, b) => dist(a, s.player) - dist(b, s.player))[0] ?? null;
+}
+
+function selectableLoot(s, itemId) {
+  if (itemId === undefined) return nearby(s);
+  return nearbyItems(s).find(item => item.id === itemId) ?? null;
+}
 export function fits(s,i,x,y){return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x+i.w<=packSize.w&&y+i.h<=packSize.h&&!s.pack.some(p=>x<p.gx+p.w&&x+i.w>p.gx&&y<p.gy+p.h&&y+i.h>p.gy)}
-export function beginDrag(s){let i=nearby(s);if(!i)return null;i.taken=true;s.drag=i;return i}
+export function beginDrag(s, itemId) {
+  const item = selectableLoot(s, itemId);
+  if (!item) return null;
+  item.taken = true;
+  s.drag = item;
+  return item;
+}
 export function finishDrag(s,x,y,quiet=false){let i=s.drag;if(!i)return false;s.drag=null;if(s.phase!=="raid"){i.taken=false;return false}if(!quiet&&fits(s,i,x,y)){s.pack.push({itemId:i.id,gx:x,gy:y,w:i.w,h:i.h,rot:0});return true}i.taken=false;i.x=s.player.x;i.z=s.player.z;if(!quiet)s.noise={x:i.x,z:i.z,time:5};return false}
 export function atExit(s) {
   if (s.phase !== 'raid' || s.hidingSpot) return false;
@@ -265,7 +285,7 @@ export function atExit(s) {
 export function interact(s){if(!atExit(s)||s.drag||s.away>0)return false;let n=Math.min(s.pack.length,wagonConfig.capacity-s.wagon);s.pack.splice(0,n);s.wagon+=n;if(s.wagon===wagonConfig.capacity)s.away=wagonConfig.returnSeconds;return n>0}
 export function leave(s){if(!atExit(s)||s.drag||s.pack.length||s.away>0)return false;s.supplies+=s.wagon;s.wagon=0;s.day++;s.phase=s.day>s.maxDays?(s.supplies>=s.goal?"winter":"lost"):"camp";return true}
 export function knockoutMethod(s) {
-  if (s.phase !== 'raid' || s.drag || s.hidingSpot || s.guard.down) return null;
+  if (s.phase !== 'raid' || s.drag || s.hidingSpot || s.guard.down || s.gear <= 0) return null;
   const {player, guard} = s;
   const dx = player.x - guard.x;
   const dz = player.z - guard.z;
@@ -275,17 +295,42 @@ export function knockoutMethod(s) {
   // The player must be within 60 degrees of directly behind the guard.
   const towardFront = dx * Math.cos(guard.heading) + dz * Math.sin(guard.heading);
   if (towardFront > -.5 * distance || !visible(s.house, player, guard)) return null;
-  if (guard.alert < .35) return 'stealth';
-  return s.gear > 0 ? 'powder' : null;
+  return 'powder';
 }
 export function knockout(s) {
   const method = knockoutMethod(s);
   if (!method) return false;
-  if (method === 'powder') s.gear--;
+  s.gear--;
   s.guard.down = true;
   return true;
 }
+// The player pulls the hanging quilt from outside the guard's drop zone.
+export function canDropQuilt(s) {
+  if (s.phase !== 'raid' || s.drag || s.hidingSpot || s.guard.down || s.quilt.dropped) return false;
+  const {player, guard, house, quilt} = s;
+  const reach = dist(player, quilt);
+  return reach >= .8 && reach <= 1.5 && dist(guard, quilt) <= .45 && visible(house, player, quilt);
+}
+
+export function dropQuilt(s) {
+  if (!canDropQuilt(s)) return false;
+  s.quilt.dropped = true;
+  s.guard.down = true;
+  return true;
+}
+
 export function retire(s){if(s.phase==="camp"&&s.supplies>=s.goal)s.phase="winter"}
 
 export function usedCells(s){return (s.pack||[]).reduce((n,p)=>n+p.w*p.h,0)}
-export function autoPack(s){let i=nearby(s);if(!i)return false;for(let y=0;y<packSize.h;y++)for(let x=0;x<packSize.w;x++)if(fits(s,i,x,y)){beginDrag(s);return finishDrag(s,x,y)}return false}
+export function autoPack(s, itemId) {
+  const item = selectableLoot(s, itemId);
+  if (!item) return false;
+  for (let y = 0; y < packSize.h; y++) {
+    for (let x = 0; x < packSize.w; x++) {
+      if (!fits(s, item, x, y)) continue;
+      beginDrag(s, item.id);
+      return finishDrag(s, x, y);
+    }
+  }
+  return false;
+}

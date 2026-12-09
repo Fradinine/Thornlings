@@ -12,6 +12,19 @@ Godot opens a five-room cottage from browser seed `682-100` with an isometric ca
 
 The main scene rendered on desktop. Headless checks passed for all 15 wall and basket colliders and all four doorways. Player movement and raid interactions are still to come. [Godot project and test changes](https://github.com/Fradinine/Thornlings/pull/8)
 
+## December 9, 2026 — Action choices and desktop controls
+
+- Nearby actions now get their own buttons. Picking up an item no longer shares a single prompt with hiding, unloading, or using powder. Multiple reachable items can each be selected.
+- Use **WASD** or the **arrow keys** to move, **E** for the first interaction, or the displayed number to pick a specific action. Mouse and touch can drag loot into the backpack.
+- On a standard controller, use the **left stick** to move, **D-pad up and down** to highlight a choice, and **A** or **Cross** to select it. The controller also works in camp and at the exit. Keyboard and controller selections automatically fit loot into the backpack when space is available.
+- Every knockout from behind spends one charge of sleep powder. A hanging quilt offers a separate, one-use knockout when the guard walks underneath. That option preserves powder and depends on timing the patrol.
+
+![The Spoon button is highlighted while the Apple and Knock out buttons also appear](docs/changelog/contextual-actions.jpg)
+
+*Browser playtest with a simulated controller. The D-pad can highlight the spoon while the apple and powder knockout remain visible.*
+
+Chrome passed mouse, keyboard, standard controller emulation, and touch checks in landscape and rotated portrait. Tests also checked a reachable quilt approach in 1,000 cottage seeds. Physical controller and phone playtests are pending. [Play the browser prototype](https://fradinine.github.io/Thornlings/)
+
 ## December 8–9, 2026 — Browser prototype v0.6.2
 
 - Loot art stretches across its backpack footprint during dragging and after placement. The apple takes a 2×2 space, the spoon takes 1×3, and the cloth takes 2×1.

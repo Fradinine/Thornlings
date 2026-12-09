@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {atExit, blocked, createRun, emerge, enter, hide, hidingSpotNearby, leave, nearby, routeTo, tick, visible} from './core.js';
+import {atExit, autoPack, beginDrag, blocked, canDropQuilt, createRun, dropQuilt, emerge, enter, hide, hidingSpotNearby, knockout, knockoutMethod, leave, finishDrag, nearby, nearbyItems, routeTo, tick, visible} from './core.js';
 
 const point = ([x, z]) => ({x, z});
 const approaches = ({x, z}) => [[x + .74, z], [x - .74, z], [x, z + .74], [x, z - .74]].map(point);
@@ -81,4 +81,57 @@ test('guards follow every patrol waypoint through doors without turning back at 
     }
     assert.equal(waypoints.size, run.house.patrol.length, `seed ${seed}`);
   }
+});
+
+test('drag and auto-pack respect the chosen reachable item', () => {
+  const run = createRun(682);
+  enter(run);
+  for (const item of run.items) item.taken = true;
+  const [apple, spoon, button] = run.items;
+  const [x, z] = run.house.exit;
+  Object.assign(apple, {x, z, taken: false});
+  Object.assign(spoon, {x, z, taken: false});
+  assert.equal(nearby(run), apple);
+  assert.deepEqual(nearbyItems(run), [apple, spoon]);
+  assert.equal(beginDrag(run, button.id), null);
+  assert.equal(beginDrag(run, spoon.id), spoon);
+  assert.deepEqual(nearbyItems(run), []);
+  assert.equal(autoPack(run, apple.id), false);
+  assert.ok(finishDrag(run, 0, 0));
+  assert.equal(run.pack[0].itemId, spoon.id);
+  assert.ok(autoPack(run, apple.id));
+  assert.equal(run.pack[1].itemId, apple.id);
+});
+
+test('knockout requires powder even behind an unaware guard', () => {
+  const run = createRun(682);
+  enter(run);
+  const room = run.house.rooms[0];
+  const x = room.x + room.w / 2, z = room.y + room.h / 2;
+  Object.assign(run.guard, {x, z, heading: 0, alert: 0});
+  run.player = {x: x - 1, z};
+  run.gear = 0;
+  assert.equal(knockoutMethod(run), null);
+  assert.equal(knockout(run), false);
+  run.gear = 1;
+  assert.equal(knockoutMethod(run), 'powder');
+  assert.ok(knockout(run));
+  assert.equal(run.gear, 0);
+});
+
+test('a hanging quilt is a one-use knockout when the guard walks under it', () => {
+  const run = createRun(682);
+  enter(run);
+  const {x, z} = run.quilt;
+  run.player = {x: x - 1, z};
+  Object.assign(run.guard, {x: x + 1, z});
+  assert.equal(canDropQuilt(run), false);
+  Object.assign(run.guard, {x, z});
+  assert.ok(canDropQuilt(run));
+  const powder = run.gear;
+  assert.ok(dropQuilt(run));
+  assert.ok(run.guard.down);
+  assert.equal(run.gear, powder);
+  run.guard.down = false;
+  assert.equal(dropQuilt(run), false);
 });
