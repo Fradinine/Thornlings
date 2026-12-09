@@ -1,0 +1,343 @@
+extends SceneTree
+
+const Raid := preload("res://kitchen_raid.gd")
+const SET := preload("res://kitchen_set.gd")
+const DT := 1.0 / 60.0
+
+var raid: Raid
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	if change_scene_to_file("res://kitchen_raid.tscn") != OK:
+		_expect(false, "Kitchen scene loads")
+		quit(1)
+		return
+	await scene_changed
+	raid = current_scene as Raid
+	raid.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	await _floor_raid()
+	await _upper_raid()
+	await _hiding_and_sight()
+	await _capture_and_retry()
+	await _blocked_climb()
+	await _input()
+	await _action_choice()
+	_check_seeds()
+	if failures == 0:
+		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, two-touch controls, and shared keyboard, mouse and controller action choices.")
+	quit(0 if failures == 0 else 1)
+
+
+func _floor_raid() -> void:
+	# Choose a known floor location near the entry without changing the live guard.
+	for seed_number in range(1, 25):
+		raid.start_raid(seed_number)
+		if raid.loot[0].point.x < 8.0:
+			break
+	_expect(await _walk_to(Vector3(7.52, 0, 6.10)), "Floor scout rounds the entry")
+	_expect(await _walk_to(Vector3(7.52, 0, 5.22)), "Floor scout passes the chair without climbing")
+	_expect(await _walk_to(raid.loot[0].point), "Floor scout reaches rolled loot")
+	raid.interact()
+	_expect(raid.loot_count == 1 and raid.loot_value == 1, "Floor loot is collected")
+	_expect(await _walk_to(Vector3(7.51, 0, 6.22)), "Floor scout returns to the doorway")
+	_expect(await _walk_to(raid.kitchen.exit), "Floor scout reaches extraction")
+	raid.interact()
+	_expect(raid.raid_state == Raid.RaidState.ESCAPED, "Live guard raid completes without climbing")
+
+
+func _upper_raid() -> void:
+	raid.start_raid(682)
+	_expect(await _walk_to(Vector3(7.59, 0, 6.10)), "Upper scout enters the kitchen")
+	_expect(await _walk_to(Vector3(7.71, 0, 5.445)), "Upper scout reaches the chair rungs")
+	_expect(await _climb(0, false), "Rungs take the scout to the chair seat")
+	_expect(await _walk_to(Vector3(8.26, SET.SEAT, 5.445)), "Scout walks across the seat")
+	_expect(await _climb(1, false), "Cloth takes the scout from the seat to the table")
+	var prize: Vector3 = raid.loot[1].point
+	_expect(await _walk_to(Vector3(10.28, SET.WORKTOP, 5.47)), "Scout walks across the table")
+	_expect(await _walk_to(Vector3(11.09, SET.WORKTOP, 5.47)), "Scout crosses the breadboard onto the counter")
+	if prize.x > 10.90:
+		_expect(await _walk_to(Vector3(11.41, SET.WORKTOP, 5.46)), "Scout passes the mug on the counter")
+	_expect(await _walk_to(prize), "Scout reaches the seeded elevated prize")
+	raid.interact()
+	_expect(raid.loot_value == 3, "Elevated loot has greater value")
+	_expect(await _walk_to(Vector3(11.36, SET.WORKTOP, 6.11)), "Scout reaches a second way down")
+	_expect(await _climb(2, true), "Counter towel leads back to the floor")
+	_expect(await _walk_to(Vector3(11.28, 0, 7.38)), "Upper route lands past the patrol lane")
+	_expect(await _walk_to(Vector3(7.60, 0, 7.38)), "Scout takes the southern floor route back to the entry")
+	_expect(await _walk_to(Vector3(7.46, 0, 6.55)), "Scout rounds the entry wall")
+	_expect(await _walk_to(raid.kitchen.exit), "Scout reaches exit with upper loot")
+	raid.interact()
+	_expect(raid.raid_state == Raid.RaidState.ESCAPED, "Upper route completes a raid with the guard active")
+
+	# Isolate the remaining reverse landings from patrol timing.
+	raid.start_raid(682)
+	_park_guard()
+	raid.scout.position = raid.links[2].from
+	_expect(await _climb(2, false), "Counter towel also climbs from the floor")
+	raid.scout.position = Vector3(8.96, SET.WORKTOP, 5.445)
+	_expect(await _climb(1, true), "Cloth leads down to the chair")
+	raid.scout.position = Vector3(8.22, SET.SEAT, 5.445)
+	_expect(await _climb(0, true), "Rungs lead down to the floor")
+
+
+func _hiding_and_sight() -> void:
+	raid.start_raid(682)
+	raid.guard.position = Vector3(9.54, 0, 6.30)
+	raid._look_guard(Vector2.UP)
+	raid.scout.position = Vector3(9.54, 0, 5.32)
+	await physics_frame
+	_expect(not raid._guard_sees(), "Table blocks sight of the scout underneath")
+	raid.scout.position.y = SET.WORKTOP
+	_expect(raid._guard_sees(), "Scout is visible on the same table from above")
+	raid.scout.position = raid.hide_spots[0].approach
+	raid.guard.position = Vector3(11.26, 0, 6.58)
+	raid._look_guard(Vector2.UP)
+	_expect(raid._guard_sees() and raid._action().kind != "hide", "A watched scout cannot hide")
+	raid._look_guard(Vector2.DOWN)
+	raid._guard_pause = 3.0
+	raid.suspicion = 0.42
+	_expect(raid._action().label == "Hide in mug", "The handle offers mug hiding when unobserved")
+	raid.interact()
+	await _hold(Vector2.ZERO, 32)
+	_expect(raid.scout_state == Raid.ScoutState.HIDDEN and not raid._guard_sees(), "Mug conceals the scout")
+	var before := raid.suspicion
+	await _hold(Vector2.RIGHT, 20)
+	_expect(raid.suspicion < before and raid.scout_state == Raid.ScoutState.HIDDEN, "Suspicion fades while the scout stays hidden")
+	raid.interact()
+	await _hold(Vector2.ZERO, 33)
+	_expect(raid.scout_state == Raid.ScoutState.WALK and raid.scout.position.is_equal_approx(raid.hide_spots[0].approach),
+		"Climb out returns to the counter")
+
+	_park_guard()
+	raid.scout.position = raid.hide_spots[1].approach
+	_expect(raid._action().label == "Hide in basket", "Floor basket offers the same hide action")
+	raid.interact()
+	await _hold(Vector2.ZERO, 32)
+	_expect(raid.scout_state == Raid.ScoutState.HIDDEN, "Basket conceals the scout")
+	raid.interact()
+	await _hold(Vector2.ZERO, 33)
+	_expect(is_zero_approx(raid.scout.position.y), "Basket exit returns to the floor")
+
+
+func _blocked_climb() -> void:
+	raid.start_raid(682)
+	_park_guard()
+	var link := raid.links[0]
+	var blocker := StaticBody3D.new()
+	blocker.position = link.over + Vector3.UP * 0.04
+	var bounds := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.10, 0.08, 0.11)
+	bounds.shape = shape
+	blocker.add_child(bounds)
+	raid.add_child(blocker)
+	raid.scout.position = link.from
+	await physics_frame
+	await _hold(Vector2.RIGHT, 8)
+	await _hold(Vector2.ZERO, 58)
+	_expect(raid.scout_state == Raid.ScoutState.WALK and raid.scout.position.is_equal_approx(link.from),
+		"An obstructed climb returns to its clear origin")
+	blocker.queue_free()
+
+
+func _capture_and_retry() -> void:
+	raid.start_raid(682)
+	raid.guard.position = Vector3(7.62, 0, 4.33)
+	raid.scout.position = Vector3(7.62, 0, 4.66)
+	raid._look_guard(Vector2.DOWN)
+	await _hold(Vector2.ZERO, 45)
+	_expect(raid.raid_state == Raid.RaidState.CAPTURED, "A scout who stays in reach and in sight is captured")
+	raid.start_raid(raid.seed_number)
+	_expect(raid.seed_number == 682 and raid.raid_state == Raid.RaidState.ACTIVE and is_zero_approx(raid.suspicion),
+		"Retry resets capture and suspicion with the same seed")
+
+
+func _input() -> void:
+	raid.start_raid(682)
+	_park_guard()
+	raid.set_physics_process(true)
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_D
+	press.pressed = true
+	Input.parse_input_event(press)
+	var old := raid.scout.position
+	await _wait_frames(9)
+	press.pressed = false
+	Input.parse_input_event(press)
+	_expect(raid.scout.position.distance_to(old) > 0.10, "Movement uses the keyboard binding")
+
+	raid.scout.position = raid.loot[0].point
+	await _wait_frames(3)
+	var pad := raid.controls
+	var joystick := pad._stick_center()
+	root.push_input(_touch(2, joystick, true), true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 2
+	drag.position = joystick + Vector2(34, 0)
+	root.push_input(drag, true)
+	var action_point := pad._action_buttons[0].get_global_rect().get_center()
+	root.push_input(_touch(3, action_point, true), true)
+	await _wait_frames(2)
+	_expect(raid.loot_count == 1 and pad.stick_finger == 2 and pad.movement.x > 0.0,
+		"A second finger interacts while the first holds movement")
+	root.push_input(_touch(3, action_point, false), true)
+	_expect(pad.stick_finger == 2, "Releasing Interact leaves movement active")
+	root.push_input(_touch(2, joystick, false), true)
+	_expect(pad.stick_finger == -1 and pad.movement == Vector2.ZERO, "Joystick release stops movement")
+	raid.set_physics_process(false)
+
+
+func _action_choice() -> void:
+	for seed_number in range(1, 25):
+		raid.start_raid(seed_number)
+		if raid.loot[0].point.x > 12.0:
+			break
+	_park_guard()
+	raid.set_physics_process(true)
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = 0.8
+	var old := raid.scout.position
+	Input.parse_input_event(motion)
+	await _wait_frames(9)
+	motion.axis_value = 0.0
+	Input.parse_input_event(motion)
+	_expect(raid.scout.position.distance_to(old) > 0.07, "Left stick moves the scout")
+
+	raid.scout.position = raid.hide_spots[1].approach
+	await _wait_frames(3)
+	var controls := raid.controls
+	_expect(controls._action_ids == PackedStringArray(["hide-1", "loot-0"]),
+		"Basket and nearby loot independently appear at the same time")
+	if controls._action_buttons.size() != 2:
+		raid.set_physics_process(false)
+		return
+	_gamepad_button(JOY_BUTTON_DPAD_DOWN)
+	_gamepad_button(JOY_BUTTON_DPAD_DOWN)
+	_expect(root.gui_get_focus_owner() == controls._action_buttons[1], "D-pad selects the second visible action")
+	_gamepad_button(JOY_BUTTON_A)
+	await _wait_frames(3)
+	_expect(raid.loot_count == 1 and raid.scout_state == Raid.ScoutState.WALK,
+		"Controller confirmation takes loot without entering the basket")
+	var point := controls._action_buttons[0].get_global_rect().get_center()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = point
+	click.pressed = true
+	root.push_input(click, true)
+	click.pressed = false
+	root.push_input(click, true)
+	await _wait_frames(34)
+	_expect(raid.scout_state == Raid.ScoutState.HIDDEN, "Mouse can choose the remaining hide action")
+
+	var shortcut := InputEventKey.new()
+	shortcut.physical_keycode = KEY_1
+	shortcut.pressed = true
+	root.push_input(shortcut, true)
+	await _wait_frames(34)
+	_expect(raid.scout_state == Raid.ScoutState.WALK, "Number shortcut selects climb out")
+	raid.set_physics_process(false)
+
+
+func _gamepad_button(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func _check_seeds() -> void:
+	var floor_locations := {}
+	var high_locations := {}
+	var secret_locations := {}
+	for seed_number in range(1, 21):
+		raid.start_raid(seed_number)
+		var original: Array = raid.loot.map(func(item: Dictionary) -> Vector3: return item.point)
+		floor_locations[original[0]] = true
+		high_locations[original[1]] = true
+		secret_locations[original[2]] = true
+		raid.start_raid(seed_number)
+		var retry: Array = raid.loot.map(func(item: Dictionary) -> Vector3: return item.point)
+		_expect(original == retry and not raid.loot[2].revealed, "Retry preserves placements and secrets reset")
+		for point: Vector3 in original:
+			_expect(raid.kitchen.supports(point), "Loot starts on a walkable surface")
+		raid.scout.position = original[2] - Vector3(0, SET.WORKTOP, 0)
+		raid._reveal_loot()
+		_expect(not raid.loot[2].revealed, "A secret does not reveal from a lower surface")
+		raid.scout.position = original[2]
+		raid._reveal_loot()
+		_expect(raid.loot[2].revealed, "Exploring the correct nook reveals the secret")
+	_expect(floor_locations.size() == 4 and high_locations.size() == 3 and secret_locations.size() == 2,
+		"Raid seeds use all 4 floor, 3 upper, and 2 secret positions")
+
+
+func _park_guard() -> void:
+	raid.guard.position = Vector3(12.60, 0, 3.30)
+	raid._look_guard(Vector2.RIGHT)
+	raid._guard_pause = 120.0
+	raid._last_seen = Vector2.INF
+	raid.suspicion = 0.0
+
+
+func _walk_to(target: Vector3) -> bool:
+	for frame in range(310):
+		var delta := target - raid.scout.position
+		if delta.length() < 0.037:
+			return true
+		if raid.raid_state != Raid.RaidState.ACTIVE or raid.scout_state != Raid.ScoutState.WALK:
+			break
+		var direction := Vector2(delta.x, delta.z)
+		await _hold(direction.normalized(), 1)
+	print("Walk target %s missed from %s, state %s/%s" % [target, raid.scout.position, raid.raid_state, raid.scout_state])
+	return false
+
+
+func _climb(index: int, reverse: bool) -> bool:
+	var link := raid.links[index]
+	var direction: Vector2 = -link.direction if reverse else link.direction
+	await _hold(Vector2.ZERO, 1)
+	await _hold(direction, 8)
+	var started := raid.scout_state == Raid.ScoutState.CLIMB
+	for frame in range(75):
+		if raid.scout_state != Raid.ScoutState.CLIMB:
+			break
+		await _hold(Vector2.ZERO, 1)
+	var target: Vector3 = link.from if reverse else link.to
+	if not raid.scout.position.is_equal_approx(target):
+		print("Climb %s reverse=%s ended at %s instead of %s" % [index, reverse, raid.scout.position, target])
+	return started and raid.scout_state == Raid.ScoutState.WALK and raid.scout.position.is_equal_approx(target)
+
+
+func _hold(movement: Vector2, frames: int) -> void:
+	for i in frames:
+		await physics_frame
+		if raid.raid_state == Raid.RaidState.ACTIVE:
+			raid.step(DT, movement)
+
+
+func _wait_frames(frames: int) -> void:
+	for i in frames:
+		await physics_frame
+
+
+func _touch(index: int, point: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = point
+	event.pressed = pressed
+	return event
+
+
+func _expect(condition: bool, description: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(description)

@@ -1,0 +1,562 @@
+extends Node3D
+
+const KitchenSet := preload("res://kitchen_set.gd")
+const RaidControls := preload("res://raid_controls.gd")
+const Characters := preload("res://raid_characters.gd")
+const FIXTURE := "res://fixtures/cottage-682-100.json"
+const CAMERA_OFFSET := Vector3(-3.7, 5.7, 5.6)
+const WALK_SPEED := 1.32
+const CLIMB_SPEED := 0.96
+const CLIMB_REACH := 0.125
+const CLIMB_HOLD := 0.115
+const SURFACE_REACH := 0.055
+const LOOT_REACH := 0.24
+const GUARD_CELL := 0.25
+const PATROL := [
+	Vector2(12.16, 6.81), Vector2(8.82, 6.82), Vector2(7.58, 4.26),
+	Vector2(10.39, 4.05), Vector2(11.99, 4.50),
+]
+
+enum ScoutState { WALK, CLIMB, ENTER_HIDE, HIDDEN, EXIT_HIDE }
+enum RaidState { ACTIVE, ESCAPED, CAPTURED }
+
+@onready var kitchen: KitchenSet = $Kitchen
+@onready var scout: CharacterBody3D = $Scout
+@onready var guard: Node3D = $Guard
+@onready var camera: Camera3D = $Camera3D
+
+var controls: RaidControls
+var seed_number := 682
+var raid_state := RaidState.ACTIVE
+var scout_state := ScoutState.WALK
+var loot_count := 0
+var loot_value := 0
+var suspicion := 0.0
+var links: Array[Dictionary] = []
+var hide_spots: Array[Dictionary] = []
+var loot: Array[Dictionary] = []
+
+var _scout_visual: Node3D
+var _guard_legs: Array[Node3D]
+var _guard_grid := AStarGrid2D.new()
+var _guard_heading := Vector2(-1, 0)
+var _guard_path: PackedVector2Array
+var _patrol_index := 0
+var _guard_pause := 0.0
+var _guard_repath := 0.0
+var _guard_target := Vector2.INF
+var _last_seen := Vector2.INF
+var _guard_step := 0.0
+var _climb_key := -1
+var _blocked_link := -1
+var _climb_hold := 0.0
+var _climb_path: Array[Vector3] = []
+var _climb_origin := Vector3.ZERO
+var _hide_index := -1
+var _hide_progress := 0.0
+var _requested_action := ""
+
+
+func _ready() -> void:
+	var fixture := FileAccess.get_file_as_string(FIXTURE)
+	var layout: Variant = JSON.parse_string(fixture)
+	if not layout is Dictionary:
+		push_error("Kitchen raid could not read the cottage fixture.")
+		set_physics_process(false)
+		return
+	kitchen.furnish(layout)
+	links.assign([
+		{"from": Vector3(7.79, 0, 5.445), "over": Vector3(7.91, 0.47, 5.445),
+			"to": Vector3(8.14, KitchenSet.SEAT, 5.445), "direction": Vector2.RIGHT},
+		{"from": Vector3(8.34, KitchenSet.SEAT, 5.445), "over": Vector3(8.66, 0.79, 5.445),
+			"to": Vector3(8.87, KitchenSet.WORKTOP, 5.445), "direction": Vector2.RIGHT},
+		{"from": Vector3(11.33, 0, 6.68), "over": Vector3(11.33, 0.79, 6.39),
+			"to": Vector3(11.33, KitchenSet.WORKTOP, 6.15), "direction": Vector2.UP},
+	])
+	hide_spots.assign([
+		{"label": "Hide in mug", "base": KitchenSet.MUG, "rim": 0.116,
+			"approach": Vector3(11.10, KitchenSet.WORKTOP, 5.04)},
+		{"label": "Hide in basket", "base": KitchenSet.BASKET, "rim": 0.36,
+			"approach": Vector3(12.25, 0, 7.19)},
+	])
+	var collider := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.031
+	shape.height = 0.106
+	collider.shape = shape
+	collider.position.y = 0.054
+	scout.add_child(collider)
+	_scout_visual = Characters.scout(kitchen, scout)
+	_guard_legs = Characters.guard(kitchen, guard)
+	_build_guard_grid()
+	_setup_lighting()
+	_setup_controls()
+	start_raid(seed_number)
+
+
+func _setup_controls() -> void:
+	_bind(&"raid_left", [KEY_A, KEY_LEFT])
+	_bind(&"raid_right", [KEY_D, KEY_RIGHT])
+	_bind(&"raid_up", [KEY_W, KEY_UP])
+	_bind(&"raid_down", [KEY_S, KEY_DOWN])
+	_bind(&"raid_interact", [KEY_E])
+	_bind(&"raid_retry", [KEY_R])
+	_bind_stick(&"raid_left", JOY_AXIS_LEFT_X, -1.0)
+	_bind_stick(&"raid_right", JOY_AXIS_LEFT_X, 1.0)
+	_bind_stick(&"raid_up", JOY_AXIS_LEFT_Y, -1.0)
+	_bind_stick(&"raid_down", JOY_AXIS_LEFT_Y, 1.0)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	controls = RaidControls.new()
+	controls.interact_requested.connect(func(action_id: String) -> void: _requested_action = action_id)
+	controls.retry_requested.connect(func() -> void: start_raid(seed_number))
+	controls.new_raid_requested.connect(_new_raid)
+	canvas.add_child(controls)
+
+
+func _bind(action: StringName, keys: Array[int]) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	for key in keys:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		InputMap.action_add_event(action, event)
+
+
+func _bind_stick(action: StringName, axis: JoyAxis, direction: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = -1
+	event.axis = axis
+	event.axis_value = direction
+	if not InputMap.action_has_event(action, event):
+		InputMap.action_add_event(action, event)
+	InputMap.action_set_deadzone(action, 0.20)
+
+
+func _setup_lighting() -> void:
+	var world := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#252e24")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#e2dfce")
+	environment.ambient_light_energy = 0.42
+	world.environment = environment
+	add_child(world)
+
+
+func _new_raid() -> void:
+	var next := randi_range(1, 999999)
+	start_raid(next if next != seed_number else next + 1)
+
+
+func start_raid(new_seed: int) -> void:
+	for item in loot:
+		item.visual.hide()
+		item.visual.queue_free()
+	loot.clear()
+	seed_number = new_seed
+	raid_state = RaidState.ACTIVE
+	scout_state = ScoutState.WALK
+	loot_count = 0
+	loot_value = 0
+	suspicion = 0.0
+	_climb_key = -1
+	_blocked_link = -1
+	_climb_hold = 0.0
+	_climb_path.clear()
+	_hide_index = -1
+	_requested_action = ""
+	scout.position = kitchen.entrance + Vector3(0.22, 0, 0.15)
+	scout.velocity = Vector3.ZERO
+	_scout_visual.rotation = Vector3.ZERO
+	_scout_visual.scale = Vector3.ONE
+	_scout_visual.show()
+	guard.position = Vector3(12.16, 0, 6.81)
+	_look_guard(Vector2.UP)
+	_patrol_index = 1
+	_guard_pause = 1.0
+	_guard_repath = 0.0
+	_guard_target = Vector2.INF
+	_last_seen = Vector2.INF
+	_guard_path.clear()
+	_guard_step = 0.0
+	for leg in _guard_legs:
+		leg.rotation.x = 0.0
+	controls.clear_touch()
+	_place_loot()
+	_update_camera(1.0)
+
+
+func _place_loot() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_number
+	_add_loot(rng, [
+		Vector3(7.68, 0, 4.79), Vector3(9.54, 0, 5.32), Vector3(12.15, 0, 7.35),
+		Vector3(10.49, 0, 3.65),
+	], "Take crumb", 1, Color("#e2bc71"))
+	_add_loot(rng, [
+		Vector3(9.85, KitchenSet.WORKTOP, 5.67), Vector3(11.49, KitchenSet.WORKTOP, 6.17),
+		Vector3(11.48, KitchenSet.WORKTOP, 4.86),
+	], "Take amber sugar", 3, Color("#f6ad54"))
+	_add_loot(rng, [
+		Vector3(9.70, KitchenSet.WORKTOP, 5.05), Vector3(11.58, KitchenSet.WORKTOP, 5.93),
+	], "Take hidden keepsake", 5, Color("#83d3b8"), true)
+
+
+func _add_loot(rng: RandomNumberGenerator, points: Array[Vector3], label: String,
+		value: int, color: Color, secret := false) -> void:
+	var point := points[rng.randi_range(0, points.size() - 1)]
+	var visual: MeshInstance3D = kitchen.box(kitchen, point + Vector3.UP * 0.032,
+		Vector3(0.080, 0.058, 0.060) if not secret else Vector3(0.062, 0.055, 0.062), color)
+	visual.rotation.y = PI * 0.25
+	visual.visible = not secret
+	loot.append({"point": point, "visual": visual, "label": label, "value": value,
+		"revealed": not secret, "taken": false})
+
+
+func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed(&"raid_retry"):
+		start_raid(seed_number)
+	var input := Input.get_vector(&"raid_left", &"raid_right", &"raid_up", &"raid_down")
+	if controls.movement.length_squared() > input.length_squared():
+		input = controls.movement
+	if raid_state == RaidState.ACTIVE:
+		step(delta, _world_input(input))
+	_update_camera(1.0 - exp(-6.0 * delta))
+	_update_hud()
+
+
+func _world_input(screen: Vector2) -> Vector2:
+	var right := _flat(camera.basis.x).normalized()
+	var down := _flat(camera.basis.z).normalized()
+	return right * screen.x + down * screen.y
+
+
+func step(delta: float, input: Vector2) -> void:
+	match scout_state:
+		ScoutState.WALK:
+			_walk(delta, input)
+		ScoutState.CLIMB:
+			_advance_climb(delta)
+		ScoutState.ENTER_HIDE, ScoutState.EXIT_HIDE:
+			_advance_hide(delta)
+	_update_guard(delta)
+	_reveal_loot()
+	if raid_state == RaidState.ACTIVE:
+		if not _requested_action.is_empty():
+			interact(_requested_action)
+		elif Input.is_action_just_pressed(&"raid_interact"):
+			interact()
+	_requested_action = ""
+
+
+func _walk(delta: float, input: Vector2) -> void:
+	if _try_climb(delta, input):
+		return
+	if input.length_squared() > 0.01:
+		_scout_visual.rotation.y = atan2(input.x, input.y)
+	_scout_visual.rotation.x = move_toward(_scout_visual.rotation.x, 0.0, 6.0 * delta)
+	var motion := Vector3(input.x, 0, input.y) * WALK_SPEED
+	var previous := scout.position
+	if not kitchen.supports(previous + motion * delta):
+		if not kitchen.supports(previous + Vector3(motion.x * delta, 0, 0)):
+			motion.x = 0.0
+		if not kitchen.supports(previous + Vector3(0, 0, motion.z * delta)):
+			motion.z = 0.0
+	scout.velocity = motion
+	scout.move_and_slide()
+	if not kitchen.supports(scout.position):
+		scout.position = previous
+
+
+func _try_climb(delta: float, input: Vector2) -> bool:
+	if input.length() < 0.32:
+		_climb_key = -1
+		_climb_hold = 0.0
+		_blocked_link = -1
+		return false
+	for index in links.size():
+		var link := links[index]
+		if index == _blocked_link:
+			if not _near(link.from, CLIMB_REACH + 0.05) and not _near(link.to, CLIMB_REACH + 0.05):
+				_blocked_link = -1
+			continue
+		for reverse in [false, true]:
+			var entry: Vector3 = link.to if reverse else link.from
+			var direction: Vector2 = -link.direction if reverse else link.direction
+			if not _near(entry, CLIMB_REACH) or input.normalized().dot(direction) < 0.62:
+				continue
+			var key := index * 2 + int(reverse)
+			if _climb_key != key:
+				_climb_key = key
+				_climb_hold = 0.0
+			_climb_hold += delta
+			if _climb_hold >= CLIMB_HOLD:
+				_climb_origin = entry
+				_climb_path.assign([entry, link.over, link.from if reverse else link.to])
+				_blocked_link = index
+				_scout_visual.rotation.y = atan2(direction.x, direction.y)
+				scout_state = ScoutState.CLIMB
+			# Hold at the foothold during the short intent check.
+			return true
+	_climb_key = -1
+	_climb_hold = 0.0
+	return false
+
+
+func _advance_climb(delta: float) -> void:
+	var goal: Vector3 = _climb_path.front()
+	var motion := scout.position.move_toward(goal, CLIMB_SPEED * delta) - scout.position
+	if scout.test_move(scout.global_transform, motion):
+		scout.position = _climb_origin
+		_climb_path.clear()
+		scout_state = ScoutState.WALK
+		return
+	scout.position += motion
+	_scout_visual.rotation.x = -0.24 if motion.y >= 0.0 else 0.24
+	if scout.position.distance_squared_to(goal) < 0.000001:
+		scout.position = goal
+		_climb_path.pop_front()
+		if _climb_path.is_empty():
+			scout_state = ScoutState.WALK
+
+
+func _advance_hide(delta: float) -> void:
+	var spot := hide_spots[_hide_index]
+	var entering := scout_state == ScoutState.ENTER_HIDE
+	_hide_progress = minf(1.0, _hide_progress + delta / 0.48)
+	var travel := _hide_progress if entering else 1.0 - _hide_progress
+	var base: Vector3 = spot.base
+	var approach: Vector3 = spot.approach
+	var rim_height: float = spot.rim
+	_scout_visual.scale.y = lerpf(1.0, 0.57, smoothstep(0.70, 1.0, travel))
+	if travel < 0.36:
+		scout.position = approach + Vector3.UP * (rim_height * travel / 0.36)
+	elif travel < 0.72:
+		scout.position = approach.lerp(base, (travel - 0.36) / 0.36) + Vector3.UP * rim_height
+	else:
+		scout.position = base + Vector3.UP * lerpf(rim_height, 0.01, (travel - 0.72) / 0.28)
+	if _hide_progress >= 1.0:
+		scout_state = ScoutState.HIDDEN if entering else ScoutState.WALK
+		_scout_visual.visible = not entering
+		if not entering:
+			_hide_index = -1
+
+
+func interact(action_id := "") -> void:
+	var action := _action(action_id)
+	match action.kind:
+		"exit":
+			raid_state = RaidState.ESCAPED
+			controls.clear_touch()
+		"hide":
+			_hide_index = action.index
+			_hide_progress = 0.0
+			scout_state = ScoutState.ENTER_HIDE
+		"emerge":
+			_hide_progress = 0.0
+			_scout_visual.show()
+			scout_state = ScoutState.EXIT_HIDE
+		"loot":
+			var item := loot[action.index]
+			item.taken = true
+			item.visual.hide()
+			loot_count += 1
+			loot_value += item.value
+
+
+func _action(action_id := "") -> Dictionary:
+	for action in _available_actions():
+		if action_id.is_empty() or action.id == action_id:
+			return action
+	return {"kind": "", "label": ""}
+
+
+func _available_actions() -> Array[Dictionary]:
+	var actions: Array[Dictionary] = []
+	if raid_state != RaidState.ACTIVE:
+		return actions
+	if scout_state == ScoutState.HIDDEN:
+		actions.append({"id": "emerge", "kind": "emerge", "label": "Climb out"})
+		return actions
+	if scout_state != ScoutState.WALK:
+		return actions
+
+	if loot_count > 0 and _near(kitchen.exit, 0.22):
+		actions.append({"id": "exit", "kind": "exit", "label": "Extract loot"})
+	for index in hide_spots.size():
+		var spot := hide_spots[index]
+		if _near(spot.approach, 0.14) and not _guard_sees() and not _guard_can_reach():
+			actions.append({"id": "hide-%d" % index, "kind": "hide", "label": spot.label, "index": index})
+	var nearby_loot: Array[Dictionary] = []
+	for index in loot.size():
+		var item := loot[index]
+		if item.revealed and not item.taken and _near(item.point, LOOT_REACH) \
+				and _clear_sight(scout.position + Vector3.UP * 0.05, item.point + Vector3.UP * 0.05):
+			nearby_loot.append({"id": "loot-%d" % index, "kind": "loot", "label": item.label,
+				"index": index, "distance": scout.position.distance_squared_to(item.point)})
+	nearby_loot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
+	actions.append_array(nearby_loot)
+	return actions
+
+
+func _reveal_loot() -> void:
+	if scout_state != ScoutState.WALK:
+		return
+	for item in loot:
+		if not item.revealed and _near(item.point, 0.22):
+			item.revealed = true
+			item.visual.show()
+
+
+func _near(point: Vector3, radius: float) -> bool:
+	return absf(point.y - scout.position.y) <= SURFACE_REACH \
+		and _flat(point - scout.position).length_squared() <= radius * radius
+
+
+func _build_guard_grid() -> void:
+	var size := Vector2i(kitchen.kitchen_area.size / GUARD_CELL)
+	_guard_grid.region = Rect2i(Vector2i.ZERO, size)
+	_guard_grid.cell_size = Vector2.ONE * GUARD_CELL
+	_guard_grid.offset = kitchen.kitchen_area.position + Vector2.ONE * (GUARD_CELL * 0.5)
+	_guard_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_guard_grid.update()
+	for x in size.x:
+		for z in size.y:
+			var id := Vector2i(x, z)
+			var point := _guard_grid.get_point_position(id)
+			var solid := not kitchen.kitchen_area.grow(-0.18).has_point(point)
+			for obstacle in kitchen.human_obstacles:
+				solid = solid or obstacle.grow(0.18).has_point(point)
+			_guard_grid.set_point_solid(id, solid)
+
+
+func _nearest_guard_cell(point: Vector2) -> Vector2i:
+	var closest := Vector2i.ZERO
+	var best := INF
+	for x in _guard_grid.region.size.x:
+		for z in _guard_grid.region.size.y:
+			var id := Vector2i(x, z)
+			if not _guard_grid.is_point_solid(id):
+				var distance := point.distance_squared_to(_guard_grid.get_point_position(id))
+				if distance < best:
+					closest = id
+					best = distance
+	return closest
+
+
+func _update_guard(delta: float) -> void:
+	var seen := _guard_sees()
+	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
+	if seen and (suspicion >= 0.66 or _last_seen != Vector2.INF):
+		_last_seen = _flat(scout.position)
+		_guard_pause = 0.0
+	if suspicion >= 0.80 and _guard_can_reach() and scout_state != ScoutState.HIDDEN:
+		raid_state = RaidState.CAPTURED
+		controls.clear_touch()
+		return
+	if _guard_pause > 0.0:
+		_guard_pause -= delta
+		return
+	var chasing := _last_seen != Vector2.INF
+	var target: Vector2 = _last_seen if chasing else PATROL[_patrol_index]
+	_guard_repath -= delta
+	if _guard_target == Vector2.INF or (_guard_repath <= 0.0 and target.distance_to(_guard_target) >= GUARD_CELL * 0.8):
+		_guard_target = target
+		_guard_repath = 0.24
+		var start := _nearest_guard_cell(_flat(guard.position))
+		var goal := _nearest_guard_cell(target)
+		_guard_path = _guard_grid.get_point_path(start, goal, true)
+		if _guard_path.size() > 1 and _flat(guard.position).distance_to(_guard_path[0]) < GUARD_CELL * 0.60:
+			_guard_path.remove_at(0)
+	if not _guard_path.is_empty():
+		var position_2d := _flat(guard.position)
+		var next := _guard_path[0]
+		var heading := (next - position_2d).normalized()
+		if heading.length_squared() > 0.01:
+			_look_guard(heading)
+		var moved := position_2d.move_toward(next, delta * (1.46 if chasing else 0.80))
+		guard.position = Vector3(moved.x, 0, moved.y)
+		_guard_step += moved.distance_to(position_2d) * 12.3
+		for i in _guard_legs.size():
+			_guard_legs[i].rotation.x = sin(_guard_step + i * PI) * 0.24
+		if moved.is_equal_approx(next):
+			_guard_path.remove_at(0)
+		return
+	if chasing and seen:
+		_look_guard((_flat(scout.position) - _flat(guard.position)).normalized())
+		return
+	if chasing:
+		_last_seen = Vector2.INF
+		_guard_pause = 0.95
+	else:
+		_patrol_index = (_patrol_index + 1) % PATROL.size()
+		_guard_pause = 0.68
+	_guard_target = Vector2.INF
+
+
+func _look_guard(direction: Vector2) -> void:
+	if direction.length_squared() > 0.01:
+		_guard_heading = direction
+		guard.rotation.y = atan2(direction.x, direction.y)
+
+
+func _guard_sees() -> bool:
+	if scout_state == ScoutState.HIDDEN:
+		return false
+	var relative := _flat(scout.position - guard.position)
+	return relative.length_squared() < 3.6 * 3.6 \
+		and (relative.length_squared() < 0.012 or _guard_heading.dot(relative.normalized()) >= 0.50) \
+		and _clear_sight(guard.position + Vector3.UP * Characters.GUARD_EYE, scout.position + Vector3.UP * 0.065)
+
+
+func _guard_can_reach() -> bool:
+	var relative := scout.position - guard.position
+	return _flat(relative).length_squared() < 0.56 * 0.56 \
+		and _clear_sight(guard.position + Vector3.UP * maxf(0.17, scout.position.y + 0.12),
+			scout.position + Vector3.UP * 0.055)
+
+
+func _clear_sight(from: Vector3, to: Vector3) -> bool:
+	if from.is_equal_approx(to):
+		return true
+	var query := PhysicsRayQueryParameters3D.create(from, to, KitchenSet.SIGHT)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _flat(point: Vector3) -> Vector2:
+	return Vector2(point.x, point.z)
+
+
+func _update_camera(weight: float) -> void:
+	var focus := scout.position + Vector3(0.57, 0.25, -0.33)
+	camera.position = camera.position.lerp(focus + CAMERA_OFFSET, weight)
+	camera.look_at(camera.position - CAMERA_OFFSET)
+
+
+func _update_hud() -> void:
+	var message := ""
+	match raid_state:
+		RaidState.ESCAPED: message = "Raid complete"
+		RaidState.CAPTURED: message = "Captured"
+		_:
+			if scout_state == ScoutState.HIDDEN:
+				message = "Hidden"
+			elif scout_state == ScoutState.CLIMB:
+				message = "Climbing"
+			elif _near(kitchen.exit, 0.53) or (loot_count == 0 and scout.position.x < 7.60):
+				message = "Find loot and return to the green mat"
+			elif suspicion >= 0.66:
+				message = "Spotted"
+			elif scout_state == ScoutState.WALK:
+				for link in links:
+					if _near(link.from, 0.21) or _near(link.to, 0.20):
+						message = "Move toward the climb"
+						break
+	controls.show_raid(seed_number, loot_count, loot_value, suspicion, _available_actions(), message)
+	var under_furniture := scout.position.y < 0.35 and (KitchenSet.TABLE.has_point(_flat(scout.position)) \
+		or KitchenSet.CHAIR.has_point(_flat(scout.position)))
+	controls.show_scout_position(camera.unproject_position(scout.position + Vector3.UP * 0.07),
+		under_furniture and scout_state != ScoutState.HIDDEN)

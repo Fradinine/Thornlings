@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Playable Godot kitchen raid
+
+The cup-sized scout can slip under the table or climb the chair, tablecloth, and counter towel. A breadboard bridges the table and counter. The guard patrols while the scout climbs and checks sightlines at the scout's actual height. Each seed places floor loot, an elevated prize, and a secret in one of two nooks.
+
+![Godot scout on the kitchen table beside the climbable cloth, under a patrolling guard](docs/changelog/godot-kitchen-raid.jpg)
+
+Nearby actions appear as separate buttons. Near the basket, you can pick up a crumb or hide when the guard looks away. Use WASD, the arrow keys, or the controller left stick to move. Click or tap a button, press its number, or use the D-pad and **A** or **Cross** to choose it. **E** uses the first available action.
+
+![The Hide in basket and Take crumb buttons are visible at the same time in Godot](docs/changelog/godot-kitchen-actions.jpg)
+
+Godot smoke tests completed ground and raised routes with the guard active and verified mouse, keyboard, simulated controller, and simulated two-finger input. Open the [Godot project](godot/project.godot) and press **F5**. Physical phone and controller testing are pending.
+
 ## December 9, 2026 — First cottage in Godot
 
 Godot opens a five-room cottage from browser seed `682-100` with an isometric camera. Walls and baskets have collision. Colored markers show where the loot, guard patrol points, and exit will be.
