@@ -281,3 +281,10 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T04 / T41 | Each eligible interaction has its own button. The same choices work with mouse, touch, numbered keyboard shortcuts, and a controller. Left-stick movement shares the keyboard movement path.
 - Verification | Godot 4.7.2 passed floor and raised routes, six climb directions, blocked climbs, height-aware sight, hide and capture cases, 20 loot seeds, and mouse, keyboard, simulated controller, and two-finger touch. Rendered both changelog captures on desktop. Physical controller and phone checks are pending.
 - Next | Bring the browser prototype's limited knockout tools and environmental timing into the kitchen.
+
+## Godot stealth camera, guard rest, and sound traps — December 9, 2026
+
+- T04 / T16 | Reduced the vertical orthographic view from 3.7 to 1.5 world units. The scout now projects to 5.6% of the frame height at 960×540, about 30 px. A slight facing lead preserves space in front.
+- T07 / T08 | A 112-degree, 1.35-unit scout cone respects sight colliders and walkable surfaces. The guard pauses between waypoints and rests at the hearth until nearby noise. Guard footsteps use actual displacement and directional edge captions. Both clear when the guard stops.
+- T33 | Placed six physical noise objects across the kitchen, including elevated surfaces. Touching the ring around a spoon, stack of saucers, or tin lid triggers its clatter once per contact. A guard in hearing range investigates that location.
+- Verification | Godot 4.7.2 passed headless cottage and kitchen checks, including both extraction routes, controls, sight-blocking walls, quiet rest, waking and sound cues. Desktop runs rendered both changelog screenshots. Windows audio showed signal while moving and silence at rest. Physical mobile verification is pending.

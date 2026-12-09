@@ -3,6 +3,7 @@ extends Node3D
 const KitchenSet := preload("res://kitchen_set.gd")
 const RaidControls := preload("res://raid_controls.gd")
 const Characters := preload("res://raid_characters.gd")
+const RaidSenses := preload("res://raid_senses.gd")
 const FIXTURE := "res://fixtures/cottage-682-100.json"
 const CAMERA_OFFSET := Vector3(-3.7, 5.7, 5.6)
 const WALK_SPEED := 1.32
@@ -12,6 +13,8 @@ const CLIMB_HOLD := 0.115
 const SURFACE_REACH := 0.055
 const LOOT_REACH := 0.24
 const GUARD_CELL := 0.25
+const REST_WAYPOINT := 4
+const TRAP_HEARING_RANGE := 3.8
 const PATROL := [
 	Vector2(12.16, 6.81), Vector2(8.82, 6.82), Vector2(7.58, 4.26),
 	Vector2(10.39, 4.05), Vector2(11.99, 4.50),
@@ -26,6 +29,7 @@ enum RaidState { ACTIVE, ESCAPED, CAPTURED }
 @onready var camera: Camera3D = $Camera3D
 
 var controls: RaidControls
+var senses: RaidSenses
 var seed_number := 682
 var raid_state := RaidState.ACTIVE
 var scout_state := ScoutState.WALK
@@ -38,6 +42,14 @@ var loot: Array[Dictionary] = []
 
 var _scout_visual: Node3D
 var _guard_legs: Array[Node3D]
+var _guard_visual: Node3D
+var _rest_label: Label3D
+var _guard_resting := false
+var _heard_at := Vector2.INF
+var _scout_heading := Vector2.RIGHT
+var _on_traps: Array[bool] = []
+var _noise_label := ""
+var _noise_notice := 0.0
 var _guard_grid := AStarGrid2D.new()
 var _guard_heading := Vector2(-1, 0)
 var _guard_path: PackedVector2Array
@@ -87,7 +99,20 @@ func _ready() -> void:
 	collider.position.y = 0.054
 	scout.add_child(collider)
 	_scout_visual = Characters.scout(kitchen, scout)
-	_guard_legs = Characters.guard(kitchen, guard)
+	_guard_visual = Node3D.new()
+	guard.add_child(_guard_visual)
+	_guard_legs = Characters.guard(kitchen, _guard_visual)
+	_rest_label = Label3D.new()
+	_rest_label.text = "Resting"
+	_rest_label.position.y = 1.48
+	_rest_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_rest_label.font_size = 26
+	_rest_label.pixel_size = 0.0022
+	_rest_label.modulate = Color("#f3e5c9")
+	_guard_visual.add_child(_rest_label)
+	senses = RaidSenses.new()
+	add_child(senses)
+	senses.setup(scout)
 	_build_guard_grid()
 	_setup_lighting()
 	_setup_controls()
@@ -170,7 +195,8 @@ func start_raid(new_seed: int) -> void:
 	_requested_action = ""
 	scout.position = kitchen.entrance + Vector3(0.22, 0, 0.15)
 	scout.velocity = Vector3.ZERO
-	_scout_visual.rotation = Vector3.ZERO
+	_scout_heading = Vector2.RIGHT
+	_scout_visual.rotation = Vector3(0, PI * 0.5, 0)
 	_scout_visual.scale = Vector3.ONE
 	_scout_visual.show()
 	guard.position = Vector3(12.16, 0, 6.81)
@@ -182,9 +208,15 @@ func start_raid(new_seed: int) -> void:
 	_last_seen = Vector2.INF
 	_guard_path.clear()
 	_guard_step = 0.0
-	for leg in _guard_legs:
-		leg.rotation.x = 0.0
+	_heard_at = Vector2.INF
+	_set_guard_resting(false)
+	_guard_visual.show()
+	senses.reset_audio()
+	_on_traps.resize(kitchen.noise_objects.size())
+	_on_traps.fill(false)
+	_noise_notice = 0.0
 	controls.clear_touch()
+	controls.show_footsteps(Vector2.ZERO, false)
 	_place_loot()
 	_update_camera(1.0)
 
@@ -224,7 +256,8 @@ func _physics_process(delta: float) -> void:
 		input = controls.movement
 	if raid_state == RaidState.ACTIVE:
 		step(delta, _world_input(input))
-	_update_camera(1.0 - exp(-6.0 * delta))
+	_update_camera(1.0 - exp(-10.0 * delta))
+	_update_senses()
 	_update_hud()
 
 
@@ -242,7 +275,11 @@ func step(delta: float, input: Vector2) -> void:
 			_advance_climb(delta)
 		ScoutState.ENTER_HIDE, ScoutState.EXIT_HIDE:
 			_advance_hide(delta)
+	_noise_notice = maxf(0.0, _noise_notice - delta)
+	_check_noise_traps()
+	var guard_start := guard.position
 	_update_guard(delta)
+	senses.update_footsteps(guard_start.distance_to(guard.position), guard.position, delta)
 	_reveal_loot()
 	if raid_state == RaidState.ACTIVE:
 		if not _requested_action.is_empty():
@@ -256,6 +293,7 @@ func _walk(delta: float, input: Vector2) -> void:
 	if _try_climb(delta, input):
 		return
 	if input.length_squared() > 0.01:
+		_scout_heading = input.normalized()
 		_scout_visual.rotation.y = atan2(input.x, input.y)
 	_scout_visual.rotation.x = move_toward(_scout_visual.rotation.x, 0.0, 6.0 * delta)
 	var motion := Vector3(input.x, 0, input.y) * WALK_SPEED
@@ -297,6 +335,7 @@ func _try_climb(delta: float, input: Vector2) -> bool:
 				_climb_origin = entry
 				_climb_path.assign([entry, link.over, link.from if reverse else link.to])
 				_blocked_link = index
+				_scout_heading = direction
 				_scout_visual.rotation.y = atan2(direction.x, direction.y)
 				scout_state = ScoutState.CLIMB
 			# Hold at the foothold during the short intent check.
@@ -351,6 +390,7 @@ func interact(action_id := "") -> void:
 		"exit":
 			raid_state = RaidState.ESCAPED
 			controls.clear_touch()
+			senses.silence_footsteps()
 		"hide":
 			_hide_index = action.index
 			_hide_progress = 0.0
@@ -416,6 +456,36 @@ func _near(point: Vector3, radius: float) -> bool:
 		and _flat(point - scout.position).length_squared() <= radius * radius
 
 
+func _check_noise_traps() -> void:
+	for index in kitchen.noise_objects.size():
+		var trap := kitchen.noise_objects[index]
+		var inside := scout_state == ScoutState.WALK and _near(trap.point, trap.radius)
+		if inside and not _on_traps[index]:
+			_noise_label = "%s clattered" % trap.label
+			_noise_notice = 1.45
+			senses.clatter(trap.point)
+			_hear_noise(trap.point)
+		_on_traps[index] = inside
+
+
+func _hear_noise(at: Vector3) -> void:
+	if guard.position.distance_to(at) > TRAP_HEARING_RANGE or _last_seen != Vector2.INF:
+		return
+	_heard_at = _flat(at)
+	_guard_pause = 0.0
+	_guard_target = Vector2.INF
+	_set_guard_resting(false)
+
+
+func _set_guard_resting(value: bool) -> void:
+	_guard_resting = value
+	_guard_visual.scale.y = 0.82 if value else 1.0
+	_guard_visual.rotation.x = 0.09 if value else 0.0
+	_rest_label.visible = value
+	for leg in _guard_legs:
+		leg.rotation.x = 0.0
+
+
 func _build_guard_grid() -> void:
 	var size := Vector2i(kitchen.kitchen_area.size / GUARD_CELL)
 	_guard_grid.region = Rect2i(Vector2i.ZERO, size)
@@ -450,8 +520,11 @@ func _nearest_guard_cell(point: Vector2) -> Vector2i:
 func _update_guard(delta: float) -> void:
 	var seen := _guard_sees()
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
+	if _guard_resting:
+		return
 	if seen and (suspicion >= 0.66 or _last_seen != Vector2.INF):
 		_last_seen = _flat(scout.position)
+		_heard_at = Vector2.INF
 		_guard_pause = 0.0
 	if suspicion >= 0.80 and _guard_can_reach() and scout_state != ScoutState.HIDDEN:
 		raid_state = RaidState.CAPTURED
@@ -461,7 +534,12 @@ func _update_guard(delta: float) -> void:
 		_guard_pause -= delta
 		return
 	var chasing := _last_seen != Vector2.INF
-	var target: Vector2 = _last_seen if chasing else PATROL[_patrol_index]
+	var investigating := _heard_at != Vector2.INF
+	var target: Vector2 = PATROL[_patrol_index]
+	if chasing:
+		target = _last_seen
+	elif investigating:
+		target = _heard_at
 	_guard_repath -= delta
 	if _guard_target == Vector2.INF or (_guard_repath <= 0.0 and target.distance_to(_guard_target) >= GUARD_CELL * 0.8):
 		_guard_target = target
@@ -491,9 +569,18 @@ func _update_guard(delta: float) -> void:
 	if chasing:
 		_last_seen = Vector2.INF
 		_guard_pause = 0.95
+	elif investigating:
+		_heard_at = Vector2.INF
+		_guard_pause = 1.15
 	else:
+		var stops_to_rest := _patrol_index == REST_WAYPOINT
 		_patrol_index = (_patrol_index + 1) % PATROL.size()
-		_guard_pause = 0.68
+		if stops_to_rest:
+			_set_guard_resting(true)
+		else:
+			_guard_pause = 0.68
+	for leg in _guard_legs:
+		leg.rotation.x = 0.0
 	_guard_target = Vector2.INF
 
 
@@ -504,7 +591,7 @@ func _look_guard(direction: Vector2) -> void:
 
 
 func _guard_sees() -> bool:
-	if scout_state == ScoutState.HIDDEN:
+	if _guard_resting or scout_state == ScoutState.HIDDEN:
 		return false
 	var relative := _flat(scout.position - guard.position)
 	return relative.length_squared() < 3.6 * 3.6 \
@@ -513,6 +600,8 @@ func _guard_sees() -> bool:
 
 
 func _guard_can_reach() -> bool:
+	if _guard_resting:
+		return false
 	var relative := scout.position - guard.position
 	return _flat(relative).length_squared() < 0.56 * 0.56 \
 		and _clear_sight(guard.position + Vector3.UP * maxf(0.17, scout.position.y + 0.12),
@@ -531,9 +620,34 @@ func _flat(point: Vector3) -> Vector2:
 
 
 func _update_camera(weight: float) -> void:
-	var focus := scout.position + Vector3(0.57, 0.25, -0.33)
+	var facing := Vector3(_scout_heading.x, 0, _scout_heading.y)
+	var focus := scout.position + facing * 0.24 + Vector3.UP * 0.10
 	camera.position = camera.position.lerp(focus + CAMERA_OFFSET, weight)
 	camera.look_at(camera.position - CAMERA_OFFSET)
+	senses.orient_listener(camera.global_basis)
+
+
+func _scout_sees_guard() -> bool:
+	if scout_state == ScoutState.HIDDEN:
+		return false
+	var delta := _flat(guard.position - scout.position)
+	if delta.length_squared() > RaidSenses.RANGE * RaidSenses.RANGE:
+		return false
+	if delta.length_squared() > 0.0025 and _scout_heading.dot(delta.normalized()) < cos(RaidSenses.HALF_ANGLE):
+		return false
+
+	var eye := scout.position + Vector3.UP * 0.083
+	return _clear_sight(eye, guard.position + Vector3.UP * 0.15) \
+		or _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36))
+
+
+func _update_senses() -> void:
+	var active := raid_state == RaidState.ACTIVE
+	var cone_enabled := active and scout_state == ScoutState.WALK
+	senses.show_cone(scout.position, _scout_heading, KitchenSet.SIGHT, kitchen.supports, cone_enabled)
+	_guard_visual.visible = not active or _scout_sees_guard()
+	var projected := camera.unproject_position(guard.position + Vector3.UP * 0.65)
+	controls.show_footsteps(projected, active and senses.footstep_notification(scout.position, guard.position))
 
 
 func _update_hud() -> void:
@@ -550,6 +664,8 @@ func _update_hud() -> void:
 				message = "Find loot and return to the green mat"
 			elif suspicion >= 0.66:
 				message = "Spotted"
+			elif _noise_notice > 0.0:
+				message = _noise_label
 			elif scout_state == ScoutState.WALK:
 				for link in links:
 					if _near(link.from, 0.21) or _near(link.to, 0.20):

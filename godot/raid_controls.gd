@@ -20,6 +20,7 @@ var _action_ids := PackedStringArray()
 var _retry: Button
 var _new_raid: Button
 var _alert: ProgressBar
+var _footsteps: Label
 var _scout_screen := Vector2.ZERO
 var _scout_marker := false
 
@@ -31,6 +32,9 @@ func _ready() -> void:
 	_status = _label(19)
 	_status.position = Vector2(21, 14)
 	_message = _label(17)
+	_footsteps = _label(16)
+	_footsteps.add_theme_stylebox_override("normal", _panel(INK))
+	_footsteps.hide()
 	_controls_hint = _label(14)
 	_controls_hint.text = "WASD / arrows · E or numbers\nController · Left stick, D-pad, A / Cross"
 	_controls_hint.visible = not touch_visible
@@ -85,6 +89,29 @@ func clear_touch() -> void:
 	stick_finger = -1
 	movement = Vector2.ZERO
 	queue_redraw()
+
+
+func show_footsteps(projected: Vector2, playing: bool) -> void:
+	var margin := Vector2(100, 82)
+	var inner_view := Rect2(margin, size - margin * 2.0)
+	_footsteps.visible = playing and not inner_view.has_point(projected)
+	if not _footsteps.visible:
+		return
+
+	var center := size * 0.5
+	var direction := center.direction_to(projected)
+	var arrows := ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
+	var index := posmod(roundi(direction.angle() / (PI * 0.25)), arrows.size())
+	_footsteps.text = "  Footsteps %s  " % arrows[index]
+	_footsteps.reset_size()
+	var rail := center - Vector2(82, 86)
+	var travel := minf(rail.x / maxf(absf(direction.x), 0.001), rail.y / maxf(absf(direction.y), 0.001))
+	_footsteps.position = center + direction * maxf(0.0, travel) - _footsteps.size * 0.5
+	if _footsteps.position.x > size.x - 246 and not _action_buttons.is_empty():
+		var top := _action_buttons[0].position.y
+		_footsteps.position.y = minf(_footsteps.position.y, top - _footsteps.size.y - 8.0)
+	if touch_visible and _footsteps.position.x < 166:
+		_footsteps.position.y = minf(_footsteps.position.y, _stick_center().y - STICK_RADIUS - 34.0)
 
 
 func show_scout_position(where: Vector2, show_marker: bool) -> void:

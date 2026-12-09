@@ -24,6 +24,7 @@ var kitchen_area: Rect2
 var entrance: Vector3
 var exit: Vector3
 var human_obstacles: Array[Rect2] = []
+var noise_objects: Array[Dictionary] = []
 var _materials: Dictionary = {}
 
 
@@ -41,6 +42,7 @@ func furnish(layout: Dictionary) -> void:
 	_build_room(layout)
 	_build_furniture()
 	_build_hiding_spots()
+	_build_noise_objects()
 
 
 func supports(point: Vector3) -> bool:
@@ -144,6 +146,39 @@ func _build_hiding_spots() -> void:
 	_ring(BASKET + Vector3(0, 0.342, 0), 0.247, 0.293, 0.028, LIGHT_OAK)
 	_collider(BASKET + Vector3(0, 0.163, 0), Vector3(0.46, 0.32, 0.46), BODY)
 	human_obstacles.append(Rect2(BASKET.x - 0.28, BASKET.z - 0.28, 0.56, 0.56))
+
+
+func _build_noise_objects() -> void:
+	_noise_object("Loose spoon", Vector3(7.97, 0, 6.43), 0.17, "spoon")
+	_noise_object("Stacked saucers", Vector3(9.30, 0, 6.83), 0.18, "plates")
+	_noise_object("Tin lid", Vector3(10.95, 0, 7.04), 0.17, "lid")
+	_noise_object("Loose spoon", Vector3(12.18, 0, 5.13), 0.17, "spoon")
+	_noise_object("Stacked saucers", Vector3(9.20, WORKTOP, 5.75), 0.16, "plates")
+	_noise_object("Tin lid", Vector3(11.19, WORKTOP, 5.91), 0.15, "lid")
+
+
+func _noise_object(label: String, point: Vector3, radius: float, kind: String) -> void:
+	var mark := Color("#a9583a")
+	var bounds := Vector3(0.19, 0.08, 0.19)
+	if kind == "spoon":
+		bounds = Vector3(0.12, 0.038, 0.16)
+	_collider(point + Vector3.UP * bounds.y * 0.5, bounds, BODY)
+	_ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
+	match kind:
+		"spoon":
+			var silver := Color("#b9c4c6")
+			box(self, point + Vector3(0.025, 0.025, 0.04), Vector3(0.034, 0.025, 0.17), silver).rotation.y = 0.7
+			orb(self, point + Vector3(-0.04, 0.03, -0.04), Vector3(0.089, 0.038, 0.127), silver).rotation.y = 0.7
+		"plates":
+			for layer in 3:
+				var center := point + Vector3(0.016 * layer, 0.021 + 0.025 * layer, 0)
+				_vessel(center, 0.104 - 0.009 * layer, 0.022, CERAMIC, 18, 0.012)
+				_ring(center + Vector3.UP * 0.021, 0.085 - 0.009 * layer, 0.094 - 0.009 * layer, 0.007, mark)
+		"lid":
+			var lid := Color("#758b91")
+			_vessel(point, 0.116, 0.035, lid, 18, 0.019)
+			orb(self, point + Vector3.UP * 0.047, Vector3(0.075, 0.030, 0.038), lid.lightened(0.18))
+	noise_objects.append({"label": label, "point": point, "radius": radius})
 
 
 func _wall_post(point: Vector2, height: float) -> void:

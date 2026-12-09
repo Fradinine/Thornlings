@@ -58,3 +58,11 @@ The [kitchen raid](godot/kitchen_raid.tscn) is the main scene. It derives the ki
 Use stable action IDs to retain focus and recheck the requested action after movement and guard updates. The same button emits the chosen ID for mouse, touch, keyboard number keys, and controller selection. Bind both directions of each left-stick axis with `InputEventJoypadMotion` and a radial dead zone through `Input.get_vector()`. [Joypad motion](https://docs.godotengine.org/en/stable/classes/class_inputeventjoypadmotion.html)
 
 After importing, run `godot --headless --path godot --fixed-fps 60 --script res://tests/kitchen_raid_smoke.gd` from the repo root. The test uses `Input.parse_input_event()` for movement, and `Viewport.push_input()` for targeted UI events. Pass `true` as its second argument for viewport-local mouse or touch positions. It verifies that the basket and crumb buttons can coexist and that each input selects the intended action.
+
+### 2026-12-09 · Orthographic framing and stealth feedback
+
+Godot's orthographic `Camera3D.size` sets the visible span in world units on the axis selected by `keep_aspect`. The kitchen keeps the vertical span. Estimate the scout's share of frame height by projecting its feet and head with `unproject_position()` and dividing the pixel distance by the viewport height. At the current camera pitch, the `0.11`-unit scout grew from roughly 2.3% of frame height at size `3.7` to 5.6% at `1.5`. Measure legibility in the actual viewport before changing the model's world scale. [Godot Camera3D reference](https://docs.godotengine.org/en/stable/classes/class_camera3d.html)
+
+The scout's cone is drawn from short horizontal sight rays and clipped to its walkable surface. Keep the range and facing values shared with guard visibility. Use actual guard travel to schedule footsteps. Clear the caption and stop the footstep player on stationary frames. An `AudioListener3D` follows the scout, with its orientation aligned to the camera for stereo direction.
+
+Headless Godot uses the Dummy audio driver. Test cue timing and generated stream data headlessly, then confirm the audio signal in a normal desktop run. The Windows run measured a footstep signal during movement and silence when the guard rested. [Godot AudioServer reference](https://docs.godotengine.org/en/stable/classes/class_audioserver.html)
