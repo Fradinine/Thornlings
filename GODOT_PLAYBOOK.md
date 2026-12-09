@@ -6,7 +6,7 @@ Codex and Claude use this playbook to reproduce Godot findings and carry fixes f
 
 1. In the Godot connector, list sessions with `session_manage` and `op: list`. When the same project appears twice, use the active, ready session and pass its `session_id` explicitly.
 2. Read `editor_state` for that session. Check `current_scene` and `game_status.status` separately. Editor readiness confirms the connection. A running game and runtime capture have their own status.
-3. Confirm the filesystem folder that contains `project.godot`. Godot resolves `res://` from that folder. The connected editor project and the shared Git checkout currently live in separate folders. Confirm where a change lands before handing it off.
+3. Confirm the filesystem folder that contains `project.godot`. Godot resolves `res://` from that folder. Open the shared Godot project at `godot/project.godot`. An editor session for the separate starter project will not see files from the Git checkout.
 4. Check the saved main scene in Project Settings before running the project with F5. Use F6 to run the open scene while building it. When a run fails, read the first relevant parser, resource, or runtime error before editing the scene.
 
 ## Run a quick local check
@@ -19,7 +19,7 @@ godot --headless --path . --import
 godot --headless --path . --quit-after 120
 ```
 
-When the Godot project moves into the shared repo, commit the project settings, scenes, scripts, source assets, and needed import settings. Keep the generated `.godot/` cache out of Git. Use paths relative to `res://` so another checkout can load the same scenes. [Godot version control guide](https://docs.godotengine.org/en/stable/tutorials/best_practices/version_control_systems.html)
+Commit project settings, scenes, scripts, source assets, and needed import settings. Keep the generated `.godot/` cache out of Git. Use paths relative to `res://` so another checkout can load the same scenes. [Godot version control guide](https://docs.godotengine.org/en/stable/tutorials/best_practices/version_control_systems.html)
 
 ## Build the first raid
 
@@ -43,3 +43,10 @@ Add findings that would save the next developer a repeat investigation. Include 
 ### 2026-12-09 · Editor connection verified
 
 The connector listed two editor sessions for the same Thornlings folder. The active, ready session reported Godot `4.7.2-stable (official)`, with an empty `current_scene` and `game_status.status` of `stopped`. The local `project.godot` listed Forward Plus and had no main scene configured. When the first raid scene is saved, confirm it is the main scene, run it, and record the result here.
+
+
+### 2026-12-09 · Browser cottage data loaded in Godot
+
+The shared Godot project lives at [godot/project.godot](godot/project.godot). It loads [cottage 682-100](godot/fixtures/cottage-682-100.json) directly from the browser generator data. Door `y` is Godot ground-plane Z. For a vertical door, the opening centers on `(x, y + 0.5)` in X/Z. For a horizontal door, it centers on `(x + 0.5, y)`. The wall and basket collision shapes use the same sizes as the browser. Wait for physics frames before querying the shapes in a headless test.
+
+From the repo root, run the import check and scene startup check with `--path godot`. After import, run `godot --headless --path godot --script res://tests/cottage_smoke.gd` to repeat the collision and doorway checks. Godot `4.7.2.stable.official.ed1daf0bf` loaded the scene and passed the smoke check. Before the first export, include `fixtures/*.json` in the export preset's non-resource file filter so the runtime can open the fixture.
