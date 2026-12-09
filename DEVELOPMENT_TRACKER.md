@@ -288,3 +288,9 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T07 / T08 | A 112-degree, 1.35-unit scout cone respects sight colliders and walkable surfaces. The guard pauses between waypoints and rests at the hearth until nearby noise. Guard footsteps use actual displacement and directional edge captions. Both clear when the guard stops.
 - T33 | Placed six physical noise objects across the kitchen, including elevated surfaces. Touching the ring around a spoon, stack of saucers, or tin lid triggers its clatter once per contact. A guard in hearing range investigates that location.
 - Verification | Godot 4.7.2 passed headless cottage and kitchen checks, including both extraction routes, controls, sight-blocking walls, quiet rest, waking and sound cues. Desktop runs rendered both changelog screenshots. Windows audio showed signal while moving and silence at rest. Physical mobile verification is pending.
+
+## Godot grayscale vision and floating joystick — December 9, 2026
+
+- T04 / T16 | The orthographic span is 0.92 world units. The scout projects to 9.1% of the viewport height, about 49 px at 960×540. Touching the left half anchors the joystick at that touch. Release and cancellation clear the control.
+- T08 | A depth-based color grade replaces the painted ground overlay. Static geometry stays readable in grayscale outside the sight area. Guard and loot meshes follow the scout's current line of sight, and unseen loot actions are unavailable.
+- Verification | Both Godot smoke suites passed. The desktop renderer verified colored visible terrain, neutral-gray unseen terrain, and the floating joystick. Touch tests covered left and right touches, a second finger, release, cancellation, and re-anchoring. Physical phone testing is pending.

@@ -177,8 +177,16 @@ func _input() -> void:
 	raid.scout.position = raid.loot[0].point
 	await _wait_frames(3)
 	var pad := raid.controls
-	var joystick := pad._stick_center()
+	var viewport := root.get_visible_rect().size
+	_expect(pad.stick_finger == -1 and pad.movement == Vector2.ZERO, "Touch joystick starts hidden")
+	var right_side := viewport * Vector2(0.75, 0.45)
+	root.push_input(_touch(1, right_side, true), true)
+	_expect(pad.stick_finger == -1, "Touching the right half does not start movement")
+	root.push_input(_touch(1, right_side, false), true)
+	var joystick := viewport * Vector2(0.31, 0.64)
 	root.push_input(_touch(2, joystick, true), true)
+	_expect(pad.stick_finger == 2 and pad._stick_origin == joystick and pad.movement == Vector2.ZERO,
+		"The joystick anchors at the first left-side touch with no initial movement")
 	var drag := InputEventScreenDrag.new()
 	drag.index = 2
 	drag.position = joystick + Vector2(34, 0)
@@ -191,7 +199,14 @@ func _input() -> void:
 	root.push_input(_touch(3, action_point, false), true)
 	_expect(pad.stick_finger == 2, "Releasing Interact leaves movement active")
 	root.push_input(_touch(2, joystick, false), true)
-	_expect(pad.stick_finger == -1 and pad.movement == Vector2.ZERO, "Joystick release stops movement")
+	_expect(pad.stick_finger == -1 and pad.movement == Vector2.ZERO, "Joystick release hides it and stops movement")
+	var next_origin := viewport * Vector2(0.14, 0.35)
+	root.push_input(_touch(4, next_origin, true), true)
+	_expect(pad.stick_finger == 4 and pad._stick_origin == next_origin, "The next left touch sets a new anchor")
+	var canceled := _touch(4, next_origin, false)
+	canceled.canceled = true
+	root.push_input(canceled, true)
+	_expect(pad.stick_finger == -1 and pad.movement == Vector2.ZERO, "Canceling hides the joystick")
 	raid.set_physics_process(false)
 
 
@@ -211,12 +226,14 @@ func _action_choice() -> void:
 	motion.axis_value = 0.0
 	Input.parse_input_event(motion)
 	_expect(raid.scout.position.distance_to(old) > 0.07, "Left stick moves the scout")
+	await _wait_frames(2)
 
 	raid.scout.position = raid.hide_spots[1].approach
+	raid._scout_heading = raid._flat(raid.loot[0].point - raid.scout.position).normalized()
 	await _wait_frames(3)
 	var controls := raid.controls
 	_expect(controls._action_ids == PackedStringArray(["hide-1", "loot-0"]),
-		"Basket and nearby loot independently appear at the same time")
+		"Basket and nearby loot independently appear at the same time (saw %s at %s facing %s)" % [controls._action_ids, raid.scout.position, raid._scout_heading])
 	if controls._action_buttons.size() != 2:
 		raid.set_physics_process(false)
 		return
@@ -263,14 +280,21 @@ func _stealth_senses() -> void:
 	var scout_size := raid.camera.unproject_position(raid.scout.position).distance_to(
 		raid.camera.unproject_position(raid.scout.position + Vector3.UP * raid.Characters.SCOUT_HEIGHT))
 	var fraction := scout_size / root.get_visible_rect().size.y
-	_expect(fraction >= 0.05 and fraction < 0.07, "The scout spans 5–7 percent of the 960×540 frame")
+	_expect(fraction >= 0.085 and fraction < 0.10, "The scout spans roughly 9 percent of the frame height")
 	print("Scout vertical projection: %.1f%% of viewport height" % (100.0 * fraction))
 
 	raid.guard.position = Vector3(8.33, 0, 5.94)
+	var crumb := raid.loot[0]
+	crumb.point = raid.scout.position + Vector3(0.18, 0, 0)
+	crumb.visual.position = crumb.point + Vector3.UP * 0.032
 	raid._scout_heading = Vector2.RIGHT
-	_expect(raid._scout_sees_guard(), "Scout sees a nearby guard in a clear forward view")
+	raid._update_senses()
+	_expect(raid._scout_sees_guard() and raid._guard_visual.visible, "Scout sees the guard in a clear forward view")
+	_expect(crumb.visual.visible and raid._action("loot-0").kind == "loot", "Forward loot is visible and selectable")
 	raid._scout_heading = Vector2.LEFT
-	_expect(not raid._scout_sees_guard(), "Scout cannot see a guard behind the cone")
+	raid._update_senses()
+	_expect(not raid._scout_sees_guard() and not raid._guard_visual.visible, "The guard disappears behind the scout")
+	_expect(not crumb.visual.visible and raid._action("loot-0").kind.is_empty(), "Unseen loot and its button are hidden")
 	raid.scout.position = Vector3(7.39, 0, 5.00)
 	raid.guard.position = Vector3(6.65, 0, 5.00)
 	_expect(not raid._scout_sees_guard(), "The wall cuts off an otherwise in-range view")

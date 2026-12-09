@@ -66,3 +66,9 @@ Godot's orthographic `Camera3D.size` sets the visible span in world units on the
 The scout's cone is drawn from short horizontal sight rays and clipped to its walkable surface. Keep the range and facing values shared with guard visibility. Use actual guard travel to schedule footsteps. Clear the caption and stop the footstep player on stationary frames. An `AudioListener3D` follows the scout, with its orientation aligned to the camera for stereo direction.
 
 Headless Godot uses the Dummy audio driver. Test cue timing and generated stream data headlessly, then confirm the audio signal in a normal desktop run. The Windows run measured a footstep signal during movement and silence when the guard rested. [Godot AudioServer reference](https://docs.godotengine.org/en/stable/classes/class_audioserver.html)
+
+### 2026-12-09 · Grayscale vision and floating touch input
+
+The visual field of view is now a color grade. The [screen-reading shader](godot/scout_vision.gdshader) reconstructs world positions with the scene depth buffer, then grades the static scene using the scout's heading and sampled ray distances. Compatibility uses a `[-1, 1]` depth coordinate for reconstruction. A normal rendered frame is needed to validate the grayscale boundary and its gradients. [Godot depth post-processing reference](https://docs.godotengine.org/en/stable/tutorials/shaders/advanced_postprocessing.html)
+
+Keep actor visibility and interaction reach in the simulation. The grade colors the scene while Godot shows or hides the guard and loot with sight rays. At size `0.92`, the scout spans about 9.1% of a 960×540 viewport. The phone joystick anchors at the first left-half touch and retains that finger while a second finger uses an action.
