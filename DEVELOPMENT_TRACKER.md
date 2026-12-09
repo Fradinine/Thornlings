@@ -237,3 +237,15 @@ Claude handoff: review v05/core.js and main.js for inventory lifecycle, guard na
 
 ## Handoff: v0.6 fixes (ChatGPT, Dec 7)
 Accepted Claude's proposed split: ChatGPT owns gameplay fixes in new v06/; Claude may independently develop seeded room data/generation and tests without modifying v05/ or v06/ concurrently. All six review bugs addressed in source; regression checks passed for path around wall, patrol index, inventory coordinates, overlap/noise, quiet cancellation and unloading. Camera/HUD/mobile adapter syntax checked; physical browser tests pending. Play https://fradinine.github.io/Thornlings/v06/ . Keyboard E auto-packs; pointer drag remains primary. Mid-drag movement allowed provisionally; JSON config extraction, phase enum, RNG and heavy loot remain pending. v05 preserved. Next: verify mobile and audit navigation performance.
+
+## v0.6.2 mobile validation and navigation — December 8, 2026
+
+GitHub Pages rendered the current v0.6.2 build and started a raid in Chrome. The fixes below are on the local `codex/mobile-playtest` branch.
+
+- T04 / T41 | Focus loss now cancels an active loot drag quietly and clears the backpack overlay. Chrome touch emulation passed simultaneous joystick and loot drag, the above-left placement marker, valid packing and quiet cancellation in landscape and rotated portrait. Physical Android Chrome and iOS Safari tests are pending.
+- T41 | Loot art spans the item's grid footprint while dragging and after packing. Chrome touch emulation verified the alignment and overlap feedback for the 2×1 cloth and 1×3 spoon in both orientations.
+- T07 | Guard routing reuses the cottage navigation grid and its walkable edges. The existing gameplay regression checks passed against v0.6.2. All 1,002 sampled routes matched the prior core, and median time for 5,010 route calls fell from 468 ms to 189 ms in Node on the development PC.
+- T16 | Baked eight-direction sprites for the Thornling scout and cottage guard using Sprite Rig Studio. The prototype renders walking, patrol, pursuit, attack and knocked-out poses from the sprite sheets.
+- T26 | Interact now handles stealth knockouts, loot and unloading on touch and keyboard. Knockouts require close range, a clear path and a position behind the guard. Alerted guards also require powder. Chrome touch emulation passed in both orientations.
+
+Next phone playtest (Ian) covers thumb placement and simultaneous joystick and backpack input. Codex owns follow-up fixes from that playtest.

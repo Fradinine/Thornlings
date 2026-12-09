@@ -1,0 +1,23 @@
+{
+  "character": {
+    "preset": "old-hunter",
+    "name": "Cottage guard",
+    "hat": { "color": "#934f44" },
+    "top": { "color": "#dfb36d" },
+    "outer": { "style": "longcoat", "color": "#485e75" },
+    "lower": { "color": "#51424f" },
+    "boots": "#4b3832",
+    "outline": "#28212c"
+  },
+  "view": { "mode": "34", "dirs": 8, "size": [64, 56], "pitch": 42 },
+  "animations": [
+    "idle", "walk", "run",
+    {
+      "name": "down", "frames": 1, "fps": 1, "loop": false,
+      "keys": [{
+        "t": 0,
+        "j": { "pelvis": [-90, 0, 0], "head": [8, -15, 0], "shR": [-12, 0, -24], "shL": [-18, 0, 32], "elR": [-21, 0, 0], "knL": [18, 0, 0] }
+      }]
+    }
+  ]
+}
