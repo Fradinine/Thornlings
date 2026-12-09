@@ -1,0 +1,26 @@
+# Thornlings changelog
+
+Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
+
+## December 9, 2026 — First cottage in Godot
+
+Godot opens a five-room cottage from browser seed `682-100` with an isometric camera. Walls and baskets have collision. Colored markers show where the loot, guard patrol points, and exit will be.
+
+![Screenshot of the first Godot cottage showing five rooms connected by doorways](docs/changelog/godot-cottage-682-100.jpg)
+
+*Screenshot from Godot. Gold marks loot, red marks patrol points, and green marks the exit. The two large ochre boxes are baskets.*
+
+The main scene rendered on desktop. Headless checks passed for all 15 wall and basket colliders and all four doorways. Player movement and raid interactions are still to come. [Godot project and test changes](https://github.com/Fradinine/Thornlings/pull/8)
+
+## December 8–9, 2026 — Browser prototype v0.6.2
+
+- Loot art stretches across its backpack footprint during dragging and after placement. The apple takes a 2×2 space, the spoon takes 1×3, and the cloth takes 2×1.
+- One **Interact** button handles nearby actions. It offers **Knock Out** when the scout is close behind a guard with a clear approach. An alerted guard also requires powder.
+- Each raid draws a connected cottage from the tabletop map generator. Two hiding baskets let the scout break contact when the guard can't see or reach them. The guard passes through doorways on patrol.
+- Sprite Rig Studio now bakes art for characters, loot, scenery, effects, and menus. The browser build uses the baked character sprites, loot art, timber walls, wagon, and camp interface.
+
+![Browser playtest screenshot showing an apple being dragged over four highlighted backpack cells](docs/changelog/browser-shaped-loot.jpg)
+
+*Browser playtest. Four green cells show where the apple will fit before release.*
+
+Chrome touch emulation verified the backpack placement and contextual knockout. Automated checks covered 1,000 cottage layouts and 80 guard patrols. Physical phone testing is pending. [Play the browser prototype](https://fradinine.github.io/Thornlings/)
