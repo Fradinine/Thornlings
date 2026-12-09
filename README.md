@@ -2,7 +2,7 @@
 Stealth roguelite inspired by Goblin Heist.
 
 ## Current playtest — v0.6.2
-[Playtest Thornlings](https://fradinine.github.io/Thornlings/) opens the current build with a generated cottage each raid and Sprite Rig art for loot, walls, the wagon, and the camp menu.
+[Playtest Thornlings](https://fradinine.github.io/Thornlings/) opens the current build with a generated cottage each raid. When the guard isn't watching, use **Hide in basket** to let their suspicion fade.
 
 [Version-specific link](https://fradinine.github.io/Thornlings/v062/) · [Development tracker](DEVELOPMENT_TRACKER.md) · [Collaboration](COLLABORATION.md)
 

@@ -40,6 +40,18 @@ export function buildCottage(seed, lootCount) {
   const entranceCell = [floor.front.x, floor.H - 1];
   const openDoorCells = floor.doors.flatMap(({x, y, v}) => [[x, y], v ? [x - 1, y] : [x, y - 1]]);
   const reserved = new Set([entranceCell, ...openDoorCells].map(cellKey));
+
+  const hidingSpots = [floor.rooms[0], floor.rooms.find(room => room.kind === 'bed')].map(room => {
+    const basket = floor.props.find(prop => prop.room === room.id && prop.k === 'basket');
+    const furnitureCell = basket && [basket.x, basket.y];
+    const wallCells = cellsOf(room).filter(([x, y]) =>
+      (x === room.x || x === room.x + room.w - 1 || y === room.y || y === room.y + room.h - 1) && !reserved.has(cellKey([x, y])));
+    const cell = furnitureCell && !reserved.has(cellKey(furnitureCell))
+      ? furnitureCell : wallCells[Math.floor(random() * wallCells.length)];
+    reserved.add(cellKey(cell));
+    const [x, z] = cellCenter(cell);
+    return {x, z, width: .68, depth: .58};
+  });
   const items = [];
 
   for (let type = 0; type < lootCount; type++) {
@@ -60,6 +72,7 @@ export function buildCottage(seed, lootCount) {
     return choices[0] ?? [centerX, centerZ];
   });
 
+  const walls = wallsForFloor(floor);
   return {
     seed,
     code: `${seed}-${size}`,
@@ -67,7 +80,9 @@ export function buildCottage(seed, lootCount) {
     depth: floor.H,
     rooms: floor.rooms,
     doors: floor.doors,
-    walls: wallsForFloor(floor),
+    walls,
+    hidingSpots,
+    solids: [...walls, ...hidingSpots.map(({x, z, width, depth}) => [x, z, width, depth])],
     exit: cellCenter(entranceCell),
     items,
     patrol,
