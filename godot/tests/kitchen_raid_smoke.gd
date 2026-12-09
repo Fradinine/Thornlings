@@ -29,9 +29,10 @@ func _run() -> void:
 	await _blocked_climb()
 	await _input()
 	await _action_choice()
+	await _stealth_senses()
 	_check_seeds()
 	if failures == 0:
-		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, two-touch controls, and shared keyboard, mouse and controller action choices.")
+		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, shared controls, camera framing, vision, noise traps, and quiet guard rests.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -253,6 +254,64 @@ func _gamepad_button(button: JoyButton) -> void:
 	root.push_input(event)
 	event.pressed = false
 	root.push_input(event)
+
+
+func _stealth_senses() -> void:
+	raid.start_raid(682)
+	raid.scout.position = Vector3(7.56, 0, 5.94)
+	raid._update_camera(1.0)
+	var scout_size := raid.camera.unproject_position(raid.scout.position).distance_to(
+		raid.camera.unproject_position(raid.scout.position + Vector3.UP * raid.Characters.SCOUT_HEIGHT))
+	var fraction := scout_size / root.get_visible_rect().size.y
+	_expect(fraction >= 0.05 and fraction < 0.07, "The scout spans 5–7 percent of the 960×540 frame")
+	print("Scout vertical projection: %.1f%% of viewport height" % (100.0 * fraction))
+
+	raid.guard.position = Vector3(8.33, 0, 5.94)
+	raid._scout_heading = Vector2.RIGHT
+	_expect(raid._scout_sees_guard(), "Scout sees a nearby guard in a clear forward view")
+	raid._scout_heading = Vector2.LEFT
+	_expect(not raid._scout_sees_guard(), "Scout cannot see a guard behind the cone")
+	raid.scout.position = Vector3(7.39, 0, 5.00)
+	raid.guard.position = Vector3(6.65, 0, 5.00)
+	_expect(not raid._scout_sees_guard(), "The wall cuts off an otherwise in-range view")
+
+	raid.start_raid(682)
+	raid._patrol_index = raid.REST_WAYPOINT
+	var rest_point: Vector2 = raid.PATROL[raid.REST_WAYPOINT]
+	raid.guard.position = Vector3(rest_point.x, 0, rest_point.y)
+	raid._guard_pause = 0.0
+	await _hold(Vector2.ZERO, 30)
+	_expect(raid._guard_resting, "Guard rests at the end of the patrol")
+	var stopped := raid.guard.position
+	await _hold(Vector2.ZERO, 38)
+	_expect(raid.guard.position == stopped and not raid.senses.footstep_notification(raid.scout.position, stopped),
+		"Quiet rest produces no guard motion or footstep cue")
+	raid._hear_noise(Vector3(100, 0, 100))
+	_expect(raid._guard_resting, "Distant noise does not wake the guard")
+
+	var traps := raid.kitchen.noise_objects
+	_expect(traps.size() >= 6, "Household traps cover the ground and raised routes")
+	for trap in traps:
+		_expect(raid.kitchen.supports(trap.point), "Noise trap rests on a walkable surface")
+	raid.scout.position = traps[1].point + Vector3(-0.14, 0, 0)
+	await _hold(Vector2.ZERO, 1)
+	_expect(not raid._guard_resting and raid._heard_at == raid._flat(traps[1].point),
+		"Stepping into a saucer stack wakes the guard and sets the sound source")
+	_expect(raid.senses._footsteps.stream.get_length() > 0.10 and raid.senses._clatter.stream.get_length() > 0.20,
+		"The spatial footstep and clatter sounds have playable samples")
+	var notice := raid._noise_notice
+	await _hold(Vector2.ZERO, 37)
+	_expect(raid._noise_notice < notice, "Standing on a noise trap does not trigger it again")
+	_expect(raid.guard.position.distance_to(stopped) > 0.20, "Guard walks toward the noise")
+	_expect(raid.senses.footstep_notification(raid.scout.position, raid.guard.position),
+		"Moving guard produces an audible-range footstep pulse")
+	raid._update_camera(1.0)
+	raid._update_senses()
+	_expect(raid.controls._footsteps.visible, "Moving near the edge displays the directional footstep cue")
+	raid._set_guard_resting(true)
+	await _hold(Vector2.ZERO, 1)
+	raid._update_senses()
+	_expect(not raid.controls._footsteps.visible, "Footstep cue clears as soon as the guard stops")
 
 
 func _check_seeds() -> void:

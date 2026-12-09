@@ -2,6 +2,23 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Closer stealth camera and sound traps
+
+- The camera follows the Thornling more closely. The scout is now about 30 pixels tall at 960×540, up from about 12, at the same size relative to the kitchen and the human.
+- The green cone shows where the scout is looking. Walls and furniture clip the cone, and the guard appears when the scout has a clear view in that direction.
+- Moving guards make positional footsteps. Near or beyond the edge of the view, a **Footsteps** arrow points toward the sound. The cue clears when the guard stops.
+- The guard pauses during patrol and rests by the hearth until a nearby sound wakes him. Six circled spoons, saucer stacks, and tin lids can clatter on the floor and worktops. Move around the marked space to stay quiet.
+
+![Close Godot view of the Thornling facing a circled spoon inside its green sight cone](docs/changelog/godot-close-vision.jpg)
+
+*The closer camera frames the Thornling, its sight cone, and a loose spoon across the kitchen floor.*
+
+![A Footsteps arrow points toward the guard after the scout bumps a stack of saucers](docs/changelog/godot-edge-footsteps.jpg)
+
+*The saucers clatter and the footsteps arrow points toward the moving guard outside the frame.*
+
+Both Godot raid smoke suites passed. Desktop rendering verified the two views, and a Windows audio check detected the footsteps while the guard moved and confirmed silence at rest. Phone testing is pending.
+
 ## December 9, 2026 — Playable Godot kitchen raid
 
 The cup-sized scout can slip under the table or climb the chair, tablecloth, and counter towel. A breadboard bridges the table and counter. The guard patrols while the scout climbs and checks sightlines at the scout's actual height. Each seed places floor loot, an elevated prize, and a secret in one of two nooks.
