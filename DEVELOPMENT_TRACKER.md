@@ -264,6 +264,12 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - Verification | The tests check that the baskets have reachable approaches and leave doorways, loot, and patrol points accessible across 1,000 seeds. Guard patrol simulations and the rotated portrait Chrome check for hiding and climbing out passed. Physical phone testing is pending.
 
 
+## Action choices and desktop inputs — December 9, 2026
+
+- T04 / T41 | Each eligible raid action and reachable loot item has its own button. Mouse and touch can drag the chosen loot. Keyboard and standard gamepads use the same list, including camp menus and repeat unloading.
+- T26 | Knockouts from behind always cost a powder charge. One hanging quilt per raid can knock the guard out when the guard is under it and the scout can reach it from outside the drop zone.
+- Verification | Six core tests passed. An additional 1,000-seed sweep found a usable quilt approach in each layout. Chrome exercised keyboard and mouse controls, controller emulation from camp through the exit, and landscape and rotated portrait touch. Physical controller and phone checks are pending. The Godot playbook records the new rules for the port.
+
 ## Godot cottage scene — December 9, 2026
 
 - T32 | The Godot project at `godot/project.godot` opens a cottage built from browser seed `682-100`. It has an orthographic camera, wall and basket colliders, and markers for loot, patrol points, and the exit. The next step is moving a Thornling through the cottage.
