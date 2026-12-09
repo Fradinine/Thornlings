@@ -1,0 +1,13 @@
+{
+  "character":{"rig":"asset","kind":"obstacle","name":"Cottage timber wall","parts":[
+    {"shape":"box","c":[0,0,0],"b":[13.6,8.8,0.55],"color":"#9a6645","group":"board"},
+    {"shape":"box","c":[0,3.5,0.65],"b":[13.6,1.55,0.27],"color":"#a7734d","group":"upper-plank"},
+    {"shape":"box","c":[0,-0.05,0.62],"b":[13.6,1.54,0.25],"color":"#99643e","group":"middle-plank"},
+    {"shape":"box","c":[0,-3.6,0.65],"b":[13.6,1.54,0.27],"color":"#a1704b","group":"lower-plank"},
+    {"shape":"box","c":[0,7.17,0.77],"b":[13.6,0.8,0.45],"color":"#ca9762","group":"cap"},
+    {"shape":"box","c":[0,-7.22,0.72],"b":[13.6,0.79,0.36],"color":"#825335","group":"base"},
+    {"shape":"ell","c":[-5.3,2.65,0.89],"r":[1.4,0.28,0.18],"color":"#825333","group":"knot"},
+    {"shape":"ell","c":[5.5,-2.91,0.9],"r":[0.91,0.24,0.19],"color":"#845739","group":"knot-2"}
+  ]},
+  "view":{"mode":"side","dirs":1,"size":[72,48],"span":[24,16],"center":[0,0,0],"outline":"none"}
+}

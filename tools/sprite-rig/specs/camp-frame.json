@@ -1,0 +1,12 @@
+{
+  "character":{"rig":"asset","kind":"menu","name":"Thorn bush camp panel","parts":[
+    {"shape":"box","c":[0,0,0],"b":[14.5,10.5,0.85],"rad":0.8,"color":"#805639","group":"timber"},
+    {"shape":"box","c":[0,0,0.65],"b":[13.36,9.36,0.55],"rad":0.46,"color":"#c08d55","group":"inlay"},
+    {"shape":"box","c":[0,0,1.1],"b":[12.37,8.36,0.49],"rad":0.54,"color":"#344c37","group":"face"},
+    {"shape":"sph","c":[-13.65,9.63,1.2],"r":0.57,"mirror":true,"color":"#ecba76","group":"stud-a"},
+    {"shape":"sph","c":[-13.65,-9.63,1.2],"r":0.57,"mirror":true,"color":"#d39c61","group":"stud-b"},
+    {"shape":"cap","a":[-12.6,8.8,1.42],"b":[-10.1,9.05,1.5],"r1":0.23,"r2":0.06,"mirror":true,"color":"#97a45a","group":"sprig"},
+    {"shape":"cap","a":[-12.6,8.8,1.42],"b":[-11.85,7.31,1.5],"r1":0.24,"r2":0.08,"mirror":true,"color":"#97a45a","group":"sprig"}
+  ]},
+  "view":{"mode":"side","dirs":1,"size":[96,72],"span":[32,24],"center":[0,0,0]}
+}

@@ -1,49 +1,103 @@
 // Engine-independent simulation: x,z ground plane, seconds, plain JSON.
-export function createRun(){return {day:1,maxDays:3,supplies:0,goal:5,phase:"camp",health:3,gear:2,year:1,prosperity:20}}
-export const room={width:12,depth:9,walls:[[4,2,1,4],[8,6,3,1]],items:[[2,2,0],[6,2,1],[10,2,2],[2,7,3],[10,7,4]],exit:[1,8],patrol:[[10,1],[10,8],[6,8],[6,1]]};
-export const shapes=[{name:"Apple",icon:"🍎",w:2,h:2},{name:"Spoon",icon:"🥄",w:1,h:3},{name:"Button",icon:"🔘",w:1,h:1},{name:"Cloth",icon:"🧣",w:2,h:1},{name:"Sugar",icon:"🧊",w:1,h:1}];
-export function enter(s){if(s.phase!=="camp")return;s.phase="raid";s.player={x:room.exit[0],z:room.exit[1]};s.guard={x:10,z:1,way:1,lastSeen:null,route:[],repath:0,heading:Math.PI/2,alert:0,down:false};s.items=room.items.map(([x,z,type],id)=>({x,z,id,type,...shapes[type],taken:false}));s.pack=[];s.wagon=0;s.away=0;s.drag=null;s.noise=null;s.cooldown=0}
+import {buildCottage} from './cottage.js';
+
+const seedLimit = 999999;
+export function createRun(seed = 1 + Math.floor(Math.random() * seedLimit)) {
+  return {seed, day: 1, maxDays: 3, supplies: 0, goal: 5, phase: 'camp', health: 3, gear: 2, year: 1, prosperity: 20};
+}
+export const shapes = [
+  {name: 'Apple', w: 2, h: 2},
+  {name: 'Spoon', w: 1, h: 3},
+  {name: 'Button', w: 1, h: 1},
+  {name: 'Cloth', w: 2, h: 1},
+  {name: 'Sugar', w: 1, h: 1},
+];
+
+const layoutKey = house => house?.rooms.map(({kind, x, y, w, h}) => `${kind}:${x},${y},${w},${h}`).join('|');
+export function enter(s) {
+  if (s.phase !== 'camp') return;
+  const previous = layoutKey(s.house);
+  let seed = 1 + ((s.seed - 1 + (s.day - 1) * 104729) % seedLimit);
+  let house = buildCottage(seed, shapes.length);
+  while (layoutKey(house) === previous) {
+    seed = 1 + seed % seedLimit;
+    house = buildCottage(seed, shapes.length);
+  }
+  s.house = house;
+  s.phase = 'raid';
+  s.player = {x: house.exit[0], z: house.exit[1]};
+  const [[x, z], [nextX, nextZ]] = house.patrol;
+  s.guard = {x, z, way: 1, lastSeen: null, route: [], repath: 0, heading: Math.atan2(nextZ - z, nextX - x), alert: 0, down: false};
+  s.items = house.items.map(([x, z, type], id) => ({x, z, id, type, ...shapes[type], taken: false}));
+  s.pack = [];
+  s.wagon = 0;
+  s.away = 0;
+  s.drag = null;
+  s.noise = null;
+  s.cooldown = 0;
+}
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function blocked(x,z,r=.22){return x<r||z<r||x>room.width-r||z>room.depth-r||room.walls.some(([a,b,w,h])=>Math.abs(x-a)<w/2+r&&Math.abs(z-b)<h/2+r)}
-export function visible(a,b){let n=Math.ceil(dist(a,b)*12);for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,0))return false;return true}
-function move(p,x,z){if(!blocked(p.x+x,p.z))p.x+=x;if(!blocked(p.x,p.z+z))p.z+=z}
+export function blocked(house, x, z, r = .22) {
+  return x < r || z < r || x > house.width - r || z > house.depth - r ||
+    house.walls.some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < h / 2 + r);
+}
+export function rayDistance(house, x, z, dx, dz, range, r = 0) {
+  // Clip the ray to the house and then to the nearest axis-aligned wall.
+  const edgeX = dx === 0 ? Infinity : ((dx > 0 ? house.width - r : r) - x) / dx;
+  const edgeZ = dz === 0 ? Infinity : ((dz > 0 ? house.depth - r : r) - z) / dz;
+  let distance = Math.max(0, Math.min(range, edgeX, edgeZ));
+  for (const [wallX, wallZ, width, depth] of house.walls) {
+    const halfWidth = width / 2 + r, halfDepth = depth / 2 + r;
+    const offsetX = wallX - x, offsetZ = wallZ - z;
+    if ((dx === 0 && Math.abs(offsetX) >= halfWidth) || (dz === 0 && Math.abs(offsetZ) >= halfDepth)) continue;
+    const x1 = dx === 0 ? -Infinity : (offsetX - halfWidth) / dx;
+    const x2 = dx === 0 ? Infinity : (offsetX + halfWidth) / dx;
+    const z1 = dz === 0 ? -Infinity : (offsetZ - halfDepth) / dz;
+    const z2 = dz === 0 ? Infinity : (offsetZ + halfDepth) / dz;
+    const firstHit = Math.max(0, Math.min(x1, x2), Math.min(z1, z2));
+    if (firstHit < distance && firstHit < Math.min(Math.max(x1, x2), Math.max(z1, z2))) distance = firstHit;
+  }
+  return distance;
+}
+export function visible(house, a, b, clearance = 0) {
+  const length = dist(a, b);
+  return length === 0 || rayDistance(house, a.x, a.z, (b.x - a.x) / length, (b.z - a.z) / length, length, clearance) >= length - 1e-8;
+}
+function move(house, p, x, z, clearance) {
+  if (!blocked(house, p.x + x, p.z, clearance)) p.x += x;
+  if (!blocked(house, p.x, p.z + z, clearance)) p.z += z;
+}
 export const vision={range:3.1,halfAngle:Math.PI/3};
-export function sees(g,p){let d=dist(g,p);return d<vision.range&&(d<.15||((p.x-g.x)*Math.cos(g.heading)+(p.z-g.z)*Math.sin(g.heading))/d>=Math.cos(vision.halfAngle))&&visible(g,p)}
+export function sees(house,g,p){let d=dist(g,p);return d<vision.range&&(d<.15||((p.x-g.x)*Math.cos(g.heading)+(p.z-g.z)*Math.sin(g.heading))/d>=Math.cos(vision.halfAngle))&&visible(house,g,p)}
 const navigationStep = .5;
 const navigationClearance = .24;
-function clearPath(a, b) {
-  const samples = Math.max(1, Math.ceil(dist(a, b) / .1));
-  for (let i = 1; i <= samples; i++) {
-    const x = a.x + (b.x - a.x) * i / samples;
-    const z = a.z + (b.z - a.z) * i / samples;
-    if (blocked(x, z, navigationClearance)) return false;
-  }
-  return true;
+function clearPath(house, a, b) {
+  return !blocked(house, b.x, b.z, navigationClearance) && visible(house, a, b, navigationClearance);
 }
 
-function buildNavigation() {
-  const columns = Math.ceil(room.width / navigationStep);
-  const rows = Math.ceil(room.depth / navigationStep);
+function buildNavigation(house) {
+  // The grid includes doorway centers so a guard can fit through a one-cell opening.
+  const columns = Math.ceil(house.width / navigationStep) - 1;
+  const rows = Math.ceil(house.depth / navigationStep) - 1;
   const points = Array.from({length: columns * rows}, (_, index) => ({
-    x: (index % columns + .5) * navigationStep,
-    z: (Math.floor(index / columns) + .5) * navigationStep,
+    x: (index % columns + 1) * navigationStep,
+    z: (Math.floor(index / columns) + 1) * navigationStep,
   }));
-  const walkable = points.map(({x, z}) => !blocked(x, z, navigationClearance));
+  const walkable = points.map(({x, z}) => !blocked(house, x, z, navigationClearance));
   const neighbors = points.map((point, index) => {
     if (!walkable[index]) return [];
     const column = index % columns;
     const adjacent = [index - 1, index + 1, index - columns, index + columns];
     if (column === 0) adjacent[0] = -1;
     if (column === columns - 1) adjacent[1] = -1;
-    return adjacent.filter(next => walkable[next] && clearPath(point, points[next]));
+    return adjacent.filter(next => walkable[next] && visible(house, point, points[next], navigationClearance));
   });
   return {points, walkable, neighbors};
 }
 
-// The cottage's walls stay fixed throughout the prototype.
-const navigation = buildNavigation();
+const navigationByHouse = new WeakMap();
 
-function nearestNavigationPoint(position) {
+function nearestNavigationPoint(house, navigation, position, clearance) {
   const {points, walkable} = navigation;
   let best = -1;
   let bestDistance = Infinity;
@@ -52,7 +106,7 @@ function nearestNavigationPoint(position) {
     const dx = position.x - points[i].x;
     const dz = position.z - points[i].z;
     const distance = dx * dx + dz * dz;
-    if (distance < bestDistance && clearPath(position, points[i])) {
+    if (distance < bestDistance && visible(house, position, points[i], clearance)) {
       best = i;
       bestDistance = distance;
     }
@@ -60,10 +114,16 @@ function nearestNavigationPoint(position) {
   return best;
 }
 
-export function routeTo(guard, target) {
+export function routeTo(house, guard, target) {
+  let navigation = navigationByHouse.get(house);
+  if (!navigation) {
+    navigation = buildNavigation(house);
+    navigationByHouse.set(house, navigation);
+  }
   const {points, neighbors} = navigation;
-  const start = nearestNavigationPoint(guard);
-  const end = nearestNavigationPoint(target);
+  const start = nearestNavigationPoint(house, navigation, guard, navigationClearance);
+  // A noise that lands beside a wall can still be approached from the nearest safe point.
+  const end = nearestNavigationPoint(house, navigation, target, 0);
   if (start < 0 || end < 0) return [];
 
   const previous = new Int32Array(points.length).fill(-1);
@@ -85,17 +145,91 @@ export function routeTo(guard, target) {
     if (index === start) break;
   }
   route.reverse();
-  if (clearPath(points[end], target)) route.push({x: target.x, z: target.z});
+  if (dist(points[end], target) > 1e-8 && clearPath(house, points[end], target)) route.push({x: target.x, z: target.z});
   return route;
 }
-export function tick(s,dt,input){if(s.phase!=="raid")return;let p=s.player,g=s.guard;let n=Math.max(1,Math.hypot(input.x,input.z));move(p,input.x/n*dt*2.6,input.z/n*dt*2.6);s.cooldown=Math.max(0,s.cooldown-dt);if(s.away>0){s.away=Math.max(0,s.away-dt);if(!s.away){s.supplies+=s.wagon;s.wagon=0}}if(s.noise){s.noise.time-=dt;if(s.noise.time<=0)s.noise=null}if(g.down)return;let seen=sees(g,p);if(seen)g.lastSeen={x:p.x,z:p.z};g.alert=Math.max(0,Math.min(1,g.alert+dt*(seen?1.6:-.35)));let mode=g.lastSeen&&(g.alert>.65||g.mode==="chase")?"chase":s.noise&&dist(g,s.noise)<5?"noise":"patrol";let t=mode==="chase"?g.lastSeen:mode==="noise"?s.noise:{x:room.patrol[g.way][0],z:room.patrol[g.way][1]};let d=dist(g,t);if(d<.2){if(mode==="patrol")g.way=(g.way+1)%room.patrol.length;else if(mode==="chase"&&!seen){g.lastSeen=null;mode="search";}g.route=[];g.repath=0}else{g.repath-=dt;if(g.mode!==mode||g.repath<=0){g.route=clearPath(g,t)?[{x:t.x,z:t.z}]:routeTo(g,t);g.repath=.3}while(g.route.length&&dist(g,g.route[0])<.07)g.route.shift();let next=g.route[0];if(next){let len=dist(g,next),step=Math.min(len,dt*(mode==="chase"?2.1:1.15));g.heading=Math.atan2(next.z-g.z,next.x-g.x);move(g,(next.x-g.x)/len*step,(next.z-g.z)/len*step)}}g.mode=mode;if(dist(p,g)<.65&&visible(g,p)&&s.cooldown===0){s.health--;s.cooldown=1.4;if(s.health<=0){finishDrag(s,-1,-1,true);s.phase="lost";s.pack=[]}}}
+export function tick(s, dt, input) {
+  if (s.phase !== 'raid') return;
+  const {player, guard, house} = s;
+  const speed = dt * 2.6 / Math.max(1, Math.hypot(input.x, input.z));
+  move(house, player, input.x * speed, input.z * speed);
+  s.cooldown = Math.max(0, s.cooldown - dt);
+  if (s.away > 0) {
+    s.away = Math.max(0, s.away - dt);
+    if (!s.away) {
+      s.supplies += s.wagon;
+      s.wagon = 0;
+    }
+  }
+  if (s.noise) {
+    s.noise.time -= dt;
+    if (s.noise.time <= 0) s.noise = null;
+  }
+  if (guard.down) return;
+
+  const seen = sees(house, guard, player);
+  if (seen) guard.lastSeen = {...player};
+  guard.alert = Math.max(0, Math.min(1, guard.alert + dt * (seen ? 1.6 : -.35)));
+  let mode = 'patrol';
+  let target = {x: house.patrol[guard.way][0], z: house.patrol[guard.way][1]};
+  if (guard.lastSeen && (guard.alert > .65 || guard.mode === 'chase')) {
+    mode = 'chase';
+    target = guard.lastSeen;
+  } else if (s.noise && dist(guard, s.noise) < 5) {
+    mode = 'noise';
+    target = s.noise;
+  }
+  if (dist(guard, target) < .2) {
+    if (mode === 'patrol') guard.way = (guard.way + 1) % house.patrol.length;
+    else if (mode === 'chase' && !seen) {
+      guard.lastSeen = null;
+      mode = 'search';
+    }
+    guard.route = [];
+    guard.pathTarget = null;
+    guard.repath = 0;
+  } else {
+    guard.repath -= dt;
+    if (guard.mode !== mode || !guard.pathTarget || (guard.repath <= 0 && dist(guard.pathTarget, target) > .15)) {
+      guard.route = clearPath(house, guard, target) ? [{x: target.x, z: target.z}] : routeTo(house, guard, target);
+      guard.pathTarget = {x: target.x, z: target.z};
+      guard.repath = .3;
+    }
+    while (guard.route.length && (dist(guard, guard.route[0]) < .001 ||
+      (guard.route.length > 1 && clearPath(house, guard, guard.route[1])))) guard.route.shift();
+    const next = guard.route[0];
+    if (next) {
+      const length = dist(guard, next);
+      const step = Math.min(length, dt * (mode === 'chase' ? 2.1 : 1.15)) / length;
+      guard.heading = Math.atan2(next.z - guard.z, next.x - guard.x);
+      const x = guard.x + (next.x - guard.x) * step;
+      const z = guard.z + (next.z - guard.z) * step;
+      if (!blocked(house, x, z, navigationClearance)) Object.assign(guard, {x, z});
+    }
+  }
+  guard.mode = mode;
+  if (dist(player, guard) < .65 && visible(house, guard, player) && s.cooldown === 0) {
+    s.health--;
+    s.cooldown = 1.4;
+    if (s.health <= 0) {
+      finishDrag(s, -1, -1, true);
+      s.phase = 'lost';
+      s.pack = [];
+    }
+  }
+}
 export const wagonConfig={capacity:4,returnSeconds:12};
 export const packSize={w:4,h:3};
-export function nearby(s){if(s.phase!=="raid"||s.drag)return null;return s.items.filter(i=>!i.taken&&dist(i,s.player)<1.2&&visible(i,s.player)).sort((a,b)=>dist(a,s.player)-dist(b,s.player))[0]||null}
+export function nearby(s){if(s.phase!=="raid"||s.drag)return null;return s.items.filter(i=>!i.taken&&dist(i,s.player)<1.2&&visible(s.house,i,s.player)).sort((a,b)=>dist(a,s.player)-dist(b,s.player))[0]||null}
 export function fits(s,i,x,y){return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x+i.w<=packSize.w&&y+i.h<=packSize.h&&!s.pack.some(p=>x<p.gx+p.w&&x+i.w>p.gx&&y<p.gy+p.h&&y+i.h>p.gy)}
 export function beginDrag(s){let i=nearby(s);if(!i)return null;i.taken=true;s.drag=i;return i}
 export function finishDrag(s,x,y,quiet=false){let i=s.drag;if(!i)return false;s.drag=null;if(s.phase!=="raid"){i.taken=false;return false}if(!quiet&&fits(s,i,x,y)){s.pack.push({itemId:i.id,gx:x,gy:y,w:i.w,h:i.h,rot:0});return true}i.taken=false;i.x=s.player.x;i.z=s.player.z;if(!quiet)s.noise={x:i.x,z:i.z,time:5};return false}
-export function atExit(s){return s.phase==="raid"&&dist(s.player,{x:room.exit[0],z:room.exit[1]})<1.2}
+export function atExit(s) {
+  if (s.phase !== 'raid') return false;
+  const [x, z] = s.house.exit;
+  const exit = {x, z};
+  return dist(s.player, exit) < 1.2 && visible(s.house, s.player, exit);
+}
 export function interact(s){if(!atExit(s)||s.drag||s.away>0)return false;let n=Math.min(s.pack.length,wagonConfig.capacity-s.wagon);s.pack.splice(0,n);s.wagon+=n;if(s.wagon===wagonConfig.capacity)s.away=wagonConfig.returnSeconds;return n>0}
 export function leave(s){if(!atExit(s)||s.drag||s.pack.length||s.away>0)return false;s.supplies+=s.wagon;s.wagon=0;s.day++;s.phase=s.day>s.maxDays?(s.supplies>=s.goal?"winter":"lost"):"camp";return true}
 export function knockoutMethod(s) {
@@ -108,7 +242,7 @@ export function knockoutMethod(s) {
 
   // The player must be within 60 degrees of directly behind the guard.
   const towardFront = dx * Math.cos(guard.heading) + dz * Math.sin(guard.heading);
-  if (towardFront > -.5 * distance || !visible(player, guard)) return null;
+  if (towardFront > -.5 * distance || !visible(s.house, player, guard)) return null;
   if (guard.alert < .35) return 'stealth';
   return s.gear > 0 ? 'powder' : null;
 }

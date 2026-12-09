@@ -311,6 +311,7 @@ function animate(anim, t, strength) {
 /* ---------------- views ---------------- */
 const DIRS8 = [['down',0],['down-right',45],['right',90],['up-right',135],['up',180],['up-left',-135],['left',-90],['down-left',-45]];
 function directions(v) {
+  if (v.dirs === 1) return [['front', v.yaw || 0]];
   if (v.mode === 'side') { const a = v.sideAngle || 90; return [['right', a], ['left', -a]]; }
   return v.dirs === 4 ? DIRS8.filter((d, i) => i % 2 === 0) : DIRS8;
 }
@@ -344,26 +345,73 @@ const VIEW = { mode:'34', dirs:8, size:[48,64], pitch:null, sideAngle:90, zoom:1
 function isObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
 function merge(a, b) { const o = JSON.parse(JSON.stringify(a)); for (const k in (b || {})) if (b[k] !== undefined) o[k] = isObj(o[k]) && isObj(b[k]) ? merge(o[k], b[k]) : JSON.parse(JSON.stringify(b[k])); return o; }
 /* spec.character may be a preset name, an object, or an object with "preset" + overrides */
+const STILL = {fps: 1, frames: 1, loop: false, keys: []};
+const ASSET_ANIMS = {still: STILL};
+const ASSET_KINDS = ['item', 'obstacle', 'menu', 'decoration', 'effect'];
+const ASSET_BASE = {rig: 'asset', name: 'Untitled asset', kind: 'item', colors: {}, outline: '#25201c', parts: []};
+
 function resolve(spec) {
   spec = spec || {}; let ch = spec.character || 'braided-scout';
   if (typeof ch === 'string') ch = { preset: ch };
-  const pre = ch.preset ? PRESETS[ch.preset] : null, isC = (ch.rig || (pre && pre.rig)) === 'creature';
-  const character = merge(merge(isC ? CBASE : BASE, pre || {}), Object.assign({}, ch, { preset: undefined }));
+  const pre = ch.preset ? PRESETS[ch.preset] : null;
+  const rig = ch.rig || pre?.rig;
+  const isC = rig === 'creature', isAsset = rig === 'asset';
+  const character = merge(merge(isAsset ? ASSET_BASE : isC ? CBASE : BASE, pre || {}), Object.assign({}, ch, { preset: undefined }));
   delete character.preset; if (isC && Array.isArray(ch.bones)) character.bones = JSON.parse(JSON.stringify(ch.bones));
-  const view = merge(VIEW, spec.view || {}), AN = isC ? CANIMS : ANIMS;
-  const anims = {}; const list = spec.animations || (isC ? ['idle', 'walk', 'run', 'attack', 'hurt'].concat((character.bones || []).some(b => b && b.role === 'wing') ? ['fly'] : []) : ['idle', 'walk', 'run', 'attack', 'hurt']);
+  if (isAsset && !character.bones) character.bones = [{name: 'root', shape: 'none', seg: [0, 0, 0], parts: character.parts}];
+  const assetView = character.kind === 'menu' ? {mode: 'side', dirs: 1, size: [96, 64]} : {mode: '34', dirs: 1, size: [64, 64]};
+  const view = merge(isAsset ? merge(VIEW, assetView) : VIEW, spec.view || {});
+  const AN = isAsset ? ASSET_ANIMS : isC ? CANIMS : ANIMS;
+  const defaults = isAsset ? ['still'] : ['idle', 'walk', 'run', 'attack', 'hurt'];
+  if (isC && (character.bones || []).some(b => b && b.role === 'wing')) defaults.push('fly');
+  const anims = {}; const list = spec.animations || defaults;
   for (const a of list) {
     if (typeof a === 'string') { if (AN[a]) anims[a] = merge(AN[a], {}); }
     else if (a && a.name) anims[a.name] = merge(a.base && AN[a.base] ? AN[a.base] : { fps:8, frames:4, loop:true, keys:[] }, a);
   }
-  if (!Object.keys(anims).length) anims.idle = merge(AN.idle, {});
+  if (!Object.keys(anims).length) anims[defaults[0]] = merge(AN[defaults[0]], {});
   return { character, view, anims };
 }
 function validate(spec) {
   const out = []; const R = resolve(spec), c = R.character, v = R.view;
   if (spec && typeof spec.character === 'string' && !PRESETS[spec.character]) out.push('Unknown preset "' + spec.character + '". Presets: ' + Object.keys(PRESETS).join(', '));
   if (spec && isObj(spec.character) && spec.character.preset && !PRESETS[spec.character.preset]) out.push('Unknown preset "' + spec.character.preset + '"');
-  if (c.rig === 'creature') { validateCreature(spec, c, out); }
+  if (c.rig === 'asset') {
+    if (!ASSET_KINDS.includes(c.kind)) out.push('Asset kind must be ' + ASSET_KINDS.join('|'));
+    if (!Array.isArray(c.parts)) out.push('Asset parts must be an array');
+    else if (c.bones.length === 1 && c.bones[0]?.parts === c.parts && !c.parts.length) out.push('An asset needs at least one shape');
+    if (Array.isArray(c.bones)) for (const bone of c.bones) {
+      if (!Array.isArray(bone?.parts)) continue;
+      bone.parts.forEach((part, i) => {
+        if (!part || !PSHAPES.includes(part.shape)) return;
+        const vector = (name, minimum = -Infinity) => {
+          const values = part[name];
+          if (!Array.isArray(values) || values.length !== 3 || values.some(n => !Number.isFinite(n) || n < minimum)) out.push(`Shape ${i + 1} ${name} must contain three valid coordinates`);
+        };
+        const number = (name, minimum, optional = false) => {
+          const n = part[name];
+          if (optional && n == null) return;
+          if (!Number.isFinite(n) || n < minimum) out.push(`Shape ${i + 1} ${name} must be at least ${minimum}`);
+        };
+        if (part.shape === 'cap' || part.shape === 'cone') {
+          vector('a'); vector('b');
+          if (part.shape === 'cap') { number('r1', .01); number('r2', .01); }
+          else { number('ra', .01); number('rb', 0); }
+        } else {
+          vector('c');
+          if (part.shape === 'box') { vector('b', .01); number('rad', 0, true); }
+          else if (part.shape === 'sph') number('r', .01);
+          else vector('r', .01);
+        }
+      });
+    }
+    if (!Array.isArray(v.size) || v.size.length !== 2 || v.size.some(n => !Number.isInteger(n) || n < 8 || n > 512)) out.push('Asset view.size must be two pixel dimensions from 8 to 512');
+    if (![1, 4, 8].includes(v.dirs)) out.push('Asset view.dirs must be 1, 4 or 8');
+    if (v.span != null && (!Array.isArray(v.span) || v.span.length !== 2 || v.span.some(n => !Number.isFinite(n) || n <= 0))) out.push('view.span must be [width, height] in positive rig units');
+    if (v.center != null && (!Array.isArray(v.center) || v.center.length !== 3 || v.center.some(n => !Number.isFinite(n)))) out.push('view.center must be [x,y,z] in rig units');
+    if (v.yaw != null && !Number.isFinite(v.yaw)) out.push('view.yaw must be an angle in degrees');
+    validateCreature(spec, c, out, ASSET_ANIMS);
+  } else if (c.rig === 'creature') { validateCreature(spec, c, out); }
   else {
   if (!['none','short','messy','long','braid'].includes(c.hair.style)) out.push('hair.style must be none|short|messy|long|braid');
   if (!['none','stubble','beard'].includes(c.facial.style)) out.push('facial.style must be none|stubble|beard');
@@ -378,7 +426,7 @@ function validate(spec) {
   }
   return out;
 }
-function validateCreature(spec, c, out) {
+function validateCreature(spec, c, out, builtIn = CANIMS) {
   const bs = c.bones;
   if (!Array.isArray(bs) || !bs.length) { out.push('A creature needs at least one bone in "bones"'); return; }
   const names = new Set(), by = {};
@@ -387,13 +435,14 @@ function validateCreature(spec, c, out) {
     if (b.role && !ROLES.includes(b.role)) out.push('Bone "' + b.name + '": role must be ' + ROLES.join('|'));
     if (b.shape && !CSHAPES.includes(b.shape)) out.push('Bone "' + b.name + '": shape must be ' + CSHAPES.join('|'));
     for (const k of ['at', 'seg']) if (b[k] != null && !nz(b[k])) out.push('Bone "' + b.name + '": ' + k + ' must be [x,y,z]');
-    (b.parts || []).forEach((p, j) => { if (!p || !PSHAPES.includes(p.shape)) out.push('Bone "' + b.name + '" parts[' + j + '].shape must be ' + PSHAPES.join('|')); }); });
+    if (b.parts != null && !Array.isArray(b.parts)) out.push('Bone "' + b.name + '" parts must be an array');
+    (Array.isArray(b.parts) ? b.parts : []).forEach((p, j) => { if (!p || !PSHAPES.includes(p.shape)) out.push('Bone "' + b.name + '" parts[' + j + '].shape must be ' + PSHAPES.join('|')); }); });
   bs.forEach(b => { if (b && b.parent && !names.has(b.parent)) out.push('Bone "' + b.name + '": parent "' + b.parent + '" does not exist'); });
   bs.forEach(b => { if (!b || !b.name) return; const seen = new Set(); for (let p = b; p && p.parent; p = by[p.parent]) { if (seen.has(p.name)) { out.push('Bones loop back on themselves at "' + b.name + '"'); break; } seen.add(p.name); } });
   if (!bs.some(b => b && !b.parent)) out.push('One bone must have no parent: it is the root of the skeleton');
   const jn = new Set(expandBones(bs).map(b => b.name));
-  (spec && spec.animations || []).forEach(a => { if (typeof a === 'string' && !CANIMS[a]) out.push('Animation "' + a + '" is for people. Creatures have: ' + Object.keys(CANIMS).join(', '));
-    if (isObj(a)) { if (a.base && !CANIMS[a.base]) out.push('Animation "' + a.name + '": base must be one of ' + Object.keys(CANIMS).join(', '));
+  (spec && spec.animations || []).forEach(a => { if (typeof a === 'string' && !builtIn[a]) out.push('Animation "' + a + '" is unavailable for this rig. Built in: ' + Object.keys(builtIn).join(', '));
+    if (isObj(a)) { if (a.base && !builtIn[a.base]) out.push('Animation "' + a.name + '": base must be one of ' + Object.keys(builtIn).join(', '));
       (a.keys || []).forEach(k => Object.keys(k.j || {}).forEach(n => { if (!jn.has(n)) out.push('Animation "' + a.name + '": unknown bone "' + n + '" (mirrored bones end in L or R)'); })); } });
   (c.extras || []).forEach((e, i) => { if (!PSHAPES.includes(e.shape)) out.push('extras[' + i + '].shape must be ' + PSHAPES.join('|'));
     if (!jn.has(e.joint || e.j)) out.push('extras[' + i + '].joint must be a bone name'); });
@@ -726,11 +775,17 @@ function materials(c) {
 }
 function renderFrame(spec, opt) {
   const R = spec.character && spec.view && spec.anims ? spec : resolve(spec); opt = opt || {};
-  const c = R.character, v = R.view, W = opt.size ? opt.size[0] : v.size[0], H = opt.size ? opt.size[1] : v.size[1], cam = opt.camera;
+  const c = R.character, v = R.view, W = opt.size ? opt.size[0] : v.size[0], H = opt.size ? opt.size[1] : v.size[1];
   const animName = opt.anim || Object.keys(R.anims)[0] || 'idle'; const anim = R.anims[animName] || ANIMS.idle;
   const dirs = directions(v), dir = typeof opt.dir === 'number' ? dirs[opt.dir] : (dirs.find(d => d[0] === opt.dir) || dirs[v.mode === 'side' ? 0 : 1] || dirs[0]);
   const t = opt.t != null ? opt.t : frameT(anim, opt.frame || 0);
-  const isC = c.rig === 'creature', CR = isC ? creatureRig(c) : null, yawv = opt.yaw != null ? opt.yaw : dir[1];
+  const isAsset = c.rig === 'asset', isC = c.rig === 'creature' || isAsset;
+  const CR = isC ? creatureRig(c) : null, yawv = opt.yaw != null ? opt.yaw : dir[1];
+  let cam = opt.camera;
+  if (!cam && isAsset && v.span) {
+    const center = mv(rotM(0, yawv, 0), add3(v.center || [0, 0, 0], CR.shift));
+    cam = {center, scale: Math.min(W / v.span[0], H / v.span[1]) * v.zoom, pitch: pitchOf(v)};
+  }
   const am = opt.pose ? { pose: Object.assign({ root:[0,0,0], j:{}, squash:1 }, JSON.parse(JSON.stringify(opt.pose))), sec: { braid:[0,0] } } : isC ? animateCreature(CR, anim, t) : animate(anim, t, v.secondary);
   const pose = am.pose, sec = am.sec; if (opt.expr) sec.expr = opt.expr;
   if (isC) { sec.eyeOpen = opt.expr && opt.expr.eye ? opt.expr.eye.open : 1; sec.portrait = !!cam; }
@@ -744,7 +799,8 @@ function renderFrame(spec, opt) {
   let s, ay;
   if (cam) { s = cam.scale; ay = H/2; }
   else if (isC) { const sp = Math.abs(Math.sin(pit)), cp = Math.cos(pit), top = CR.top * 1.08, RR = CR.R * 1.04;
-    s = Math.min((H - 6) / (top*cp + 2*RR*sp), (W - 4) / (2*RR)) * v.zoom; ay = H - 3 - RR*sp*s; }
+    s = Math.min((H - 6) / (top*cp + 2*RR*sp), (W - 4) / (2*RR)) * v.zoom;
+    ay = isAsset ? H / 2 + CR.top / 2 * cp * s : H - 3 - RR*sp*s; }
   else { const hb = c.body, Hh = hb.height, tot = 28*Hh*(hb.legs||1) + 3*Hh + 18.5*Hh*(hb.torso||1) + 10.2*hb.head*1.12; s = (H - 6) / tot * v.zoom; ay = H - 3; }
   const ox = cam ? dot3(cam.center, right) : 0, oy = cam ? dot3(cam.center, up) : 0, sqY = clamp(pose.squash || 1, .5, 1.6), sqX = 1 / Math.sqrt(sqY), sqD = Math.min(sqX, sqY);
   let Lc = cam ? norm3([v.light === 'right' ? .4 : -.4, .55, .75]) : norm3([v.light === 'right' ? .55 : -.55, .7, .45]); const Lw = norm3(add3(add3(sc3(right, Lc[0]), sc3(up, Lc[1])), sc3(fwd, -Lc[2])));
@@ -804,7 +860,9 @@ const EXPRESSIONS = {
   angry:     { eye:{ open:.85, look:[.2,0] }, brow:{ tilt:.8, raise:-.32 }, mouth:{ curve:-.32, open:.5, width:1.05 }, head:[5,0,2] },
 };
 function renderPortrait(spec, opt) {
-  const R = resolve(spec); opt = opt || {}; if (R.character.rig === 'creature') return renderPortraitCreature(R, opt);
+  const R = resolve(spec); opt = opt || {};
+  if (R.character.rig === 'asset') return renderFrame(R, {size: opt.size, yaw: opt.yaw});
+  if (R.character.rig === 'creature') return renderPortraitCreature(R, opt);
   const c = R.character, size = opt.size || [96, 96];
   const ex = typeof opt.expr === 'string' ? EXPRESSIONS[opt.expr] : Object.assign({}, EXPRESSIONS.neutral, opt.expr || {});
   const yaw = opt.yaw != null ? opt.yaw : 22, pitch = opt.pitch != null ? opt.pitch : 4;
@@ -827,6 +885,7 @@ function renderSheet(spec, opt) {
     tags.push({ name: n + '_' + d[0], from, to: idx - 1, direction: a.loop ? 'forward' : 'forward' }); row++; }
   const meta = { app: 'SpriteRig', version: '1', image: (opt.image || 'sheet.png'), format: 'RGBA8888', size: { w: SW, h: SH }, scale: '1', frameTags: tags,
     rig: { character: R.character.name, view: v.mode, frameSize: [W, H], fps: Object.fromEntries(names.map(n => [n, R.anims[n].fps])), loop: Object.fromEntries(names.map(n => [n, !!R.anims[n].loop])) } };
+  if (R.character.rig === 'asset') meta.rig.assetKind = R.character.kind;
   return { w: SW, h: SH, rgba, json: { frames, meta } };
 }
 /* text preview so a frame can be checked without looking at an image */
@@ -837,7 +896,7 @@ function ascii(fr) {
     out += line + '\n'; }
   return out + legend.join('  ');
 }
-const HELP = `SpriteRig: describe a character in JSON, get pixel-art sprites.
+const HELP = `SpriteRig: describe a character or asset in JSON, get pixel-art sprites.
 spec = { character, view, animations }
  character: preset name, or { preset, ...overrides }. Presets: ${Object.keys(PRESETS).join(', ')}
    body{build fem|masc, height, head, shoulders, limbs, torso, legs, arms, eyes (size), blush} skin eyes hair{style none|short|messy|long|braid, color}
@@ -845,7 +904,7 @@ spec = { character, view, animations }
    lower{style pants|dress, color} belt{on,color} boots hat{on,color} horns{on,color} outline
    extras: [{shape sph|ell|cap|box|cone, joint, color, ...shape params in joint space}] e.g. sword on wrR:
      {shape:'cap', joint:'wrR', a:[0,-1.5,0], b:[0,-1.5,12], r1:.5, r2:.3, color:'#c0c8d0'}
- view: mode side|top|34, dirs 4|8, size [w,h], pitch, sideAngle, zoom, shades 3|4, outline selout|black|none, lines, light left|right, dither, secondary
+ view: mode side|top|34, dirs 1|4|8, size [w,h], pitch, yaw (single direction), sideAngle, zoom, shades 3|4, outline selout|black|none, lines, light left|right, dither, secondary
  animations: names (${Object.keys(ANIMS).join(', ')}) or {name, base?, fps, frames, loop, keys:[{t, root:[x,y,z], squash (1 normal, <1 squashed, >1 stretched), j:{joint:[rx,ry,rz]}}]}
  joints: ${JOINTS.join(' ')}. Legs/arms: negative rx swings forward. Knee +rx bends, elbow -rx bends.
 CREATURES (animals, monsters, anything): character { rig:'creature', name, colors{body,belly,accent,dark,horn,claw}, eyes, outline, bones:[...] }
@@ -857,8 +916,11 @@ CREATURES (animals, monsters, anything): character { rig:'creature', name, color
          parts:[{shape, mat, mirror, ...shape params in bone space}] for eyes, ears, horns, snouts, claws }
   Roles drive the motion: legs step in gait order, tails and spines wave, wings fold and flap, jaws and pincers open to attack, feet stay flat.
   Creature animations: ${Object.keys(CANIMS).join(', ')}, or {name, base, keys:[{t, root, j:{boneName:[rx,ry,rz]}}]} added on top of the base motion.
+ASSETS: character {rig:'asset', kind:${ASSET_KINDS.join('|')}, name, colors, outline, parts:[{shape, color, ...shape dimensions}]}
+ Shapes: sph {c,r}, ell {c,r:[rx,ry,rz]}, box {c,b:[halfWidth,halfHeight,halfDepth],rad}, cap {a,b,r1,r2}, cone {a,b,ra,rb}.
+ Add view.span:[width,height] and view.center:[x,y,z] for exact texture and UI framing. The default still animation bakes one frame per direction. For moving objects use bones with named joints and custom keys.
 API: resolve(spec) validate(spec) renderFrame(spec,{anim,dir,frame|t}) renderSheet(spec,{anims,dirs}) renderPortrait(spec,{expr,size,yaw,pitch,span}) ascii(frame) directions(view)\n expressions: neutral happy stern sad surprised angry, or {eye{open,look[x,y],smile,small}, brow{tilt,raise}, mouth{curve,open,width,round,teeth}, blush, head[rx,ry,rz]}`;
 
-const API = { resolve, validate, renderFrame, renderSheet, renderPortrait, expressions: EXPRESSIONS, ascii, directions, presets: PRESETS, anims: ANIMS, joints: JOINTS, help: HELP, ramp, creatureRig, creatureAnims: CANIMS, roles: ROLES, boneShapes: CSHAPES, creatureBase: CBASE, version: '1.1' };
+const API = { resolve, validate, renderFrame, renderSheet, renderPortrait, expressions: EXPRESSIONS, ascii, directions, presets: PRESETS, anims: ANIMS, joints: JOINTS, help: HELP, ramp, creatureRig, creatureAnims: CANIMS, roles: ROLES, boneShapes: CSHAPES, creatureBase: CBASE, assetKinds: ASSET_KINDS, version: '1.2' };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SpriteRig = API;
 })(typeof window !== 'undefined' ? window : this);
