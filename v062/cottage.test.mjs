@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {atExit, blocked, createRun, enter, leave, routeTo, tick, visible} from './core.js';
+import {atExit, blocked, createRun, emerge, enter, hide, hidingSpotNearby, leave, nearby, routeTo, tick, visible} from './core.js';
 
 const point = ([x, z]) => ({x, z});
+const approaches = ({x, z}) => [[x + .74, z], [x - .74, z], [x, z + .74], [x, z - .74]].map(point);
+const approachFrom = (run, basket) => approaches(basket).find(candidate =>
+  !blocked(run.house, candidate.x, candidate.z, .24) &&
+  visible(run.house, candidate, basket) && routeTo(run.house, run.player, candidate).length);
 
 test('seeded cottages vary across raids and keep loot and patrol waypoints reachable', () => {
   const layouts = new Set();
@@ -18,6 +22,11 @@ test('seeded cottages vary across raids and keep loot and patrol waypoints reach
       assert.equal(blocked(house, destination.x, destination.z, .24), false);
       assert.deepEqual(routeTo(house, run.player, destination).at(-1), destination);
     }
+    assert.equal(house.hidingSpots.length, 2);
+    for (const basket of house.hidingSpots) {
+      assert.ok(blocked(house, basket.x, basket.z));
+      assert.ok(approachFrom(run, basket), `basket approach in seed ${seed}`);
+    }
     for (const {x, y, v} of house.doors) {
       const [a, b] = v ? [{x: x - .5, z: y + .5}, {x: x + .5, z: y + .5}]
         : [{x: x + .5, z: y - .5}, {x: x + .5, z: y + .5}];
@@ -28,6 +37,36 @@ test('seeded cottages vary across raids and keep loot and patrol waypoints reach
     assert.notDeepEqual(run.house.rooms, house.rooms);
   }
   assert.ok(layouts.size > 20);
+});
+
+test('baskets conceal the scout from guard search after an unseen entry', () => {
+  const run = createRun(682);
+  enter(run);
+  const basket = run.house.hidingSpots[0];
+  const entry = approachFrom(run, basket);
+  assert.ok(entry);
+  run.player = {...entry};
+  Object.assign(run.guard, entry);
+  assert.equal(hidingSpotNearby(run), null);
+  assert.equal(hide(run), false);
+
+  run.guard.down = true;
+  assert.equal(hidingSpotNearby(run), basket);
+  assert.ok(hide(run));
+  assert.equal(nearby(run), null);
+  assert.equal(atExit(run), false);
+  assert.equal(leave(run), false);
+  assert.equal(hide(run), false);
+
+  Object.assign(run.guard, {down: false, alert: 1, mode: 'chase', lastSeen: entry});
+  for (let i = 0; i < 180; i++) tick(run, 1 / 60, {x: 1, z: 0});
+  assert.deepEqual(run.player, entry);
+  assert.equal(run.health, 3);
+  assert.equal(run.guard.alert, 0);
+  assert.equal(run.guard.mode, 'patrol');
+  assert.ok(emerge(run));
+  assert.equal(run.hidingSpot, null);
+  assert.equal(emerge(run), false);
 });
 
 test('guards follow every patrol waypoint through doors without turning back at grid cells', () => {

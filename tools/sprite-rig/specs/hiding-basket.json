@@ -1,0 +1,12 @@
+{
+  "character":{"rig":"asset","kind":"obstacle","name":"Willow hiding basket","parts":[
+    {"shape":"ell","c":[0,2.65,0],"r":[4.1,2.72,3.13],"color":"#a77248","group":"wicker"},
+    {"shape":"ell","c":[0,1.9,0],"r":[4.04,0.48,3.09],"color":"#7c5236","group":"lower weave"},
+    {"shape":"ell","c":[0,3.19,0],"r":[4.2,0.4,3.22],"color":"#bc8c56","group":"upper weave"},
+    {"shape":"ell","c":[0,4.78,0],"r":[4.28,0.76,3.24],"color":"#c39864","group":"lid"},
+    {"shape":"ell","c":[0,5.11,0.18],"r":[3.35,0.51,2.62],"color":"#9a744c","group":"lid center"},
+    {"shape":"cap","a":[-1.15,5.4,0.16],"b":[1.11,5.64,0.16],"r1":0.47,"r2":0.43,"color":"#ca9d5d","group":"handle"},
+    {"shape":"cap","a":[2.72,4.62,1.37],"b":[4.1,3.58,2.11],"r1":0.83,"r2":0.3,"color":"#788a53","group":"blanket"}
+  ]},
+  "view":{"mode":"34","dirs":1,"size":[52,42],"span":[13,10.5],"center":[0,2.1,0],"yaw":-25,"pitch":42}
+}

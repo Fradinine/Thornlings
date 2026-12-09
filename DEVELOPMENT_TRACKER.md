@@ -50,6 +50,8 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ◐ T09 | Loot and inventory — automatic pickup and count implemented; inventory system pending
 
+◐ T10 | Hiding and escape — woven baskets implemented in the cottage playtest; physical phone test pending
+
 ◐ T11 | Three-stage prototype exists; replace fixed victory with escalating settlement progression
 
 ◐ T12 | Prototype victory/capture tested; implement health, individual capture and run-end rules
@@ -255,3 +257,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T06 / T17 / T24 | Each raid generates a connected cottage from the tabletop tool's shared house generator. The HUD shows the map code. The guard patrols the generated rooms, and the game places five loot items on reachable tiles.
 - T16 | Sprite Rig Studio can build characters, item art, scenery, effects, and interface art. Baked the five loot images, timber wall texture, wagon, and camp panel and button art.
 - Verification | Checked 1,000 seeds for walkable doorways, reachable loot and patrol points, and different layouts on successive raids. Guards completed 80 simulated patrols. All 408 sampled legacy map codes produced identical tabletop layouts. Chrome emulation verified raid changes, loot, and the studio's asset editor. Physical phone testing is pending.
+
+## Cottage hiding — December 9, 2026
+
+- T10 | Each cottage has a hiding basket in the main room and one in a bedroom. Interact offers **Hide in basket** when the guard cannot see or reach the scout, then **Climb out** while the scout is hidden. Guard suspicion fades naturally and the guard returns to patrol.
+- Verification | The tests check that the baskets have reachable approaches and leave doorways, loot, and patrol points accessible across 1,000 seeds. Guard patrol simulations and the rotated portrait Chrome check for hiding and climbing out passed. Physical phone testing is pending.

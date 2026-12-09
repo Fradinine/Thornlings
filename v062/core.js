@@ -1,5 +1,5 @@
 // Engine-independent simulation: x,z ground plane, seconds, plain JSON.
-import {buildCottage} from './cottage.js';
+import {buildCottage} from './cottage.js?v=062-hide';
 
 const seedLimit = 999999;
 export function createRun(seed = 1 + Math.floor(Math.random() * seedLimit)) {
@@ -33,20 +33,22 @@ export function enter(s) {
   s.wagon = 0;
   s.away = 0;
   s.drag = null;
+  s.hidingSpot = null;
   s.noise = null;
   s.cooldown = 0;
 }
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function blocked(house, x, z, r = .22) {
   return x < r || z < r || x > house.width - r || z > house.depth - r ||
-    house.walls.some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < h / 2 + r);
+    (house.solids ?? house.walls).some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < h / 2 + r);
 }
 export function rayDistance(house, x, z, dx, dz, range, r = 0) {
   // Clip the ray to the house and then to the nearest axis-aligned wall.
   const edgeX = dx === 0 ? Infinity : ((dx > 0 ? house.width - r : r) - x) / dx;
   const edgeZ = dz === 0 ? Infinity : ((dz > 0 ? house.depth - r : r) - z) / dz;
   let distance = Math.max(0, Math.min(range, edgeX, edgeZ));
-  for (const [wallX, wallZ, width, depth] of house.walls) {
+  const obstacles = r > 0 ? house.solids ?? house.walls : house.walls;
+  for (const [wallX, wallZ, width, depth] of obstacles) {
     const halfWidth = width / 2 + r, halfDepth = depth / 2 + r;
     const offsetX = wallX - x, offsetZ = wallZ - z;
     if ((dx === 0 && Math.abs(offsetX) >= halfWidth) || (dz === 0 && Math.abs(offsetZ) >= halfDepth)) continue;
@@ -69,6 +71,35 @@ function move(house, p, x, z, clearance) {
 }
 export const vision={range:3.1,halfAngle:Math.PI/3};
 export function sees(house,g,p){let d=dist(g,p);return d<vision.range&&(d<.15||((p.x-g.x)*Math.cos(g.heading)+(p.z-g.z)*Math.sin(g.heading))/d>=Math.cos(vision.halfAngle))&&visible(house,g,p)}
+
+export function hidingSpotNearby(s) {
+  if (s.phase !== 'raid' || s.drag || s.hidingSpot) return null;
+  const {house, player, guard} = s;
+  let nearest = null, distance = .86;
+  for (const spot of house.hidingSpots ?? []) {
+    const range = dist(spot, player);
+    if (range < distance && visible(house, player, spot)) {
+      nearest = spot;
+      distance = range;
+    }
+  }
+  if (nearest && !guard.down && (sees(house, guard, player) || (dist(guard, player) < .65 && visible(house, guard, player)))) return null;
+  return nearest;
+}
+
+export function hide(s) {
+  const spot = hidingSpotNearby(s);
+  if (!spot) return false;
+  s.hidingSpot = spot;
+  return true;
+}
+
+export function emerge(s) {
+  if (s.phase !== 'raid' || !s.hidingSpot) return false;
+  s.hidingSpot = null;
+  return true;
+}
+
 const navigationStep = .5;
 const navigationClearance = .24;
 function clearPath(house, a, b) {
@@ -152,7 +183,7 @@ export function tick(s, dt, input) {
   if (s.phase !== 'raid') return;
   const {player, guard, house} = s;
   const speed = dt * 2.6 / Math.max(1, Math.hypot(input.x, input.z));
-  move(house, player, input.x * speed, input.z * speed);
+  if (!s.hidingSpot) move(house, player, input.x * speed, input.z * speed);
   s.cooldown = Math.max(0, s.cooldown - dt);
   if (s.away > 0) {
     s.away = Math.max(0, s.away - dt);
@@ -167,9 +198,10 @@ export function tick(s, dt, input) {
   }
   if (guard.down) return;
 
-  const seen = sees(house, guard, player);
+  const seen = !s.hidingSpot && sees(house, guard, player);
   if (seen) guard.lastSeen = {...player};
   guard.alert = Math.max(0, Math.min(1, guard.alert + dt * (seen ? 1.6 : -.35)));
+  if (s.hidingSpot && guard.alert === 0) guard.lastSeen = null;
   let mode = 'patrol';
   let target = {x: house.patrol[guard.way][0], z: house.patrol[guard.way][1]};
   if (guard.lastSeen && (guard.alert > .65 || guard.mode === 'chase')) {
@@ -208,7 +240,7 @@ export function tick(s, dt, input) {
     }
   }
   guard.mode = mode;
-  if (dist(player, guard) < .65 && visible(house, guard, player) && s.cooldown === 0) {
+  if (!s.hidingSpot && dist(player, guard) < .65 && visible(house, guard, player) && s.cooldown === 0) {
     s.health--;
     s.cooldown = 1.4;
     if (s.health <= 0) {
@@ -220,12 +252,12 @@ export function tick(s, dt, input) {
 }
 export const wagonConfig={capacity:4,returnSeconds:12};
 export const packSize={w:4,h:3};
-export function nearby(s){if(s.phase!=="raid"||s.drag)return null;return s.items.filter(i=>!i.taken&&dist(i,s.player)<1.2&&visible(s.house,i,s.player)).sort((a,b)=>dist(a,s.player)-dist(b,s.player))[0]||null}
+export function nearby(s){if(s.phase!=="raid"||s.drag||s.hidingSpot)return null;return s.items.filter(i=>!i.taken&&dist(i,s.player)<1.2&&visible(s.house,i,s.player)).sort((a,b)=>dist(a,s.player)-dist(b,s.player))[0]||null}
 export function fits(s,i,x,y){return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x+i.w<=packSize.w&&y+i.h<=packSize.h&&!s.pack.some(p=>x<p.gx+p.w&&x+i.w>p.gx&&y<p.gy+p.h&&y+i.h>p.gy)}
 export function beginDrag(s){let i=nearby(s);if(!i)return null;i.taken=true;s.drag=i;return i}
 export function finishDrag(s,x,y,quiet=false){let i=s.drag;if(!i)return false;s.drag=null;if(s.phase!=="raid"){i.taken=false;return false}if(!quiet&&fits(s,i,x,y)){s.pack.push({itemId:i.id,gx:x,gy:y,w:i.w,h:i.h,rot:0});return true}i.taken=false;i.x=s.player.x;i.z=s.player.z;if(!quiet)s.noise={x:i.x,z:i.z,time:5};return false}
 export function atExit(s) {
-  if (s.phase !== 'raid') return false;
+  if (s.phase !== 'raid' || s.hidingSpot) return false;
   const [x, z] = s.house.exit;
   const exit = {x, z};
   return dist(s.player, exit) < 1.2 && visible(s.house, s.player, exit);
@@ -233,7 +265,7 @@ export function atExit(s) {
 export function interact(s){if(!atExit(s)||s.drag||s.away>0)return false;let n=Math.min(s.pack.length,wagonConfig.capacity-s.wagon);s.pack.splice(0,n);s.wagon+=n;if(s.wagon===wagonConfig.capacity)s.away=wagonConfig.returnSeconds;return n>0}
 export function leave(s){if(!atExit(s)||s.drag||s.pack.length||s.away>0)return false;s.supplies+=s.wagon;s.wagon=0;s.day++;s.phase=s.day>s.maxDays?(s.supplies>=s.goal?"winter":"lost"):"camp";return true}
 export function knockoutMethod(s) {
-  if (s.phase !== 'raid' || s.drag || s.guard.down) return null;
+  if (s.phase !== 'raid' || s.drag || s.hidingSpot || s.guard.down) return null;
   const {player, guard} = s;
   const dx = player.x - guard.x;
   const dz = player.z - guard.z;

@@ -1,5 +1,5 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {createRun,shapes,enter,tick,interact,knockout,knockoutMethod,retire,vision,rayDistance,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig} from './core.js?v=062-rooms-art';
+import {createRun,shapes,enter,tick,interact,knockout,knockoutMethod,retire,vision,rayDistance,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig,hidingSpotNearby,hide,emerge} from './core.js?v=062-hide';
 import {characterAnimationDuration, createCharacterSprite, hideCharacter, showCharacter, spriteDirection} from './character-sprites.js';
 const $=id=>document.getElementById(id);let s=createRun();const scene=new T.Scene();scene.background=new T.Color(0x263a2b);const camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);camera.position.set(21,19,19.5);camera.lookAt(6,0,4.5);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('view').appendChild(renderer.domElement);scene.add(new T.HemisphereLight(0xfff2cc,0x46523a,2));const light=new T.DirectionalLight(0xffe5bc,2);light.position.set(3,10,5);scene.add(light);
 function box(x,y,z,w,h,d,c){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
@@ -30,6 +30,7 @@ const cottage = new T.Group();
 scene.add(cottage);
 const unitBox = new T.BoxGeometry(1, 1, 1);
 const timber = new T.MeshStandardMaterial({map: artTexture('timber-wall'), roughness: .95});
+const willow = new T.SpriteMaterial({map: artTexture('hiding-basket'), alphaTest: .5, transparent: false});
 const cottageMaterials = new Map();
 const roomColors = {main: 0xaf8a60, kitchen: 0xb0a187, pantry: 0xa2825b, bed: 0x8c9290};
 let drawnHouse;
@@ -61,6 +62,13 @@ function drawCottage(house) {
     }
     for (const door of house.doors) {
       cottageBox(door.x + (door.v ? 0 : .5), .005, door.y + (door.v ? .5 : 0), door.v ? .18 : 1, .01, door.v ? 1 : .18, 0xdac18d);
+    }
+    for (const spot of house.hidingSpots) {
+      const basket = new T.Sprite(willow);
+      basket.scale.set(1.18, .95, 1);
+      basket.center.set(.5, .16);
+      basket.position.set(spot.x, .06, spot.z);
+      cottage.add(basket);
     }
     const [x, z] = house.exit;
     cottageBox(x, .01, z, .85, .02, .7, 0x8eb56c);
@@ -201,11 +209,13 @@ document.addEventListener('visibilitychange', () => {
 });
 function currentInteraction(item = nearby(s)) {
   if (s.phase !== 'raid' || s.drag) return null;
+  if (s.hidingSpot) return {kind: 'emerge', label: 'Climb out'};
   const method = knockoutMethod(s);
   if (method) {
     return {kind: 'knockout', label: method === 'powder' ? 'Knock out (powder)' : 'Knock out'};
   }
   if (atExit(s) && s.pack.length) return {kind: 'unload', label: s.away ? 'Wagon away' : 'Unload pack'};
+  if (hidingSpotNearby(s)) return {kind: 'hide', label: 'Hide in basket'};
   if (item) return {kind: 'loot', label: item.name, item};
   return null;
 }
@@ -213,6 +223,14 @@ function currentInteraction(item = nearby(s)) {
 function activateInteraction(pointer) {
   const action = currentInteraction();
   if (!action) return;
+  if (action.kind === 'hide') {
+    if (hide(s)) message('Hidden');
+    return;
+  }
+  if (action.kind === 'emerge') {
+    emerge(s);
+    return;
+  }
   if (action.kind === 'knockout') {
     if (knockout(s)) {
       attackDirection = spriteDirection(s.guard.x - s.player.x, s.guard.z - s.player.z);
@@ -277,6 +295,7 @@ function ui(item) {
     }
     $('leave').hidden = !atExit(s);
     $('hud').textContent += ` | Alert ${Math.round(s.guard.alert * 100)}% | Wagon ${s.wagon}/${wagonConfig.capacity}${s.away ? ` (${Math.ceil(s.away)}s)` : ''} | Map ${s.house.code}`;
+    if (s.hidingSpot) $('hud').textContent += ' | Hidden';
   } else if (dragId !== null) {
     closeDrag();
   }
@@ -292,7 +311,7 @@ function ui(item) {
   title.textContent = s.phase === 'camp' ? 'Thorn bush camp' : s.phase === 'winter' ? 'A warm winter!' : 'Run lost';
   const description = document.createElement('p');
   description.textContent = s.phase === 'camp'
-    ? 'Explore a different cottage each raid. Drag loot into your pack and return to the green exit to unload. Press E to interact.'
+    ? 'Explore a different cottage each raid. Hide in a basket to lose the guard, and return to the green exit to unload loot. Press E to interact.'
     : s.phase === 'winter' ? 'Your Thornling survived the winter.' : 'Captured or insufficient winter supplies.';
   panel.append(title, description);
   function button(label, action) {
@@ -348,7 +367,12 @@ function frame(now) {
     const scoutAnimation = attacking ? 'attack' : scoutMoving ? 'walk' : 'idle';
     const guardAnimation = s.guard.down ? 'down' : guardMoving ? (s.guard.mode === 'chase' ? 'run' : 'walk') : 'idle';
     const guardDirection = spriteDirection(Math.cos(s.guard.heading), Math.sin(s.guard.heading));
-    player.visible = !showCharacter(scoutArt, s.player, scoutAnimation, attacking ? attackDirection : scoutDirection, attacking ? attackSeconds : now / 1000);
+    if (s.hidingSpot) {
+      hideCharacter(scoutArt);
+      player.visible = false;
+    } else {
+      player.visible = !showCharacter(scoutArt, s.player, scoutAnimation, attacking ? attackDirection : scoutDirection, attacking ? attackSeconds : now / 1000);
+    }
     guard.visible = !showCharacter(guardArt, s.guard, guardAnimation, guardDirection, now / 1000);
 
     if (player.visible) player.position.set(s.player.x, .25, s.player.z);
