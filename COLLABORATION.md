@@ -2,6 +2,8 @@
 
 ChatGPT owns prototype implementation. Claude review is not required before Dec 10. Ian approves major scope changes.
 
+Read the [Thornlings Godot Playbook](GODOT_PLAYBOOK.md) before Godot work and add reusable findings there after testing.
+
 ## v0.1
 Implemented canvas loop, touch directional buttons and keyboard, collision, first house, two patrols, occluded vision, basic hearing/suspicion/chase, loot, exit, three-stage run and restart. Three stages reuse one map with faster guards. Placeholder art. No hiding yet. Device testing and Pages deployment verification pending.
 
