@@ -4,7 +4,7 @@ A pixel-art character tool built by Claude. You describe a character as JSON (bo
 
 **Purpose in Thornlings:** this is how the game's character art gets made. The game should use **baked sprite sheets** (PNG + JSON) made with this tool. It should **not** run the 3D engine during gameplay: rendering is slow (about 0.5 s for one small sheet), which would hurt phones.
 
-**Status:** the tool and two example sheets are in the repo. Nothing in the game (`/index.html`, `/v04/`) loads these sprites yet. Wiring them in is a game change for whoever owns that code. See "Using a sheet in the game" below.
+The v0.6.2 game loads baked eight-direction sheets for the Thornling scout and cottage guard. The example sheets remain available for testing the studio.
 
 ## Files
 
@@ -23,6 +23,13 @@ The studio's only outside dependency is Google Fonts. Its spec is saved in the b
 ```
 node tools/sprite-rig/bake.js tools/sprite-rig/specs/example-guard.json assets/sprites/guard
 node tools/sprite-rig/bake.js <spec.json> <out-without-extension> 3   # optional 3rd arg = integer upscale
+```
+
+To rebuild the v0.6.2 character art from the repository root:
+
+```
+node tools/sprite-rig/bake.js tools/sprite-rig/specs/thornling-scout.json v062/assets/sprites/thornling-scout
+node tools/sprite-rig/bake.js tools/sprite-rig/specs/cottage-guard.json v062/assets/sprites/cottage-guard
 ```
 
 It validates the spec first and prints any problems. Prefer scale 1 and let the game scale up with `imageSmoothingEnabled = false`.

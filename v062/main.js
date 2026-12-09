@@ -1,25 +1,276 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {createRun,room,enter,tick,interact,knockout,retire,vision,blocked,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig} from './core.js?v=062';
+import {createRun,room,enter,tick,interact,knockout,knockoutMethod,retire,vision,blocked,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig} from './core.js?v=062-interact';
+import {characterAnimationDuration, createCharacterSprite, hideCharacter, showCharacter, spriteDirection} from './character-sprites.js';
 const $=id=>document.getElementById(id);let s=createRun();const scene=new T.Scene();scene.background=new T.Color(0x263a2b);const camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);camera.position.set(21,19,19.5);camera.lookAt(6,0,4.5);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('view').appendChild(renderer.domElement);scene.add(new T.HemisphereLight(0xfff2cc,0x46523a,2));const light=new T.DirectionalLight(0xffe5bc,2);light.position.set(3,10,5);scene.add(light);
 function box(x,y,z,w,h,d,c){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
 box(6,-.15,4.5,12,.3,9,0x9b7851);for(const [x,z,w,d] of room.walls)box(x,1,z,w,2,d,0x795339);for(const [x,z,w,d] of [[6,0,12,.15],[0,4.5,.15,9],[12,4.5,.15,9],[6,9,12,.15]])box(x,.25,z,w,.5,d,0x574735);box(1,.02,8,1,.05,1,0x83b775);
 const player=box(1,.25,8,.35,.5,.35,0x83be59),guard=box(10,1,1,.75,2,.75,0xc18464);const items=room.items.map(([x,z])=>box(x,.17,z,.32,.34,.32,0xffd65a));const wagon=box(.65,.25,7.2,.7,.5,.8,0x987044);
+const scoutArt = createCharacterSprite(scene, 'thornling-scout', 1.33);
+const guardArt = createCharacterSprite(scene, 'cottage-guard', 2.48, camera);
+let scoutDirection = 'down', scoutMoving = false, guardMoving = false;
+let attackStart = -Infinity, attackDirection = 'down';
 const stage=$('stage');const coneGeo=new T.BufferGeometry();const rays=48;const positions=new Float32Array(rays*9);coneGeo.setAttribute('position',new T.BufferAttribute(positions,3));const cone=new T.Mesh(coneGeo,new T.MeshBasicMaterial({color:0xffd45c,transparent:true,opacity:.27,side:T.DoubleSide,depthWrite:false}));cone.frustumCulled=false;scene.add(cone);
 function updateCone(g){let px=0,pz=0;for(let i=0;i<=rays;i++){let a=g.heading-vision.halfAngle+2*vision.halfAngle*i/rays,r=0;while(r<vision.range){let next=Math.min(vision.range,r+.05);if(blocked(g.x+Math.cos(a)*next,g.z+Math.sin(a)*next,0))break;r=next}let x=g.x+Math.cos(a)*r,z=g.z+Math.sin(a)*r;if(i){let k=(i-1)*9;positions[k]=g.x;positions[k+1]=.035;positions[k+2]=g.z;positions[k+3]=px;positions[k+4]=.035;positions[k+5]=pz;positions[k+6]=x;positions[k+7]=.035;positions[k+8]=z}px=x;pz=z}coneGeo.attributes.position.needsUpdate=true;cone.material.color.set(g.alert>.65?0xff5145:0xffd45c)}
 function resize(){let a=stage.clientWidth/stage.clientHeight;camera.left=-Math.max(8,5.6*a);camera.right=-camera.left;camera.top=camera.right/a;camera.bottom=-camera.top;camera.updateProjectionMatrix();renderer.setSize(stage.clientWidth,stage.clientHeight)}addEventListener('resize',resize);resize();
-let keys={},joy={x:0,z:0},pid=null;const stick=$('stick');function reset(){pid=null;joy={x:0,z:0};$('knob').style.transform='none';keys={}}function drag(e){let b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,portrait=innerHeight>innerWidth,x=(portrait?dy:dx)/34,z=(portrait?-dx:dy)/34,n=Math.max(1,Math.hypot(x,z));joy={x:x/n,z:z/n};$('knob').style.transform='translate('+joy.x*34+'px,'+joy.z*34+'px)'}stick.onpointerdown=e=>{if(pid!==null)return;pid=e.pointerId;stick.setPointerCapture(pid);drag(e)};stick.onpointermove=e=>{if(e.pointerId===pid)drag(e)};for(let k of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(k,e=>{if(e.pointerId===pid)reset()});addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(!e.repeat&&e.key==='e'){if(atExit(s)&&s.pack.length)interact(s);else if(autoPack(s))message('Packed!');else message('No item or space');}if(!e.repeat&&e.key==='f')knockout(s)});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);const act=$('act'),cells=$('cells');let dragId=null,noticeUntil=0;for(let i=0;i<12;i++){let c=document.createElement('div');c.className='cell';cells.append(c)}
+let keys={},joy={x:0,z:0},pid=null;const stick=$('stick');function reset(){pid=null;joy={x:0,z:0};$('knob').style.transform='none';keys={}}function drag(e){let b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,portrait=innerHeight>innerWidth,x=(portrait?dy:dx)/34,z=(portrait?-dx:dy)/34,n=Math.max(1,Math.hypot(x,z));joy={x:x/n,z:z/n};$('knob').style.transform='translate('+joy.x*34+'px,'+joy.z*34+'px)'}stick.onpointerdown=e=>{if(pid!==null)return;pid=e.pointerId;stick.setPointerCapture(pid);drag(e)};stick.onpointermove=e=>{if(e.pointerId===pid)drag(e)};for(let k of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(k,e=>{if(e.pointerId===pid)reset()});
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+  keys[key] = true;
+  if (!e.repeat && key === 'e') activateInteraction();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+const act = $('act'), cells = $('cells'), ghost = $('ghost');
+let dragId = null, noticeUntil = 0;
+const packCells = Array.from({length: packSize.w * packSize.h}, (_, index) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.style.gridColumnStart = index % packSize.w + 1;
+  cell.style.gridRowStart = Math.floor(index / packSize.w) + 1;
+  cells.append(cell);
+  return cell;
+});
 function message(t){$('notice').textContent=t;$('notice').hidden=false;noticeUntil=performance.now()+2200}
 function local(e){return innerHeight>innerWidth?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY}}
 function rectLocal(el){let r=el.getBoundingClientRect();return innerHeight>innerWidth?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.left,y:r.top,w:r.width,h:r.height}}
 function dragPoint(e){let p=local(e),offset={x:56,y:72};return {x:p.x-offset.x,y:p.y-offset.y}}
-function slot(e){let p=dragPoint(e),r=rectLocal(cells);return {x:Math.floor((p.x-r.x)/r.w*4),y:Math.floor((p.y-r.y)/r.h*3)}}
-function drawPack(x=-99,y=-99){let i=s.drag,ok=i&&fits(s,i,x,y);Array.from(cells.children).forEach((c,k)=>{let a=k%4,b=Math.floor(k/4),p=s.pack.find(p=>a>=p.gx&&a<p.gx+p.w&&b>=p.gy&&b<p.gy+p.h);c.textContent=p?(a===p.gx&&b===p.gy?s.items[p.itemId].icon:'▪'):'';c.className='cell'+(i&&a>=x&&a<x+i.w&&b>=y&&b<y+i.h?(ok?' valid':' invalid'):'')})}
-function dragMove(e){let p=dragPoint(e);$('ghost').style.left=p.x+'px';$('ghost').style.top=p.y+'px';let q=slot(e);drawPack(q.x,q.y)}
-function closeDrag(){dragId=null;$('pack').hidden=$('ghost').hidden=true}
-act.onpointerdown=e=>{if(dragId!==null)return;if(atExit(s)&&s.pack.length){if(interact(s))message('Loot deposited');else message('Wagon away — wait');return}let i=beginDrag(s);if(!i)return;dragId=e.pointerId;act.setPointerCapture(dragId);$('pack').hidden=$('ghost').hidden=false;$('ghost').textContent=i.icon;dragMove(e)};
+function slot(point, grid) {
+  return {
+    x: Math.floor((point.x - grid.x) / grid.w * packSize.w),
+    y: Math.floor((point.y - grid.y) / grid.h * packSize.h),
+  };
+}
+function lootPicture(item) {
+  const picture = document.createElement('canvas');
+  picture.width = picture.height = 192;
+  picture.setAttribute('role', 'img');
+  picture.setAttribute('aria-label', item.name);
+  const drawing = picture.getContext('2d');
+  drawing.font = '154px system-ui';
+  drawing.textAlign = 'center';
+  drawing.textBaseline = 'middle';
+  drawing.fillText(item.icon, 96, 96);
+  return picture;
+}
+function drawPackedLoot() {
+  cells.querySelectorAll('.packed-loot').forEach(picture => picture.remove());
+  for (const item of s.pack) {
+    const picture = lootPicture(s.items[item.itemId]);
+    picture.className = 'packed-loot';
+    picture.style.gridColumn = `${item.gx + 1} / span ${item.w}`;
+    picture.style.gridRow = `${item.gy + 1} / span ${item.h}`;
+    cells.append(picture);
+  }
+}
+function dragMove(e) {
+  const item = s.drag;
+  const point = dragPoint(e);
+  const grid = rectLocal(cells);
+  const {x, y} = slot(point, grid);
+  const overGrid = x >= 0 && x < packSize.w && y >= 0 && y < packSize.h;
+  const cell = rectLocal(packCells[overGrid ? y * packSize.w + x : 0]);
+  const firstCell = rectLocal(packCells[0]);
+  const columnStep = (grid.w - firstCell.w) / (packSize.w - 1);
+  const rowStep = (grid.h - firstCell.h) / (packSize.h - 1);
+  ghost.style.left = `${overGrid ? cell.x : point.x - cell.w / 2}px`;
+  ghost.style.top = `${overGrid ? cell.y : point.y - cell.h / 2}px`;
+  ghost.style.width = `${cell.w + (item.w - 1) * columnStep}px`;
+  ghost.style.height = `${cell.h + (item.h - 1) * rowStep}px`;
+
+  const valid = fits(s, item, x, y);
+  packCells.forEach((packCell, index) => {
+    const column = index % packSize.w;
+    const row = Math.floor(index / packSize.w);
+    const covered = column >= x && column < x + item.w && row >= y && row < y + item.h;
+    packCell.classList.toggle('valid', covered && valid);
+    packCell.classList.toggle('invalid', covered && !valid);
+  });
+}
+function closeDrag() {
+  const pointerId = dragId;
+  dragId = null;
+  $('pack').hidden = ghost.hidden = true;
+  if (pointerId !== null && act.hasPointerCapture(pointerId)) act.releasePointerCapture(pointerId);
+}
+function cancelDrag() {
+  if (dragId === null) return;
+  finishDrag(s, -1, -1, true);
+  closeDrag();
+}
+function resetInput() {
+  reset();
+  cancelDrag();
+}
+addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetInput();
+});
+function currentInteraction(item = nearby(s)) {
+  if (s.phase !== 'raid' || s.drag) return null;
+  const method = knockoutMethod(s);
+  if (method) {
+    return {kind: 'knockout', label: method === 'powder' ? 'Knock out (powder)' : 'Knock out'};
+  }
+  if (atExit(s) && s.pack.length) return {kind: 'unload', label: s.away ? 'Wagon away' : 'Unload pack'};
+  if (item) return {kind: 'loot', label: `${item.icon} ${item.name}`};
+  return null;
+}
+
+function activateInteraction(pointer) {
+  const action = currentInteraction();
+  if (!action) return;
+  if (action.kind === 'knockout') {
+    if (knockout(s)) {
+      attackDirection = spriteDirection(s.guard.x - s.player.x, s.guard.z - s.player.z);
+      scoutDirection = attackDirection;
+      attackStart = performance.now();
+      message('Human knocked out');
+    }
+    return;
+  }
+  if (action.kind === 'unload') {
+    message(interact(s) ? 'Loot deposited' : 'Wagon away — wait');
+    return;
+  }
+  if (!pointer) {
+    message(autoPack(s) ? 'Packed!' : 'No room in pack');
+    return;
+  }
+
+  const item = beginDrag(s);
+  if (!item) return;
+  dragId = pointer.pointerId;
+  act.setPointerCapture(dragId);
+  $('pack').hidden = ghost.hidden = false;
+  drawPackedLoot();
+  ghost.replaceChildren(lootPicture(item));
+  dragMove(pointer);
+}
+act.onpointerdown = e => {
+  if (e.button === 0) activateInteraction(e);
+};
+act.onclick = e => {
+  if (e.detail === 0) activateInteraction();
+};
 act.onpointermove=e=>{if(e.pointerId===dragId)dragMove(e)};
-act.onpointerup=e=>{if(e.pointerId!==dragId)return;let r=act.getBoundingClientRect(),quiet=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom,q=slot(e);let ok=finishDrag(s,q.x,q.y,quiet);closeDrag();message(ok?'Packed!':quiet?'Placed quietly':'Dropped! Noise!')};
-for(let event of ['pointercancel','lostpointercapture'])act.addEventListener(event,e=>{if(e.pointerId===dragId){finishDrag(s,-1,-1,true);closeDrag()}});
-$('leave').onclick=()=>{if(!leave(s))message('Unload pack and wait for wagon first')};$('hit').onclick=()=>knockout(s);
-let lastPhase='';function ui(i){let raid=s.phase==='raid';$('stick').hidden=$('actions').hidden=!raid;$('panel').hidden=raid;$('hud').textContent='v0.6.2 | Day '+Math.min(s.day,s.maxDays)+'/'+s.maxDays+' | Supplies '+s.supplies+'/'+s.goal+' | Pack '+usedCells(s)+'/'+(packSize.w*packSize.h)+' | HP '+s.health+' | Powder '+s.gear+(raid?' | Alert '+Math.round(s.guard.alert*100)+'%':'');if(raid){if(!s.drag)act.textContent=atExit(s)&&s.pack.length?(s.away?'Wagon away':'Unload pack'):i?i.icon+' '+i.name:'Interact';$('leave').hidden=!atExit(s);$('hud').textContent+=' | Wagon '+s.wagon+'/'+wagonConfig.capacity+(s.away?' ('+Math.ceil(s.away)+'s)':'');}else if(dragId!==null)closeDrag();if(performance.now()>noticeUntil)$('notice').hidden=true;if(lastPhase===s.phase)return;lastPhase=s.phase;reset();let p=$('panel');p.replaceChildren();let h=document.createElement('h2');h.textContent=s.phase==='camp'?'Thorn bush camp':s.phase==='winter'?'A warm winter!':s.phase==='lost'?'Run lost':'';p.append(h);let desc=document.createElement('p');desc.textContent=s.phase==='camp'?'Scout a cottage. Drag nearby loot from Interact into the backpack. Return to the green exit to unload, then End raid. E / Auto-pack, F / Knockout.':s.phase==='winter'?'Your Thornling survived the winter.':'Captured or insufficient winter supplies.';p.append(desc);function btn(t,f){let b=document.createElement('button');b.textContent=t;b.onclick=f;p.append(b)}if(s.phase==='camp'){btn('Raid cottage',()=>enter(s));if(s.supplies>=s.goal)btn('Retire for winter',()=>retire(s))}else if(!raid)btn('New run',()=>{s=createRun();lastPhase=''});}
-let prev=performance.now(),acc=0;function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-prev)/1000);prev=now;let x=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),z=joy.z+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);if(!document.hidden){acc+=dt;while(acc>=1/60){tick(s,1/60,{x:(x+z)*.7071,z:(z-x)*.7071});acc-=1/60}}else acc=0;let raid=s.phase==='raid';player.visible=guard.visible=raid;cone.visible=raid&&!s.guard.down;if(raid){if(!s.guard.down)updateCone(s.guard);player.position.set(s.player.x,.25,s.player.z);guard.position.set(s.guard.x,s.guard.down?.25:1,s.guard.z);guard.rotation.z=s.guard.down?Math.PI/2:0;guard.rotation.y=-s.guard.heading;guard.material.color.set(s.guard.alert>.65?0xd64e42:0xc18464)}wagon.visible=raid&&!s.away;const target=nearby(s);items.forEach((m,i)=>{m.visible=raid&&!s.items[i].taken;if(raid){m.position.x=s.items[i].x;m.position.z=s.items[i].z;m.material.color.set(target?.id===i?0xffffee:0xffd65a)}});ui(target);renderer.render(scene,camera)}requestAnimationFrame(frame);
+act.onpointerup=e=>{if(e.pointerId!==dragId)return;let r=act.getBoundingClientRect(),quiet=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom,q=slot(dragPoint(e),rectLocal(cells));let ok=finishDrag(s,q.x,q.y,quiet);closeDrag();message(ok?'Packed!':quiet?'Placed quietly':'Dropped! Noise!')};
+for (const event of ['pointercancel', 'lostpointercapture']) {
+  act.addEventListener(event, e => {
+    if (e.pointerId === dragId) cancelDrag();
+  });
+}
+$('leave').onclick=()=>{if(!leave(s))message('Unload pack and wait for wagon first')};
+
+let lastPhase = '';
+function ui(item) {
+  const raid = s.phase === 'raid';
+  $('stick').hidden = $('actions').hidden = !raid;
+  $('panel').hidden = raid;
+  $('hud').textContent = `v0.6.2 | Day ${Math.min(s.day, s.maxDays)}/${s.maxDays} | Supplies ${s.supplies}/${s.goal} | Pack ${usedCells(s)}/${packSize.w * packSize.h} | HP ${s.health} | Powder ${s.gear}`;
+  if (raid) {
+    if (!s.drag) {
+      const label = currentInteraction(item)?.label ?? 'Interact';
+      if (act.textContent !== label) act.textContent = label;
+    }
+    $('leave').hidden = !atExit(s);
+    $('hud').textContent += ` | Alert ${Math.round(s.guard.alert * 100)}% | Wagon ${s.wagon}/${wagonConfig.capacity}${s.away ? ` (${Math.ceil(s.away)}s)` : ''}`;
+  } else if (dragId !== null) {
+    closeDrag();
+  }
+  if (performance.now() > noticeUntil) $('notice').hidden = true;
+  if (lastPhase === s.phase) return;
+  lastPhase = s.phase;
+  reset();
+
+  const panel = $('panel');
+  panel.replaceChildren();
+  if (raid) return;
+  const title = document.createElement('h2');
+  title.textContent = s.phase === 'camp' ? 'Thorn bush camp' : s.phase === 'winter' ? 'A warm winter!' : 'Run lost';
+  const description = document.createElement('p');
+  description.textContent = s.phase === 'camp'
+    ? 'Drag loot from Interact to pack it. Approach a human from behind to knock them out. Return to the green exit to unload and end the raid. Press E to interact.'
+    : s.phase === 'winter' ? 'Your Thornling survived the winter.' : 'Captured or insufficient winter supplies.';
+  panel.append(title, description);
+  function button(label, action) {
+    const control = document.createElement('button');
+    control.textContent = label;
+    control.onclick = action;
+    panel.append(control);
+  }
+  if (s.phase === 'camp') {
+    button('Raid cottage', () => enter(s));
+    if (s.supplies >= s.goal) button('Retire for winter', () => retire(s));
+  } else {
+    button('New run', () => { s = createRun(); lastPhase = ''; });
+  }
+}
+
+let previousFrame = performance.now(), accumulator = 0;
+const timeStep = 1 / 60;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - previousFrame) / 1000);
+  previousFrame = now;
+  const x = joy.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const z = joy.z + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const input = {x: (x + z) * .7071, z: (z - x) * .7071};
+  if (!document.hidden) {
+    accumulator += dt;
+    const startPlayerX = s.player?.x, startPlayerZ = s.player?.z;
+    const startGuardX = s.guard?.x, startGuardZ = s.guard?.z;
+    const advanced = accumulator >= timeStep;
+    while (accumulator >= timeStep) {
+      tick(s, timeStep, input);
+      accumulator -= timeStep;
+    }
+    if (advanced && s.phase === 'raid') {
+      const dx = s.player.x - startPlayerX;
+      const dz = s.player.z - startPlayerZ;
+      scoutMoving = dx !== 0 || dz !== 0;
+      if (scoutMoving) scoutDirection = spriteDirection(dx, dz);
+      guardMoving = s.guard.x !== startGuardX || s.guard.z !== startGuardZ;
+    }
+  } else {
+    accumulator = 0;
+  }
+
+  const raid = s.phase === 'raid';
+  cone.visible = raid && !s.guard.down;
+  if (raid) {
+    if (!s.guard.down) updateCone(s.guard);
+    const attackSeconds = (now - attackStart) / 1000;
+    const attacking = attackSeconds >= 0 && attackSeconds < characterAnimationDuration(scoutArt, 'attack', attackDirection);
+    const scoutAnimation = attacking ? 'attack' : scoutMoving ? 'walk' : 'idle';
+    const guardAnimation = s.guard.down ? 'down' : guardMoving ? (s.guard.mode === 'chase' ? 'run' : 'walk') : 'idle';
+    const guardDirection = spriteDirection(Math.cos(s.guard.heading), Math.sin(s.guard.heading));
+    player.visible = !showCharacter(scoutArt, s.player, scoutAnimation, attacking ? attackDirection : scoutDirection, attacking ? attackSeconds : now / 1000);
+    guard.visible = !showCharacter(guardArt, s.guard, guardAnimation, guardDirection, now / 1000);
+
+    if (player.visible) player.position.set(s.player.x, .25, s.player.z);
+    if (guard.visible) {
+      guard.position.set(s.guard.x, s.guard.down ? .25 : 1, s.guard.z);
+      guard.rotation.set(0, -s.guard.heading, s.guard.down ? Math.PI / 2 : 0);
+      guard.material.color.set(s.guard.alert > .65 ? 0xd64e42 : 0xc18464);
+    }
+  } else {
+    player.visible = guard.visible = false;
+    hideCharacter(scoutArt);
+    hideCharacter(guardArt);
+    scoutDirection = 'down';
+    scoutMoving = guardMoving = false;
+    attackStart = -Infinity;
+  }
+
+  wagon.visible = raid && !s.away;
+  const target = nearby(s);
+  items.forEach((mesh, i) => {
+    mesh.visible = raid && !s.items[i].taken;
+    if (!raid) return;
+    mesh.position.x = s.items[i].x;
+    mesh.position.z = s.items[i].z;
+    mesh.material.color.set(target?.id === i ? 0xffffee : 0xffd65a);
+  });
+  ui(target);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);

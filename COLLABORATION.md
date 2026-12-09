@@ -10,6 +10,8 @@ ChatGPT: distinct house layouts, hiding, guard pathfinding and mobile usability.
 
 Playtest: collect three treasures per stage, return to green exit, avoid guards. WASD/arrows or touch buttons; Shift or Sneak toggle.
 
+Include the [permanent playtest link](https://fradinine.github.io/Thornlings/) with every game change shared with Ian. Verify the public page is running the updated build before saying the change is ready to playtest.
+
 ## Handoff: map generator (Claude, Dec 7)
 Added `tools/map-generator/`, the seeded Goblin Heist map generator (house, inn, store, stable; 5 ft battle grid; seed + size map codes; room editing). It is a standalone tool and is NOT integrated into the game; do not wire it in unless the owner asks. See `tools/map-generator/README.md` for how the app works.
 
