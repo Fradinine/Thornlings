@@ -274,3 +274,10 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T32 | The Godot project at `godot/project.godot` opens a cottage built from browser seed `682-100`. It has an orthographic camera, wall and basket colliders, and markers for loot, patrol points, and the exit. The next step is moving a Thornling through the cottage.
 - Verification | The JSON matches the browser raid. The browser cottage tests passed, including 1,000 generated layouts and 80 guard patrols. Godot `4.7.2.stable.official.ed1daf0bf` imported and started the main scene headlessly. The smoke check verified 15 wall and basket colliders, 4 clear doorways, and the marker count.
+
+## Playable Godot kitchen and action choices — December 9, 2026
+
+- T32 / T33 | The Godot main scene starts a one-room raid based on cottage `682-100`. The scout can climb the chair, tablecloth, and counter towel both ways, cross the breadboard, hide in a mug or basket, and extract with loot. The seed varies floor loot, elevated loot, and secret locations.
+- T04 / T41 | Each eligible interaction has its own button. The same choices work with mouse, touch, numbered keyboard shortcuts, and a controller. Left-stick movement shares the keyboard movement path.
+- Verification | Godot 4.7.2 passed floor and raised routes, six climb directions, blocked climbs, height-aware sight, hide and capture cases, 20 loot seeds, and mouse, keyboard, simulated controller, and two-finger touch. Rendered both changelog captures on desktop. Physical controller and phone checks are pending.
+- Next | Bring the browser prototype's limited knockout tools and environmental timing into the kitchen.

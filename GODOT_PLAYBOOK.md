@@ -50,3 +50,11 @@ The connector listed two editor sessions for the same Thornlings folder. The act
 The shared Godot project lives at [godot/project.godot](godot/project.godot). It loads [cottage 682-100](godot/fixtures/cottage-682-100.json) directly from the browser generator data. Door `y` is Godot ground-plane Z. For a vertical door, the opening centers on `(x, y + 0.5)` in X/Z. For a horizontal door, it centers on `(x + 0.5, y)`. The wall and basket collision shapes use the same sizes as the browser. Wait for physics frames before querying the shapes in a headless test.
 
 From the repo root, run the import check and scene startup check with `--path godot`. After import, run `godot --headless --path godot --script res://tests/cottage_smoke.gd` to repeat the collision and doorway checks. Godot `4.7.2.stable.official.ed1daf0bf` loaded the scene and passed the smoke check. Before the first export, include `fixtures/*.json` in the export preset's non-resource file filter so the runtime can open the fixture.
+
+### 2026-12-09 · Kitchen routes and action selection
+
+The [kitchen raid](godot/kitchen_raid.tscn) is the main scene. It derives the kitchen footprint and entrance from the cottage fixture. Keep authored climb landings, walkable surfaces, and sight checks height-aware. Cutaway walls retain full-height sight colliders.
+
+Use stable action IDs to retain focus and recheck the requested action after movement and guard updates. The same button emits the chosen ID for mouse, touch, keyboard number keys, and controller selection. Bind both directions of each left-stick axis with `InputEventJoypadMotion` and a radial dead zone through `Input.get_vector()`. [Joypad motion](https://docs.godotengine.org/en/stable/classes/class_inputeventjoypadmotion.html)
+
+After importing, run `godot --headless --path godot --fixed-fps 60 --script res://tests/kitchen_raid_smoke.gd` from the repo root. The test uses `Input.parse_input_event()` for movement, and `Viewport.push_input()` for targeted UI events. Pass `true` as its second argument for viewport-local mouse or touch positions. It verifies that the basket and crumb buttons can coexist and that each input selects the intended action.
