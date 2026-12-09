@@ -54,13 +54,15 @@ h3{font-size:14px;margin:16px 0 6px;font-weight:600}
 .plist{display:grid;gap:6px}.plist>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}.plist>div span{flex:1 1 140px}.plist button{min-height:36px;padding:2px 10px}
 .colrow label{display:flex;flex-direction:column;align-items:center;font-size:12px}
 input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+#stage{max-width:100%;height:auto}
+#assetFields{margin-top:8px}
 </style>
-<header><h1>Sprite Rig Studio</h1><p>Pixel-art characters from a 3D rig: every direction and animation from one JSON spec.</p></header>
+<header><h1>Sprite Rig Studio</h1><p>Build and bake pixel-art characters, props, scenery, and interface art.</p></header>
 <main>
 <section class="card">
   <div class="stage" id="stageBox"><canvas id="stage" width="48" height="64" aria-label="Animated sprite preview"></canvas></div>
   <div class="row">
-    <label>Character<select id="preset"></select></label>
+    <label>Preset<select id="preset"></select></label>
     <label>Animation<select id="anim"></select></label>
     <label>Direction<select id="dir"></select></label>
     <label>Ground<select id="ground"><option value="grass">Grass</option><option value="stone">Stone</option><option value="night">Night</option><option value="none">None</option></select></label>
@@ -69,14 +71,16 @@ input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--line
   <label style="margin-top:8px">Frame <input type="range" id="scrub" min="0" max="7" value="0"></label>
   <div class="strip" id="dirStrip" aria-label="All directions"></div>
   <div class="strip" id="frameStrip" aria-label="Frames"></div>
-  <h2 style="margin-top:16px">Portraits</h2>
-  <p class="note">Close-up expressions for dialogue. Select one to save it as a PNG.</p>
-  <div class="pgrid" id="portraits"></div>
+  <div id="portraitSection">
+    <h2 style="margin-top:16px">Portraits</h2>
+    <p class="note">Close-up expressions for dialogue. Select one to save it as a PNG.</p>
+    <div class="pgrid" id="portraits"></div>
+  </div>
 </section>
 <section class="card">
   <h2>Spec</h2>
   <textarea id="spec" spellcheck="false" aria-label="Sprite spec JSON"></textarea>
-  <div class="row"><button class="go" id="apply">Apply spec</button><button id="fmt">Tidy JSON</button><button id="copySpec">Copy spec</button></div>
+  <div class="row"><button class="go" id="apply">Apply spec</button><button id="fmt">Tidy JSON</button><button id="copySpec">Copy spec</button><button id="openSpec">Open spec file</button><input type="file" id="specFile" accept=".json,application/json" hidden></div>
   <div id="msg" role="status"></div>
   <h2 style="margin-top:14px">Export</h2>
   <div class="row">
@@ -86,6 +90,15 @@ input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--line
   <p class="note" id="sheetInfo">The sheet has one row per animation and direction, one column per frame. The JSON uses the Aseprite format that Godot, Unity and Phaser importers read.</p>
   <div class="sheet" id="sheetBox" hidden><img id="sheetImg" alt="Sprite sheet"></div>
   <details><summary>Spec reference</summary><pre id="help"></pre></details>
+</section>
+<section class="card wide" id="assetEditor" hidden>
+  <h2>Asset parts</h2>
+  <div class="row">
+    <label>Part<select id="assetPart"></select></label>
+    <label>Shape<select id="assetShape"><option value="box">Box</option><option value="sph">Sphere</option><option value="ell">Ellipsoid</option><option value="cap">Tapered capsule</option><option value="cone">Cone</option></select></label>
+    <button id="addAssetPart">Add shape</button><button id="removeAssetPart">Remove selected</button>
+  </div>
+  <div class="fgrid" id="assetFields"></div>
 </section>
 <section class="card wide" id="skelCard">
   <h2>Skeleton</h2>
@@ -112,11 +125,24 @@ input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--line
   </div></div>
 </section>
 </main>
-<script src="engine.js"></script>
+<script src="engine.js?v=1.2"></script>
 <script>
 {
 const $ = id => document.getElementById(id), SR = window.SpriteRig;
 const DEFAULT = { character: 'braided-scout', view: { mode: '34', dirs: 8, size: [48, 64] }, animations: ['idle', 'walk', 'run', 'attack', 'hurt'] };
+const PROJECT = {
+  'thornling-scout': 'Thornling scout', 'cottage-guard': 'Cottage guard', apple: 'Hearth apple', spoon: 'Pewter spoon',
+  button: 'Brass button', cloth: 'Berry-dyed cloth', sugar: 'Sugar lump', 'loot-wagon': 'Loot wagon',
+  'timber-wall': 'Timber wall', 'camp-frame': 'Camp panel', 'camp-button': 'Camp button',
+};
+const PART_TEMPLATES = {
+  box: {shape: 'box', c: [0, 0, 0], b: [4, 3, 2], rad: .4},
+  sph: {shape: 'sph', c: [0, 0, 0], r: 3},
+  ell: {shape: 'ell', c: [0, 0, 0], r: [4, 3, 2]},
+  cap: {shape: 'cap', a: [0, 0, 0], b: [0, 4, 0], r1: 1.5, r2: 1},
+  cone: {shape: 'cone', a: [0, 0, 0], b: [0, 4, 0], ra: 2.5, rb: .3},
+};
+let selectedPart = 0;
 let spec = DEFAULT, R = SR.resolve(spec), cache = new Map(), ver = 0, anim = 'walk', dirName = null, frame = 0, playing = true, last = 0, sheet = null, downloads = null;
 try { const s = localStorage.getItem('srs-spec'); if (s) { spec = JSON.parse(s); R = SR.resolve(spec); } } catch (e) {}
 function say(t, cls) { const m = $('msg'); m.textContent = t; m.className = cls || ''; }
@@ -125,7 +151,7 @@ function toCanvas(fr, cv, k) { cv.width = fr.w * k; cv.height = fr.h * k; const 
   const t = document.createElement('canvas'); t.width = fr.w; t.height = fr.h; t.getContext('2d').putImageData(new ImageData(fr.rgba, fr.w, fr.h), 0, 0); c.drawImage(t, 0, 0, fr.w * k, fr.h * k); }
 const GROUNDS = { grass: ['#3e6b34', '#4c7d3c', '#335a2c', '#2b2f38'], stone: ['#6a6a70', '#7a7a80', '#56565c', '#2b2f38'], night: ['#1c2438', '#24304a', '#151b2b', '#0e1220'] };
 function drawStage() {
-  const box = $('stageBox'), fr = frameOf(anim, dirName, frame), W = fr.w, H = fr.h, k = Math.max(2, Math.floor(Math.min((box.clientWidth - 16) / W, 420 / H)));
+  const box = $('stageBox'), fr = frameOf(anim, dirName, frame), W = fr.w, H = fr.h, k = Math.max(1, Math.floor(Math.min((box.clientWidth - 16) / W, 420 / H)));
   const cv = $('stage'); cv.width = W * k; cv.height = H * k; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
   const g = GROUNDS[$('ground').value];
   c.fillStyle = g ? g[3] : '#20242c'; c.fillRect(0, 0, cv.width, cv.height);
@@ -136,7 +162,7 @@ function drawStage() {
 function strips() {
   const ds = SR.directions(R.view), a = R.anims[anim];
   $('dirStrip').innerHTML = ''; ds.forEach(d => { const cv = document.createElement('canvas'); toCanvas(frameOf(anim, d[0], 0), cv, 1.5); cv.title = d[0]; cv.className = d[0] === dirName ? 'on' : '';
-    cv.tabIndex = 0; cv.onclick = cv.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; dirName = d[0]; $('dir').value = d[0]; strips(); }; $('dirStrip').append(cv); });
+    cv.tabIndex = 0; cv.onclick = cv.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; dirName = d[0]; $('dir').value = d[0]; strips(); drawStage(); }; $('dirStrip').append(cv); });
   $('frameStrip').innerHTML = ''; for (let f = 0; f < a.frames; f++) { const cv = document.createElement('canvas'); toCanvas(frameOf(anim, dirName, f), cv, 1.5); cv.title = 'Frame ' + f; cv.className = f === frame && !playing ? 'on' : '';
     cv.tabIndex = 0; cv.onclick = () => { setPlaying(false); frame = f; $('scrub').value = f; strips(); drawStage(); }; $('frameStrip').append(cv); }
 }
@@ -146,9 +172,14 @@ function fillSelects() {
   $('anim').innerHTML = Object.keys(R.anims).map(n => `<option>${n}</option>`).join(''); $('anim').value = anim;
   $('dir').innerHTML = ds.map(d => `<option>${d[0]}</option>`).join(''); $('dir').value = dirName;
   const a = R.anims[anim]; $('scrub').max = a.frames - 1; frame = Math.min(frame, a.frames - 1); $('scrub').value = frame;
+  $('scrub').disabled = $('play').disabled = a.frames === 1;
   const cur = typeof spec.character === 'string' ? spec.character : (spec.character && spec.character.preset) || '';
   const ps = Object.keys(SR.presets), og = (lab, list) => `<optgroup label="${lab}">` + list.map(p => `<option value="${p}">${SR.presets[p].name}</option>`).join('') + '</optgroup>';
-  $('preset').innerHTML = og('People', ps.filter(p => SR.presets[p].rig !== 'creature')) + og('Creatures', ps.filter(p => SR.presets[p].rig === 'creature')) + (cur && SR.presets[cur] ? '' : `<option value="">Custom: ${esc(R.character.name || 'unnamed')}</option>`);
+  const assets = SR.assetKinds.map(kind => `<option value="new:${kind}">${kind[0].toUpperCase() + kind.slice(1)}</option>`).join('');
+  const project = Object.entries(PROJECT).map(([key, name]) => `<option value="project:${key}">${name}</option>`).join('');
+  $('preset').innerHTML = og('People', ps.filter(p => SR.presets[p].rig !== 'creature')) + og('Creatures', ps.filter(p => SR.presets[p].rig === 'creature')) +
+    `<optgroup label="New asset">${assets}</optgroup><optgroup label="Thornlings assets">${project}</optgroup>` +
+    (cur && SR.presets[cur] ? '' : `<option value="">Custom: ${esc(R.character.name || 'unnamed')}</option>`);
   $('preset').value = SR.presets[cur] ? cur : '';
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]); }
@@ -156,7 +187,12 @@ let pTimer = 0; function schedulePortraits() { clearTimeout(pTimer); pTimer = se
 function setSpec(s, quiet, o = {}) {
   if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { say('JSON error: ' + e.message, 'bad'); return ['JSON error: ' + e.message]; } }
   const errs = SR.validate(s); if (errs.length) { say(errs.join('\n'), 'bad'); return errs; }
+  const oldRig = R.character.rig;
   spec = s; R = SR.resolve(spec); ver++; cache.clear(); sheet = null; $('savePng').disabled = $('saveJson').disabled = true; $('sheetBox').hidden = true;
+  const asset = R.character.rig === 'asset';
+  if (oldRig !== R.character.rig || (asset && ver === 1)) $('ground').value = asset ? 'none' : 'grass';
+  $('portraitSection').hidden = $('skelCard').hidden = asset;
+  renderAssetEditor();
   try { localStorage.setItem('srs-spec', JSON.stringify(spec)); } catch (e) {}
   $('spec').value = JSON.stringify(spec, null, 2); fillSelects(); if (!o.light) { strips(); schedulePortraits(); } drawStage();
   if (o.fromEditor) drawSkel(); else syncEditor();
@@ -164,11 +200,12 @@ function setSpec(s, quiet, o = {}) {
   return [];
 }
 function portraits() { const box = $('portraits'); box.innerHTML = '';
+  if (R.character.rig === 'asset') return;
   for (const e of Object.keys(SR.expressions)) { const b = document.createElement('button'), cv = document.createElement('canvas'); const fr = SR.renderPortrait(spec, { expr: e });
     toCanvas(fr, cv, 1); b.append(cv, e); b.title = 'Save the ' + e + ' portrait';
     b.onclick = async () => save(`${slug()}_portrait_${e}.png`, await pngBlob(fr.w, fr.h, fr.rgba, +$('scale').value)); box.append(b); } }
 function setPlaying(p) { playing = p; $('play').textContent = p ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', p); }
-function tick(ts) { const a = R.anims[anim]; if (playing && ts - last > 1000 / a.fps) { last = ts; frame = (frame + 1) % a.frames; $('scrub').value = frame; drawStage(); } requestAnimationFrame(tick); }
+function tick(ts) { const a = R.anims[anim]; if (playing && a.frames > 1 && ts - last > 1000 / a.fps) { last = ts; frame = (frame + 1) % a.frames; $('scrub').value = frame; drawStage(); } requestAnimationFrame(tick); }
 function pngBlob(w, h, rgba, k) { const cv = document.createElement('canvas'); toCanvas({ w, h, rgba }, cv, k); return new Promise(r => cv.toBlob(r, 'image/png')); }
 async function save(name, data) { if (!downloads) { try { const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); say('Saved ' + name, 'ok'); } catch (e) { say('Could not save here. Right-click or long-press the sheet image to save it, or use Copy spec.', 'bad'); } return; }
   try { await downloads.save({ filename: name, data }); say('Saved ' + name, 'ok'); } catch (e) { say(e.code === 'declined' ? 'Save cancelled.' : 'Could not save: ' + (e.message || e.code), 'bad'); } }
@@ -178,10 +215,97 @@ function buildSheet() { const k = +$('scale').value; sheet = SR.renderSheet(R, {
   $('sheetInfo').textContent = `${sheet.w * k}×${sheet.h * k} px, ${sheet.json.frames.length} frames, ${sheet.json.meta.frameTags.length} rows (${sheet.json.meta.frameTags.map(t => t.name).join(', ')}).`;
   $('savePng').disabled = $('saveJson').disabled = false; return sheet; }
 
+function editAssetParts(change) {
+  const next = deep(spec);
+  change(next.character.parts);
+  setSpec(next);
+}
+function renderAssetEditor() {
+  const editable = R.character.rig === 'asset' && !spec.character.bones;
+  $('assetEditor').hidden = !editable;
+  if (!editable) return;
+  const parts = R.character.parts;
+  selectedPart = Math.min(selectedPart, parts.length - 1);
+  const part = parts[selectedPart];
+  $('assetPart').innerHTML = parts.map((p, i) => `<option value="${i}">${i + 1}. ${esc(p.name || p.shape)}</option>`).join('');
+  $('assetPart').value = selectedPart;
+  $('removeAssetPart').disabled = parts.length < 2;
+  const fields = $('assetFields');
+  fields.replaceChildren();
+  function field(label, type, value, update, min) {
+    const input = document.createElement('input');
+    input.type = type;
+    input.value = value;
+    if (type === 'number') {
+      input.step = 'any';
+      if (min != null) input.min = min;
+    }
+    input.onchange = () => {
+      const value = type === 'number' ? input.valueAsNumber : input.value;
+      if (!input.checkValidity() || (type === 'number' && !Number.isFinite(value))) return;
+      editAssetParts(parts => update(parts[selectedPart], value));
+    };
+    const group = document.createElement('label');
+    group.append(label, input);
+    fields.append(group);
+  }
+  field('Color', 'color', /^#[0-9a-f]{6}$/i.test(part.color || '') ? part.color : '#a77a50', (p, value) => {
+    delete p.mat;
+    p.color = value;
+  });
+  const dimension = prop => ({c: 'Center', a: 'Start', b: part.shape === 'box' ? 'Half size' : 'End', r: 'Radius', r1: 'Start radius', r2: 'End radius', ra: 'Start radius', rb: 'End radius', rad: 'Bevel'}[prop]);
+  for (const [prop, fallback] of Object.entries(PART_TEMPLATES[part.shape])) {
+    if (prop === 'shape') continue;
+    const value = part[prop] ?? fallback;
+    if (Array.isArray(value)) {
+      value.forEach((number, i) => field(`${dimension(prop)} ${'XYZ'[i]}`, 'number', number, (p, newValue) => {
+        if (!p[prop]) p[prop] = [...fallback];
+        p[prop][i] = newValue;
+      }, prop === 'r' || (prop === 'b' && part.shape === 'box') ? .01 : null));
+    } else {
+      field(dimension(prop), 'number', value, (p, newValue) => { p[prop] = newValue; }, prop === 'rad' || prop === 'rb' ? 0 : .01);
+    }
+  }
+}
+$('assetPart').onchange = () => { selectedPart = +$('assetPart').value; renderAssetEditor(); };
+$('addAssetPart').onclick = () => editAssetParts(parts => {
+  selectedPart = parts.length;
+  parts.push({...deep(PART_TEMPLATES[$('assetShape').value]), color: '#a77a50'});
+});
+$('removeAssetPart').onclick = () => editAssetParts(parts => { if (parts.length > 1) parts.splice(selectedPart, 1); });
 $('apply').onclick = () => setSpec($('spec').value);
+$('openSpec').onclick = () => $('specFile').click();
+$('specFile').onchange = async e => {
+  const file = e.target.files[0];
+  if (file) setSpec(await file.text());
+  e.target.value = '';
+};
 $('fmt').onclick = () => { try { $('spec').value = JSON.stringify(JSON.parse($('spec').value), null, 2); say(''); } catch (e) { say('JSON error: ' + e.message, 'bad'); } };
 $('copySpec').onclick = async () => { try { await navigator.clipboard.writeText($('spec').value); say('Spec copied.', 'ok'); } catch (e) { say('Copy blocked here. Select the text and copy it.', 'bad'); } };
-$('preset').onchange = () => { const p = $('preset').value; if (!p) return; const s = JSON.parse(JSON.stringify(spec)), pr = SR.presets[p], isC = pr.rig === 'creature', wasC = R.character.rig === 'creature';
+$('preset').onchange = async () => {
+  const p = $('preset').value;
+  if (!p) return;
+  selectedPart = 0;
+  if (p.startsWith('project:')) {
+    const name = p.slice(8);
+    if (!Object.hasOwn(PROJECT, name)) return;
+    try {
+      const response = await fetch(`specs/${name}.json`);
+      if (!response.ok) throw new Error('Cannot load project asset');
+      const data = await response.json();
+      if ($('preset').value === p && !setSpec(data).length) $('preset').value = p;
+    } catch {
+      say('Use Open spec file to load the asset JSON from the specs folder.', 'bad');
+    }
+    return;
+  }
+  if (p.startsWith('new:')) {
+    const kind = p.slice(4);
+    setSpec({character: {rig: 'asset', kind, name: `New ${kind}`, parts: [{...deep(PART_TEMPLATES.box), color: '#a77a50'}]}});
+    return;
+  }
+  const s = R.character.rig === 'asset' ? deep(DEFAULT) : deep(spec);
+  const pr = SR.presets[p], isC = pr.rig === 'creature', wasC = R.character.rig === 'creature';
   s.character = p; s.view = Object.assign({}, s.view, { size: isC ? (pr.size || [64, 48]) : wasC ? [48, 64] : ((s.view || {}).size || [48, 64]) });
   if (isC !== wasC) delete s.animations; setSpec(s); };
 $('anim').onchange = () => { anim = $('anim').value; frame = 0; fillSelects(); strips(); drawStage(); };

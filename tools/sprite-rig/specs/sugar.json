@@ -1,0 +1,9 @@
+{
+  "character":{"rig":"asset","kind":"item","name":"Sugar lump","parts":[
+    {"shape":"box","c":[0,0,0],"b":[4,4,4],"rad":0.6,"color":"#dddccd","group":"sugar"},
+    {"shape":"sph","c":[-2.5,4.04,2.2],"r":0.58,"color":"#fff0d7","group":"grain-a"},
+    {"shape":"sph","c":[2.2,4.14,-0.5],"r":0.61,"color":"#f7ead6","group":"grain-b"},
+    {"shape":"sph","c":[0.1,4.2,2.62],"r":0.48,"color":"#fcf4df","group":"grain-c"}
+  ]},
+  "view":{"mode":"34","dirs":1,"size":[40,40],"yaw":34,"pitch":36,"span":[16,16],"center":[0,0,0]}
+}

@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "still_front_0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "app": "SpriteRig",
+  "version": "1",
+  "image": "apple.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 48,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "still_front",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ],
+  "rig": {
+   "character": "Hearth apple",
+   "view": "34",
+   "frameSize": [
+    48,
+    48
+   ],
+   "fps": {
+    "still": 1
+   },
+   "loop": {
+    "still": false
+   },
+   "assetKind": "item"
+  }
+ }
+}

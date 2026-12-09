@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "still_front_0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 40,
+    "h": 40
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "app": "SpriteRig",
+  "version": "1",
+  "image": "sugar.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 40,
+   "h": 40
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "still_front",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ],
+  "rig": {
+   "character": "Sugar lump",
+   "view": "34",
+   "frameSize": [
+    40,
+    40
+   ],
+   "fps": {
+    "still": 1
+   },
+   "loop": {
+    "still": false
+   },
+   "assetKind": "item"
+  }
+ }
+}

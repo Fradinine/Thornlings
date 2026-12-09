@@ -1,0 +1,8 @@
+{
+  "character":{"rig":"asset","kind":"menu","name":"Camp button","parts":[
+    {"shape":"box","c":[0,0,0],"b":[14.6,3.55,0.7],"rad":0.8,"color":"#bc935e","group":"frame"},
+    {"shape":"box","c":[0,0,1.26],"b":[13.7,2.75,0.6],"rad":0.4,"color":"#425b38","group":"face"},
+    {"shape":"sph","c":[-13.8,0,2.13],"r":0.43,"mirror":true,"color":"#dabb79","group":"stud"}
+  ]},
+  "view":{"mode":"side","dirs":1,"size":[96,30],"span":[32,10],"center":[0,0,0]}
+}

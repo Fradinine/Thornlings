@@ -1,17 +1,117 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {createRun,room,enter,tick,interact,knockout,knockoutMethod,retire,vision,blocked,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig} from './core.js?v=062-interact';
+import {createRun,shapes,enter,tick,interact,knockout,knockoutMethod,retire,vision,rayDistance,nearby,beginDrag,finishDrag,fits,atExit,leave,packSize,usedCells,autoPack,wagonConfig} from './core.js?v=062-rooms-art';
 import {characterAnimationDuration, createCharacterSprite, hideCharacter, showCharacter, spriteDirection} from './character-sprites.js';
 const $=id=>document.getElementById(id);let s=createRun();const scene=new T.Scene();scene.background=new T.Color(0x263a2b);const camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);camera.position.set(21,19,19.5);camera.lookAt(6,0,4.5);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('view').appendChild(renderer.domElement);scene.add(new T.HemisphereLight(0xfff2cc,0x46523a,2));const light=new T.DirectionalLight(0xffe5bc,2);light.position.set(3,10,5);scene.add(light);
 function box(x,y,z,w,h,d,c){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
-box(6,-.15,4.5,12,.3,9,0x9b7851);for(const [x,z,w,d] of room.walls)box(x,1,z,w,2,d,0x795339);for(const [x,z,w,d] of [[6,0,12,.15],[0,4.5,.15,9],[12,4.5,.15,9],[6,9,12,.15]])box(x,.25,z,w,.5,d,0x574735);box(1,.02,8,1,.05,1,0x83b775);
-const player=box(1,.25,8,.35,.5,.35,0x83be59),guard=box(10,1,1,.75,2,.75,0xc18464);const items=room.items.map(([x,z])=>box(x,.17,z,.32,.34,.32,0xffd65a));const wagon=box(.65,.25,7.2,.7,.5,.8,0x987044);
+const assetUrl = name => new URL(`./assets/art/${name}.png`, import.meta.url).href;
+const textureLoader = new T.TextureLoader();
+function artTexture(name) {
+  const texture = textureLoader.load(assetUrl(name));
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.magFilter = texture.minFilter = T.NearestFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+function propSprite(name, width, height) {
+  const sprite = new T.Sprite(new T.SpriteMaterial({map: artTexture(name), alphaTest: .5, transparent: false}));
+  sprite.scale.set(width, height, 1);
+  sprite.center.set(.5, .16);
+  sprite.visible = false;
+  scene.add(sprite);
+  return sprite;
+}
+const player = box(1, .25, 8, .35, .5, .35, 0x83be59);
+const guard = box(10, 1, 1, .75, 2, .75, 0xc18464);
+const lootSizes = [[.58,.58], [.32,.73], [.46,.46], [.76,.38], [.46,.46]];
+const items = shapes.map((item, index) => propSprite(item.name.toLowerCase(), ...lootSizes[index]));
+const wagon = propSprite('loot-wagon', 1.2, .9);
+
+const cottage = new T.Group();
+scene.add(cottage);
+const unitBox = new T.BoxGeometry(1, 1, 1);
+const timber = new T.MeshStandardMaterial({map: artTexture('timber-wall'), roughness: .95});
+const cottageMaterials = new Map();
+const roomColors = {main: 0xaf8a60, kitchen: 0xb0a187, pantry: 0xa2825b, bed: 0x8c9290};
+let drawnHouse;
+
+function cottageBox(x, y, z, width, height, depth, surface) {
+  if (typeof surface === 'number') {
+    if (!cottageMaterials.has(surface)) cottageMaterials.set(surface, new T.MeshStandardMaterial({color: surface}));
+    surface = cottageMaterials.get(surface);
+  }
+  const mesh = new T.Mesh(unitBox, surface);
+  mesh.scale.set(width, height, depth);
+  mesh.position.set(x, y, z);
+  cottage.add(mesh);
+}
+
+function drawCottage(house) {
+  if (drawnHouse === house) return;
+  drawnHouse = house;
+  cottage.clear();
+  if (house) {
+    const {width, depth} = house;
+    cottageBox(width / 2, -.17, depth / 2, width, .25, depth, 0x704c35);
+    for (const room of house.rooms) {
+      cottageBox(room.x + room.w / 2, -.028, room.y + room.h / 2, room.w, .056, room.h, roomColors[room.kind]);
+    }
+    for (const [x, z, w, d, exterior] of house.walls) {
+      const height = exterior ? .48 : .94;
+      cottageBox(x, height / 2, z, w, height, d, timber);
+    }
+    for (const door of house.doors) {
+      cottageBox(door.x + (door.v ? 0 : .5), .005, door.y + (door.v ? .5 : 0), door.v ? .18 : 1, .01, door.v ? 1 : .18, 0xdac18d);
+    }
+    const [x, z] = house.exit;
+    cottageBox(x, .01, z, .85, .02, .7, 0x8eb56c);
+    cottageBox(x, -.04, depth + .2, .9, .084, .46, 0x826446);
+    wagon.position.set(x, .04, depth + .78);
+  }
+  resize();
+}
 const scoutArt = createCharacterSprite(scene, 'thornling-scout', 1.33);
 const guardArt = createCharacterSprite(scene, 'cottage-guard', 2.48, camera);
 let scoutDirection = 'down', scoutMoving = false, guardMoving = false;
 let attackStart = -Infinity, attackDirection = 'down';
 const stage=$('stage');const coneGeo=new T.BufferGeometry();const rays=48;const positions=new Float32Array(rays*9);coneGeo.setAttribute('position',new T.BufferAttribute(positions,3));const cone=new T.Mesh(coneGeo,new T.MeshBasicMaterial({color:0xffd45c,transparent:true,opacity:.27,side:T.DoubleSide,depthWrite:false}));cone.frustumCulled=false;scene.add(cone);
-function updateCone(g){let px=0,pz=0;for(let i=0;i<=rays;i++){let a=g.heading-vision.halfAngle+2*vision.halfAngle*i/rays,r=0;while(r<vision.range){let next=Math.min(vision.range,r+.05);if(blocked(g.x+Math.cos(a)*next,g.z+Math.sin(a)*next,0))break;r=next}let x=g.x+Math.cos(a)*r,z=g.z+Math.sin(a)*r;if(i){let k=(i-1)*9;positions[k]=g.x;positions[k+1]=.035;positions[k+2]=g.z;positions[k+3]=px;positions[k+4]=.035;positions[k+5]=pz;positions[k+6]=x;positions[k+7]=.035;positions[k+8]=z}px=x;pz=z}coneGeo.attributes.position.needsUpdate=true;cone.material.color.set(g.alert>.65?0xff5145:0xffd45c)}
-function resize(){let a=stage.clientWidth/stage.clientHeight;camera.left=-Math.max(8,5.6*a);camera.right=-camera.left;camera.top=camera.right/a;camera.bottom=-camera.top;camera.updateProjectionMatrix();renderer.setSize(stage.clientWidth,stage.clientHeight)}addEventListener('resize',resize);resize();
+function updateCone(house, guard) {
+  let previousX, previousZ;
+  for (let i = 0; i <= rays; i++) {
+    const angle = guard.heading - vision.halfAngle + 2 * vision.halfAngle * i / rays;
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    const radius = rayDistance(house, guard.x, guard.z, dx, dz, vision.range);
+    const x = guard.x + dx * radius, z = guard.z + dz * radius;
+    if (i) {
+      const index = (i - 1) * 9;
+      positions[index] = guard.x;
+      positions[index + 1] = .035;
+      positions[index + 2] = guard.z;
+      positions[index + 3] = previousX;
+      positions[index + 4] = .035;
+      positions[index + 5] = previousZ;
+      positions[index + 6] = x;
+      positions[index + 7] = .035;
+      positions[index + 8] = z;
+    }
+    previousX = x;
+    previousZ = z;
+  }
+  coneGeo.attributes.position.needsUpdate = true;
+  cone.material.color.set(guard.alert > .65 ? 0xff5145 : 0xffd45c);
+}
+function resize() {
+  const width = drawnHouse?.width ?? 12, depth = drawnHouse?.depth ?? 9;
+  const aspect = stage.clientWidth / stage.clientHeight;
+  const halfHeight = Math.max((width + depth) * .236 + 1.15, ((width + depth) * .354 + 1) / aspect);
+  camera.position.set(width / 2 + 15, 19, depth / 2 + 15);
+  camera.lookAt(width / 2, 0, depth / 2);
+  camera.left = -(camera.right = halfHeight * aspect);
+  camera.bottom = -(camera.top = halfHeight);
+  camera.updateProjectionMatrix();
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+}
+addEventListener('resize', resize);
+resize();
 let keys={},joy={x:0,z:0},pid=null;const stick=$('stick');function reset(){pid=null;joy={x:0,z:0};$('knob').style.transform='none';keys={}}function drag(e){let b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,portrait=innerHeight>innerWidth,x=(portrait?dy:dx)/34,z=(portrait?-dx:dy)/34,n=Math.max(1,Math.hypot(x,z));joy={x:x/n,z:z/n};$('knob').style.transform='translate('+joy.x*34+'px,'+joy.z*34+'px)'}stick.onpointerdown=e=>{if(pid!==null)return;pid=e.pointerId;stick.setPointerCapture(pid);drag(e)};stick.onpointermove=e=>{if(e.pointerId===pid)drag(e)};for(let k of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(k,e=>{if(e.pointerId===pid)reset()});
 addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
@@ -40,15 +140,10 @@ function slot(point, grid) {
   };
 }
 function lootPicture(item) {
-  const picture = document.createElement('canvas');
-  picture.width = picture.height = 192;
-  picture.setAttribute('role', 'img');
-  picture.setAttribute('aria-label', item.name);
-  const drawing = picture.getContext('2d');
-  drawing.font = '154px system-ui';
-  drawing.textAlign = 'center';
-  drawing.textBaseline = 'middle';
-  drawing.fillText(item.icon, 96, 96);
+  const picture = document.createElement('img');
+  picture.src = assetUrl(item.name.toLowerCase());
+  picture.alt = item.name;
+  picture.draggable = false;
   return picture;
 }
 function drawPackedLoot() {
@@ -111,7 +206,7 @@ function currentInteraction(item = nearby(s)) {
     return {kind: 'knockout', label: method === 'powder' ? 'Knock out (powder)' : 'Knock out'};
   }
   if (atExit(s) && s.pack.length) return {kind: 'unload', label: s.away ? 'Wagon away' : 'Unload pack'};
-  if (item) return {kind: 'loot', label: `${item.icon} ${item.name}`};
+  if (item) return {kind: 'loot', label: item.name, item};
   return null;
 }
 
@@ -168,11 +263,20 @@ function ui(item) {
   $('hud').textContent = `v0.6.2 | Day ${Math.min(s.day, s.maxDays)}/${s.maxDays} | Supplies ${s.supplies}/${s.goal} | Pack ${usedCells(s)}/${packSize.w * packSize.h} | HP ${s.health} | Powder ${s.gear}`;
   if (raid) {
     if (!s.drag) {
-      const label = currentInteraction(item)?.label ?? 'Interact';
-      if (act.textContent !== label) act.textContent = label;
+      const action = currentInteraction(item);
+      const label = action?.label ?? 'Interact';
+      if (act.dataset.label !== label) {
+        act.dataset.label = label;
+        act.textContent = label;
+        if (action?.item) {
+          const picture = lootPicture(action.item);
+          picture.alt = '';
+          act.prepend(picture);
+        }
+      }
     }
     $('leave').hidden = !atExit(s);
-    $('hud').textContent += ` | Alert ${Math.round(s.guard.alert * 100)}% | Wagon ${s.wagon}/${wagonConfig.capacity}${s.away ? ` (${Math.ceil(s.away)}s)` : ''}`;
+    $('hud').textContent += ` | Alert ${Math.round(s.guard.alert * 100)}% | Wagon ${s.wagon}/${wagonConfig.capacity}${s.away ? ` (${Math.ceil(s.away)}s)` : ''} | Map ${s.house.code}`;
   } else if (dragId !== null) {
     closeDrag();
   }
@@ -188,7 +292,7 @@ function ui(item) {
   title.textContent = s.phase === 'camp' ? 'Thorn bush camp' : s.phase === 'winter' ? 'A warm winter!' : 'Run lost';
   const description = document.createElement('p');
   description.textContent = s.phase === 'camp'
-    ? 'Drag loot from Interact to pack it. Approach a human from behind to knock them out. Return to the green exit to unload and end the raid. Press E to interact.'
+    ? 'Explore a different cottage each raid. Drag loot into your pack and return to the green exit to unload. Press E to interact.'
     : s.phase === 'winter' ? 'Your Thornling survived the winter.' : 'Captured or insufficient winter supplies.';
   panel.append(title, description);
   function button(label, action) {
@@ -235,9 +339,10 @@ function frame(now) {
   }
 
   const raid = s.phase === 'raid';
+  drawCottage(s.house);
   cone.visible = raid && !s.guard.down;
   if (raid) {
-    if (!s.guard.down) updateCone(s.guard);
+    if (!s.guard.down) updateCone(s.house, s.guard);
     const attackSeconds = (now - attackStart) / 1000;
     const attacking = attackSeconds >= 0 && attackSeconds < characterAnimationDuration(scoutArt, 'attack', attackDirection);
     const scoutAnimation = attacking ? 'attack' : scoutMoving ? 'walk' : 'idle';
@@ -266,9 +371,8 @@ function frame(now) {
   items.forEach((mesh, i) => {
     mesh.visible = raid && !s.items[i].taken;
     if (!raid) return;
-    mesh.position.x = s.items[i].x;
-    mesh.position.z = s.items[i].z;
-    mesh.material.color.set(target?.id === i ? 0xffffee : 0xffd65a);
+    mesh.position.set(s.items[i].x, .08, s.items[i].z);
+    mesh.material.color.set(target?.id === i ? 0xffffff : 0xe6ddc9);
   });
   ui(target);
   renderer.render(scene, camera);

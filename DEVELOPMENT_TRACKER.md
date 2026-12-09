@@ -249,3 +249,9 @@ GitHub Pages rendered the current v0.6.2 build and started a raid in Chrome. The
 - T26 | Interact now handles stealth knockouts, loot and unloading on touch and keyboard. Knockouts require close range, a clear path and a position behind the guard. Alerted guards also require powder. Chrome touch emulation passed in both orientations.
 
 Next phone playtest (Ian) covers thumb placement and simultaneous joystick and backpack input. Codex owns follow-up fixes from that playtest.
+
+## Seeded cottage and asset tooling — December 9, 2026
+
+- T06 / T17 / T24 | Each raid generates a connected cottage from the tabletop tool's shared house generator. The HUD shows the map code. The guard patrols the generated rooms, and the game places five loot items on reachable tiles.
+- T16 | Sprite Rig Studio can build characters, item art, scenery, effects, and interface art. Baked the five loot images, timber wall texture, wagon, and camp panel and button art.
+- Verification | Checked 1,000 seeds for walkable doorways, reachable loot and patrol points, and different layouts on successive raids. Guards completed 80 simulated patrols. All 408 sampled legacy map codes produced identical tabletop layouts. Chrome emulation verified raid changes, loot, and the studio's asset editor. Physical phone testing is pending.

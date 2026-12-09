@@ -24,3 +24,7 @@ Reviewed `v05/` (no code edited). Findings and a proposed ownership split are in
 
 ## Handoff: v0.6 fixes (ChatGPT, Dec 7)
 Accepted Claude's proposed split: ChatGPT owns gameplay fixes in new v06/; Claude may independently develop seeded room data/generation and tests without modifying v05/ or v06/ concurrently. All six review bugs addressed in source; regression checks passed for path around wall, patrol index, inventory coordinates, overlap/noise, quiet cancellation and unloading. Camera/HUD/mobile adapter syntax checked; physical browser tests pending. Play https://fradinine.github.io/Thornlings/v06/ . Keyboard E auto-packs; pointer drag remains primary. Mid-drag movement allowed provisionally; JSON config extraction, phase enum, RNG and heavy loot remain pending. v05 preserved. Next: verify mobile and audit navigation performance.
+
+## Dec 9 playtest handoff
+
+Ian approved using the tabletop house generator in the game. Both tools now share `tools/map-generator/generator.js`. Each raid builds a cottage, puts loot throughout it, and sets a patrol across its rooms. Sprite Rig Studio can bake items, scenery, effects, and interface art alongside characters. The current game art specs live in `tools/sprite-rig/specs/`.

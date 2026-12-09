@@ -1,0 +1,12 @@
+{
+  "character":{"rig":"asset","kind":"item","name":"Berry-dyed cloth","parts":[
+    {"shape":"box","c":[0,0.15,0],"b":[7.7,3.05,1.1],"rad":0.38,"color":"#a74e62","group":"cloth"},
+    {"shape":"box","c":[4.2,0,1.0],"b":[2.9,3.08,0.65],"rad":0.22,"color":"#c97174","group":"fold"},
+    {"shape":"box","c":[-5.6,0.1,1.15],"b":[0.48,3.05,0.24],"rad":0.1,"color":"#edae72","group":"stripe"},
+    {"shape":"cap","a":[-7.3,-1.9,0.6],"b":[-9,-1.9,0.6],"r1":0.36,"r2":0.25,"color":"#dc926d","group":"fringe"},
+    {"shape":"cap","a":[-7.3,-0.55,0.6],"b":[-9.2,-0.7,0.6],"r1":0.39,"r2":0.24,"color":"#f0ab77","group":"fringe"},
+    {"shape":"cap","a":[-7.3,0.85,0.6],"b":[-9,0.8,0.6],"r1":0.35,"r2":0.22,"color":"#dc926d","group":"fringe"},
+    {"shape":"cap","a":[-7.3,2.3,0.6],"b":[-9.2,2.1,0.6],"r1":0.38,"r2":0.24,"color":"#f0ab77","group":"fringe"}
+  ]},
+  "view":{"mode":"side","dirs":1,"size":[56,28],"yaw":-9,"pitch":15,"span":[21,10.5],"center":[-0.5,0,0]}
+}

@@ -1,0 +1,15 @@
+{
+  "character":{"rig":"asset","kind":"decoration","name":"Acorn wagon","parts":[
+    {"shape":"box","c":[0,2.4,0],"b":[4.05,0.57,2.46],"rad":0.18,"color":"#835535","group":"floor"},
+    {"shape":"box","c":[0,3.65,2.15],"b":[4,1.05,0.25],"rad":0.16,"color":"#a77340","group":"side"},
+    {"shape":"box","c":[0,3.65,-2.15],"b":[4,1.05,0.25],"rad":0.16,"color":"#a77340","group":"side"},
+    {"shape":"box","c":[-3.8,3.65,0],"b":[0.23,1.02,2.1],"rad":0.14,"color":"#b38151","group":"side"},
+    {"shape":"box","c":[3.8,3.65,0],"b":[0.23,1.02,2.1],"rad":0.14,"color":"#b38151","group":"side"},
+    {"shape":"ell","c":[-2.75,1.55,2.53],"r":[1.51,1.51,0.42],"mirror":true,"color":"#584238","group":"wheel"},
+    {"shape":"ell","c":[-2.75,1.55,-2.53],"r":[1.51,1.51,0.42],"mirror":true,"color":"#584238","group":"wheel"},
+    {"shape":"sph","c":[-2.75,1.55,2.86],"r":0.47,"mirror":true,"color":"#d4a568","group":"hub"},
+    {"shape":"cap","a":[4,2.2,1],"b":[6.85,1.45,1],"r1":0.28,"r2":0.27,"color":"#8c5838","group":"handle"},
+    {"shape":"cap","a":[4,2.2,-1],"b":[6.85,1.45,-1],"r1":0.28,"r2":0.27,"color":"#8c5838","group":"handle"}
+  ]},
+  "view":{"mode":"34","dirs":1,"size":[64,48],"span":[20,15],"center":[0,2,0],"yaw":-28,"pitch":42}
+}

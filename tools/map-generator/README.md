@@ -1,12 +1,10 @@
 # Goblin Heist Map Generator
 
-A standalone, single-file web app that generates seeded battle-grid maps of the buildings from the Goblin Heist adventure. It was built by Claude as a tabletop (DM) tool and copied here as a reference for Thornlings.
-
-**Status: not integrated into the game.** Nothing in the game (`/index.html`) uses this file, and nothing here should be wired into the game unless the project owner asks for it. Treat it as reference material.
+A standalone tabletop web app that generates seeded battle-grid maps. Thornlings also uses its house layout generator to make a new cottage for each raid.
 
 ## Running it
 
-Open `tools/map-generator/index.html` in a browser, or visit `/tools/map-generator/` on the GitHub Pages site. There's no build step and no dependencies except Google Fonts. Everything is in one HTML file: CSS in `<style>`, logic in one `<script>` block.
+Open `tools/map-generator/index.html` in a browser, or visit `/tools/map-generator/` on GitHub Pages. Keep the adjacent `generator.js` with the HTML when running it locally. There is no build step.
 
 ## What the app does
 
@@ -19,11 +17,11 @@ Open `tools/map-generator/index.html` in a browser, or visit `/tools/map-generat
 - **Lock:** locks a building's code so it can't be rerolled by accident.
 - **Persistence:** state is saved to `localStorage` under the key `ghMapMock2`.
 
-## Code map (inside the `<script>`)
+## Code map
 
 | Section | Key names | Purpose |
 |---|---|---|
-| RNG | `mul(seed)` (mulberry32), `R`, `ri`, `pick`, `ch`, `shuffle`, `hash` | Deterministic randomness. `build()` reseeds with `mul(seed ^ hash(type))`. |
+| RNG | `mul(seed)` (mulberry32), `R`, `ri`, `pick`, `ch`, `shuffle`, `hash` | `generateBuilding(type, seed, size)` in `generator.js` starts a fresh seeded random stream for each layout. |
 | Floor model | `mkFloor`, `door`, `connect`, `front`, `windows` | Creates a floor, adds doors between adjacent rooms, makes sure every room is reachable, picks the front door, adds windows. |
 | Placement | `place`, `line`, `table`, `tok`, `nearProp` | Puts single-square props, multi-square props (`w` = length, `r` = rotation 0–3), tables with chairs, and tokens on free cells. `F.occ` tracks occupied cells. |
 | Room kits | `furnishMain`, `furnishKitchen`, `furnishPantry`, `furnishBed` | Furniture sets for each room type. |
@@ -45,6 +43,6 @@ Debug handle: `globalThis.__mm` exposes `{S, render, build, tapCell, A}`.
 
 ## Notes for collaborators
 
-- Keep this file self-contained. If you change it, preserve determinism: the same code must always produce the same layout, or saved map codes and edits will break.
+- Preserve determinism so existing map codes and edits still load the same layout.
 - Wording and setting details (Bodacious the pig, the three cats This, That and It, cozies) come from the user's Goblin Heist tabletop game.
-- Any plan to reuse this generator in the game needs the project owner's sign-off first. Record decisions in `COLLABORATION.md`.
+- A raid shows its `seed-100` code in the game HUD. Load that code with **House** selected in the tabletop tool to inspect the matching room and door layout.
