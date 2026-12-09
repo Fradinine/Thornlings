@@ -12,6 +12,7 @@ const ACCENT := Color("#c7d09c")
 var movement := Vector2.ZERO
 var stick_finger := -1
 var touch_visible := false
+var _stick_origin := Vector2.ZERO
 var _status: Label
 var _message: Label
 var _controls_hint: Label
@@ -87,6 +88,7 @@ func _show_actions(actions: Array[Dictionary]) -> void:
 
 func clear_touch() -> void:
 	stick_finger = -1
+	_stick_origin = Vector2.ZERO
 	movement = Vector2.ZERO
 	queue_redraw()
 
@@ -110,8 +112,11 @@ func show_footsteps(projected: Vector2, playing: bool) -> void:
 	if _footsteps.position.x > size.x - 246 and not _action_buttons.is_empty():
 		var top := _action_buttons[0].position.y
 		_footsteps.position.y = minf(_footsteps.position.y, top - _footsteps.size.y - 8.0)
-	if touch_visible and _footsteps.position.x < 166:
-		_footsteps.position.y = minf(_footsteps.position.y, _stick_center().y - STICK_RADIUS - 34.0)
+	if stick_finger >= 0:
+		var radius := Vector2.ONE * STICK_RADIUS
+		var joystick_rect := Rect2(_stick_origin - radius, radius * 2.0)
+		if joystick_rect.intersects(Rect2(_footsteps.position, _footsteps.size)):
+			_footsteps.position.y = maxf(8.0, joystick_rect.position.y - _footsteps.size.y - 6.0)
 
 
 func show_scout_position(where: Vector2, show_marker: bool) -> void:
@@ -160,8 +165,9 @@ func _input(event: InputEvent) -> void:
 					button.pressed.emit()
 				get_viewport().set_input_as_handled()
 				return
-		if stick_finger == -1 and event.position.distance_to(_stick_center()) < STICK_RADIUS + 35.0:
+		if stick_finger == -1 and event.position.x < size.x * 0.5:
 			stick_finger = event.index
+			_stick_origin = event.position
 			_set_stick(event.position)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == stick_finger:
@@ -200,22 +206,18 @@ func _notification(what: int) -> void:
 
 
 func _set_stick(point: Vector2) -> void:
-	var offset := (point - _stick_center()) / STICK_RADIUS
+	var offset := (point - _stick_origin) / STICK_RADIUS
 	var strength := clampf((offset.length() - 0.13) / 0.87, 0.0, 1.0)
 	movement = offset.normalized() * strength
 	queue_redraw()
-
-
-func _stick_center() -> Vector2:
-	return Vector2(101, size.y - 91)
 
 
 func _draw() -> void:
 	if _scout_marker:
 		draw_arc(_scout_screen, 9, 0, TAU, 22, INK, 3.5, true)
 		draw_arc(_scout_screen, 9, 0, TAU, 22, PARCHMENT, 1.5, true)
-	if touch_visible:
-		var center := _stick_center()
+	if stick_finger >= 0:
+		var center := _stick_origin
 		draw_circle(center, STICK_RADIUS, Color(0.08, 0.13, 0.09, 0.69), true, -1.0, true)
 		draw_arc(center, STICK_RADIUS, 0, TAU, 48, Color(0.78, 0.82, 0.61, 0.55), 2.5, true)
 		draw_circle(center + movement * 33.0, 19, Color(0.78, 0.82, 0.61, 0.84), true, -1.0, true)

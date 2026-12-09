@@ -210,7 +210,7 @@ func start_raid(new_seed: int) -> void:
 	_guard_step = 0.0
 	_heard_at = Vector2.INF
 	_set_guard_resting(false)
-	_guard_visual.show()
+	_guard_visual.hide()
 	senses.reset_audio()
 	_on_traps.resize(kitchen.noise_objects.size())
 	_on_traps.fill(false)
@@ -243,7 +243,7 @@ func _add_loot(rng: RandomNumberGenerator, points: Array[Vector3], label: String
 	var visual: MeshInstance3D = kitchen.box(kitchen, point + Vector3.UP * 0.032,
 		Vector3(0.080, 0.058, 0.060) if not secret else Vector3(0.062, 0.055, 0.062), color)
 	visual.rotation.y = PI * 0.25
-	visual.visible = not secret
+	visual.hide()
 	loot.append({"point": point, "visual": visual, "label": label, "value": value,
 		"revealed": not secret, "taken": false})
 
@@ -433,8 +433,7 @@ func _available_actions() -> Array[Dictionary]:
 	var nearby_loot: Array[Dictionary] = []
 	for index in loot.size():
 		var item := loot[index]
-		if item.revealed and not item.taken and _near(item.point, LOOT_REACH) \
-				and _clear_sight(scout.position + Vector3.UP * 0.05, item.point + Vector3.UP * 0.05):
+		if item.revealed and not item.taken and _near(item.point, LOOT_REACH) and _scout_sees_loot(item.point):
 			nearby_loot.append({"id": "loot-%d" % index, "kind": "loot", "label": item.label,
 				"index": index, "distance": scout.position.distance_squared_to(item.point)})
 	nearby_loot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
@@ -446,9 +445,8 @@ func _reveal_loot() -> void:
 	if scout_state != ScoutState.WALK:
 		return
 	for item in loot:
-		if not item.revealed and _near(item.point, 0.22):
+		if not item.revealed and _near(item.point, 0.22) and _scout_sees_loot(item.point):
 			item.revealed = true
-			item.visual.show()
 
 
 func _near(point: Vector3, radius: float) -> bool:
@@ -621,21 +619,24 @@ func _flat(point: Vector3) -> Vector2:
 
 func _update_camera(weight: float) -> void:
 	var facing := Vector3(_scout_heading.x, 0, _scout_heading.y)
-	var focus := scout.position + facing * 0.24 + Vector3.UP * 0.10
+	var focus := scout.position + facing * 0.14 + Vector3.UP * 0.075
 	camera.position = camera.position.lerp(focus + CAMERA_OFFSET, weight)
 	camera.look_at(camera.position - CAMERA_OFFSET)
 	senses.orient_listener(camera.global_basis)
 
 
-func _scout_sees_guard() -> bool:
-	if scout_state == ScoutState.HIDDEN:
-		return false
-	var delta := _flat(guard.position - scout.position)
-	if delta.length_squared() > RaidSenses.RANGE * RaidSenses.RANGE:
-		return false
-	if delta.length_squared() > 0.0025 and _scout_heading.dot(delta.normalized()) < cos(RaidSenses.HALF_ANGLE):
-		return false
+func _scout_sees_loot(point: Vector3) -> bool:
+	return _scout_can_look_at(point) and _clear_sight(
+		scout.position + Vector3.UP * 0.083, point + Vector3.UP * 0.042)
 
+
+func _scout_can_look_at(point: Vector3) -> bool:
+	return scout_state != ScoutState.HIDDEN and senses.faces_point(scout.position, _scout_heading, point)
+
+
+func _scout_sees_guard() -> bool:
+	if not _scout_can_look_at(guard.position):
+		return false
 	var eye := scout.position + Vector3.UP * 0.083
 	return _clear_sight(eye, guard.position + Vector3.UP * 0.15) \
 		or _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36))
@@ -643,9 +644,11 @@ func _scout_sees_guard() -> bool:
 
 func _update_senses() -> void:
 	var active := raid_state == RaidState.ACTIVE
-	var cone_enabled := active and scout_state == ScoutState.WALK
-	senses.show_cone(scout.position, _scout_heading, KitchenSet.SIGHT, kitchen.supports, cone_enabled)
-	_guard_visual.visible = not active or _scout_sees_guard()
+	var eyes_open := scout_state != ScoutState.HIDDEN and raid_state != RaidState.CAPTURED
+	senses.show_vision(scout.position, _scout_heading, KitchenSet.SIGHT, eyes_open, _scout_visual.visible)
+	_guard_visual.visible = eyes_open and _scout_sees_guard()
+	for item in loot:
+		item.visual.visible = eyes_open and item.revealed and not item.taken and _scout_sees_loot(item.point)
 	var projected := camera.unproject_position(guard.position + Vector3.UP * 0.65)
 	controls.show_footsteps(projected, active and senses.footstep_notification(scout.position, guard.position))
 

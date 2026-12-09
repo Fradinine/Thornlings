@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Grayscale sight and floating touch control
+
+- The scout's view stays in color. Unseen parts of the kitchen fade through grayscale, with walls, furniture, and fixed props still visible. The guard and loot stay hidden whenever the scout can't see them.
+- The camera is closer again. The scout now projects to about 49 pixels tall at 960×540, or 9.1% of the frame height.
+- On touch, press the left half of the screen to place the joystick at your thumb. Drag to move and release to hide it. A second finger can still use action buttons.
+
+![Closer Godot view with the scout in color and the surrounding kitchen in grayscale](docs/changelog/godot-grayscale-vision.jpg)
+
+![The joystick appears at a left-side touch and the knob follows a drag](docs/changelog/godot-floating-joystick.jpg)
+
+The Godot renderer verified color inside the scout's view and readable grayscale outside. Both raid suites passed, including line of sight, action visibility, and simulated two-finger input. Phone testing is pending.
+
 ## December 9, 2026 — Closer stealth camera and sound traps
 
 - The camera follows the Thornling more closely. The scout is now about 30 pixels tall at 960×540, up from about 12, at the same size relative to the kitchen and the human.
