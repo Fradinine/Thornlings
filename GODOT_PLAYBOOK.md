@@ -112,3 +112,9 @@ Run `godot --headless --path godot --fixed-fps 60 --script res://tests/cottage_s
 The [cottage kitchen preview](godot/cottage_kitchen.gd) maps X and Z from the authored kitchen into the generated room, mirrors X around the room when the entry is on its right side, and keeps Y unchanged. Use the generated doorway position for the actual entrance. The kitchen patrol marker moves to the fitted aisle.
 
 Build box colliders from the fitted sizes. At the breadboard, keep the visible boards flush and extend the collider onto both adjoining surfaces. The cottage smoke suite rays check each seam and the doorway-to-patrol approach after replacing a layout.
+
+### 2026-12-10 · Guard routes through generated rooms
+
+The [cottage patrol planner](godot/cottage_patrol.gd) uses the generated wall and basket footprints and the fitted kitchen furniture. Add clearance for the guard before building the grid and prevent diagonal corner cuts. Rebuild the route when the cottage changes, and use the snapped stop positions for both the pauses and the preview markers.
+
+Open `cottage.tscn` and press **F6** to watch the route after rolling a layout. The headless cottage suite checks every path segment against the scene's guard-width collision box and checks that reopening a map code returns the same route. The current route runs in the preview scene.

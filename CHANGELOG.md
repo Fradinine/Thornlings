@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 10, 2026 — The human patrols the whole cottage
+
+The Godot cottage preview now shows the human walking the red route, crossing doorways, and pausing in each room. The route changes with the floor plan and steers around the baskets and kitchen furniture.
+
+![The human crosses into the right-side kitchen along the red patrol route](docs/changelog/godot-cottage-patrol-682.jpg)
+
+![The human crosses the mirrored kitchen doorway in cottage 42-100](docs/changelog/godot-cottage-patrol-42.jpg)
+
+Both Godot smoke suites passed. Tests verified a closed patrol through every room and guard-width clearance on all five layouts. The screenshots came from the running preview. Live stealth raids through these cottages are pending.
+
 ## December 10, 2026 — Kitchens fit generated cottages
 
 Each cottage in the Godot preview now has a furnished kitchen. The chair, table, breadboard, counter, and climbing cloths fit the room and mirror when the doorway is on the opposite side. The red kitchen patrol marker sits in an open aisle.
