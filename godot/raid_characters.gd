@@ -70,7 +70,8 @@ func load_sheet(id: String, height: float) -> void:
 	sprite.animation = &"idle_front"
 
 
-func pose(heading: Vector2, action: StringName, time: float, camera: Camera3D, frame_override := -1) -> void:
+func pose(heading: Vector2, action: StringName, time: float, camera: Camera3D,
+		frame_override := -1, topple := 0.0) -> void:
 	var basis := camera.global_basis
 	var direction := Vector3(heading.x, 0, heading.y)
 	var front_component := direction.dot(basis.z)
@@ -91,11 +92,41 @@ func pose(heading: Vector2, action: StringName, time: float, camera: Camera3D, f
 
 	# Align the painted foot row to the 3D actor's position under the tilted camera.
 	sprite.pixel_size = model_height * basis.y.y / PAINTED_HEIGHT
-	sprite.global_position = global_position + basis.y * ((FEET - CELL * 0.5) * sprite.pixel_size)
+	var upright := global_position + basis.y * ((FEET - CELL * 0.5) * sprite.pixel_size)
+	if topple > 0.0:
+		var floor_pose := global_position + Vector3.UP * 0.14 - basis.x * 0.24
+		sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		sprite.global_basis = basis.rotated(basis.z, deg_to_rad(84.0) * topple)
+		sprite.global_position = upright.lerp(floor_pose, topple)
+	else:
+		if sprite.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+			sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sprite.global_basis = Basis.IDENTITY
+		sprite.global_position = upright
 	sprite.animation = clip
 	var count := frames.get_frame_count(clip)
 	sprite.frame = clampi(frame_override, 0, count - 1) if frame_override >= 0 \
 		else floori(time * frames.get_animation_speed(clip)) % count
+
+
+func pose_quilt_reaction(heading: Vector2, camera: Camera3D, topple: float,
+		time_from_contact: float, rise: float) -> void:
+	if rise > 0.38:
+		# The last few poses plant the hands, tuck the knees, then stand up.
+		var frame := clampi(ceili((1.0 - rise) * 4.8), 0, 3)
+		pose(heading, &"grab", 0.0, camera, frame, topple)
+		return
+	# Reuse the painted weight shifts as a flinch, an arm throw, and a buckling knee.
+	var frame := 0
+	if time_from_contact >= 0.23:
+		frame = 1
+	elif time_from_contact >= 0.11:
+		frame = 3
+	elif time_from_contact >= 0.0:
+		frame = 2
+	elif time_from_contact > -0.10:
+		frame = 1
+	pose(heading, &"stomp", 0.0, camera, frame, topple)
 
 
 func _add(frames: SpriteFrames, sheet: Texture2D, animation: StringName, cells: Array, fps: float,
