@@ -1,5 +1,8 @@
 extends SceneTree
 
+const KitchenSet := preload("res://kitchen_set.gd")
+const CottageKitchen := preload("res://cottage_kitchen.gd")
+
 
 func _initialize() -> void:
 	call_deferred("_check_cottage")
@@ -54,7 +57,7 @@ func _check_cottage() -> void:
 	if cottage.get("layout") != initial or not _check_geometry(cottage, initial):
 		_fail("Revisiting a map code must restore its geometry.")
 		return
-	print("Cottage preview passed: %d codes, %d footprints, two orientations, and deterministic reloads." %
+	print("Cottage preview passed: %d codes, %d footprints, fitted furniture and clear routes, and deterministic reloads." %
 		[picker.item_count, footprints.size()])
 	quit()
 
@@ -90,7 +93,46 @@ func _check_geometry(cottage: Node3D, layout: Dictionary) -> bool:
 			_fail("Blocked doorway at %s." % center)
 			return false
 
-	print("Cottage %s smoke check passed: %s solids, %s doorways." % [layout.code, layout.solids.size(), layout.doors.size()])
+	return _check_kitchen(cottage, layout, space)
+
+
+func _check_kitchen(cottage: Node3D, layout: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
+	var kitchen: CottageKitchen = cottage.get("kitchen")
+	var kitchen_on_left := is_zero_approx(kitchen.kitchen_area.position.x)
+	if kitchen.mirrored != kitchen_on_left:
+		_fail("The fitted kitchen must face the adjoining main room.")
+		return false
+	for footprint in [KitchenSet.CHAIR, KitchenSet.TABLE, KitchenSet.BOARD, KitchenSet.COUNTER]:
+		if not kitchen.kitchen_area.encloses(kitchen.fitted_area(footprint)):
+			_fail("A fitted piece extends past the kitchen walls.")
+			return false
+	var supports := [
+		Vector3(8.20, KitchenSet.SEAT, 5.44),
+		Vector3(9.70, KitchenSet.WORKTOP, 5.47),
+		Vector3(10.40, KitchenSet.WORKTOP, 5.47),
+		Vector3(10.66, KitchenSet.WORKTOP, 5.47),
+		Vector3(10.92, KitchenSet.WORKTOP, 5.47),
+		Vector3(11.32, KitchenSet.WORKTOP, 5.47),
+	]
+	for point: Vector3 in supports:
+		var at := kitchen.fitted_point(point)
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1, at - Vector3.UP * 0.05)
+		var hit := space.intersect_ray(query)
+		if hit.is_empty() or not is_equal_approx(hit.position.y, at.y):
+			_fail("Expected the fitted climb landing or bridge at %s." % at)
+			return false
+
+	for waypoint: Array in layout.patrol:
+		var original := Vector2(waypoint[0], waypoint[1])
+		if not kitchen.kitchen_area.has_point(original):
+			continue
+		var patrol := kitchen.patrol_position(original)
+		var lane := Vector3(patrol.x, 0.28, patrol.y)
+		var door := kitchen.entrance + Vector3.UP * lane.y
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(door, lane)).is_empty():
+			_fail("Kitchen furniture blocks the route from the entry to the patrol point.")
+			return false
+	print("Cottage %s passed walls, doorways, and furniture fit." % layout.code)
 	return true
 
 

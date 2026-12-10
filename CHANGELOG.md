@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 10, 2026 — Kitchens fit generated cottages
+
+Each cottage in the Godot preview now has a furnished kitchen. The chair, table, breadboard, counter, and climbing cloths fit the room and mirror when the doorway is on the opposite side. The red kitchen patrol marker sits in an open aisle.
+
+![The chair, table, and counter in the right-side kitchen of cottage 682-100](docs/changelog/godot-fitted-kitchen-682.jpg)
+
+![The same arrangement mirrored in the left-side kitchen of cottage 42-100](docs/changelog/godot-fitted-kitchen-42.jpg)
+
+Both Godot smoke suites passed. All five cottage previews had open doorways and continuous support across the table-to-counter route. Playable raid integration is pending.
+
 ## December 10, 2026 — Generated cottage preview in Godot
 
 The cottage preview loads five floor plans from Claude's generator. **Roll layout** picks a different cottage. The map-code selector brings back the same room sizes, doors, hiding baskets, loot markers, and patrol points.
