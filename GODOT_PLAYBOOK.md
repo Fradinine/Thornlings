@@ -118,3 +118,9 @@ Build box colliders from the fitted sizes. At the breadboard, keep the visible b
 The [cottage patrol planner](godot/cottage_patrol.gd) uses the generated wall and basket footprints and the fitted kitchen furniture. Add clearance for the guard before building the grid and prevent diagonal corner cuts. Rebuild the route when the cottage changes, and use the snapped stop positions for both the pauses and the preview markers.
 
 Open `cottage.tscn` and press **F6** to watch the route after rolling a layout. The headless cottage suite checks every path segment against the scene's guard-width collision box and checks that reopening a map code returns the same route. The current route runs in the preview scene.
+
+### 2026-12-10 · Playable generated cottage test
+
+Open [cottage_raid.tscn](godot/cottage_raid.tscn) and press **F6**. This scene uses the preview's fitted geometry and patrol, the painted characters, and the shared raid controls and sight filter. Take a floor item, then return to the green mat to extract. The rendered wall caps are shorter where they would hide the scout, and the wall collision stays at the full height used by the preview.
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to repeat the round trip in each cottage. The test drives scout movement and the same contextual action signal used by the buttons. Keep these routes passing when bringing over climbing, pursuit, and equipment.

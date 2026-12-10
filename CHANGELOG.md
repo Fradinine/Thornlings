@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 10, 2026 — Playable generated cottage raid
+
+The Godot cottage raid test lets you sneak through five generated houses, hide in a basket, take floor loot, and return to the green mat. The human patrols between rooms and telegraphs a grab up close. **New Raid** rolls another cottage, and **Retry** restores the current map code and its loot.
+
+![The Thornling reaches kitchen loot in 682-100 while a footstep cue points toward the human](docs/changelog/godot-generated-raid-loot.jpg)
+
+![The Thornling returns to the green mat and extracts one piece of loot in cottage 42-100](docs/changelog/godot-generated-raid-exit.jpg)
+
+All three Godot smoke suites passed. Scripted desktop runs verified a pickup and extraction in each kitchen orientation. This test scene covers floor routes. Climbing, pursuit, equipment, and physical phone testing are pending in generated raids.
+
 ## December 10, 2026 — The human patrols the whole cottage
 
 The Godot cottage preview now shows the human walking the red route, crossing doorways, and pausing in each room. The route changes with the floor plan and steers around the baskets and kitchen furniture.
