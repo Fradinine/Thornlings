@@ -322,3 +322,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T16 / T26 | Ported one starting charge and a close rear approach from the browser prototype. Godot uses a 4.5-second knockout window and a distinct cloud and kneeling reaction. Gameplay playbook P5 and P6.
 - Verification | Both Godot smoke suites passed. The kitchen tests cover rear angle, line of sight, height, distance, a queued action that becomes invalid, spending the charge, recovery, and retry. The desktop render shows the contextual action and the full reaction. Phone testing and balance are pending.
+
+## Godot generated cottage preview — December 10, 2026
+
+- T17 / T24 / T32 | Exported four additional layouts from Claude's shared generator through the browser cottage adapter. The Godot preview rolls among five cottages and can reopen any of them by map code.
+- Verification | The export reproduced the same JSON byte for byte. Godot 4.7.2 verified five footprints, kitchens on both sides, collision and doorway clearance after switching, and restoration of the baseline layout. The playable kitchen suite also passed. Room-relative furniture and gameplay across generated cottages are pending.

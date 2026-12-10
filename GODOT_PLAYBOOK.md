@@ -100,3 +100,9 @@ Drive the quilt's descent, the painted guard's tilt, and his rise from the physi
 Add equipment actions through the same contextual action list as loot and hiding. Verify the rear arc and a clear low sight ray at button generation and again when the queued input resolves. Spend the charge only after the second check passes. Use the knockout cause to select the animation while sharing the guard's sight, hearing, and attack suspension.
 
 For the smoke check, approach the guard's rear on the kitchen floor, queue the action, then turn the guard before the next physics step. The charge should remain available. Face the guard away and try again to exercise consumption and recovery. The powder cloud uses radial billboard textures parented to the guard visual, so it follows the same visibility rules. [Godot GradientTexture2D reference](https://docs.godotengine.org/en/stable/classes/class_gradienttexture2d.html)
+
+### 2026-12-10 · Generated cottage layouts
+
+From the repo root, run `node tools/map-generator/export-godot-cottages.mjs` to regenerate the four variant fixtures through the existing browser adapter. Open [cottage.tscn](godot/cottage.tscn) and press **F6** to run the preview. Roll another layout or select an exact code to reproduce one. The preview clears the previous meshes and bodies before adding the new layout.
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/cottage_smoke.gd` to verify the pool. The check waits for physics to sync after each mount, then verifies collision and casts a ray through both door orientations. When mounting one of these layouts in a raid, derive furniture, climb landings, and patrol routes from room bounds and doorway positions.
