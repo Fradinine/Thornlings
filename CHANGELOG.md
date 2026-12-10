@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 10, 2026 — Generated cottage preview in Godot
+
+The cottage preview loads five floor plans from Claude's generator. **Roll layout** picks a different cottage. The map-code selector brings back the same room sizes, doors, hiding baskets, loot markers, and patrol points.
+
+![Cottage 682-100 with the kitchen to the right of the main room](docs/changelog/godot-cottage-preview-682.jpg)
+
+![Cottage 42-100 with the kitchen on the opposite side and a deeper floor plan](docs/changelog/godot-cottage-preview-42.jpg)
+
+Both Godot smoke suites passed. The preview checks covered five footprints, clear doorways, and collision after swapping layouts. The screenshots are from the running preview scene. Playable raids across these layouts are pending.
+
 ## December 9, 2026 — Sleep powder
 
 - Each raid starts with one dose. Approach the human closely from behind and face him to reveal **Use sleep powder**. The action spends the dose and gives you 4.5 seconds to slip away.
