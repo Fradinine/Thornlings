@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — 2b sprites and the guard chase
+
+- The kitchen uses the 2b animation preview sprites. The appearance button cycles through the six Thornlings. The goggled scout and guard use their directional walk animation, and the guard uses the original grab and stomp poses.
+- The human patrols and pursues at a slower pace than the scout. During a sustained chase he starts leading toward the scout's observed movement. Breaking line of sight sends him to the last spot he saw.
+- A gold ring marks the grab or stomp target before the attack lands. A grab ends the raid if the scout stays inside its reach. A stomp briefly dazes and slows the scout. Getting caught is the raid's only failure condition.
+
+![The guard kneels and reaches toward a Thornling inside a marked grab area](docs/changelog/godot-guard-grab.jpg)
+
+![The guard's boot lands beside a dazed Thornling inside the stomp radius](docs/changelog/godot-guard-stomp.jpg)
+
+Both Godot raid suites passed. Tests covered all six appearances, missed and successful grabs, stomp timing, evasion, and chase prediction through loss of sight. The screenshots were rendered from the running raid.
+
 ## December 9, 2026 — Grayscale sight and floating touch control
 
 - The scout's view stays in color. Unseen parts of the kitchen fade through grayscale, with walls, furniture, and fixed props still visible. The guard and loot stay hidden whenever the scout can't see them.

@@ -72,3 +72,9 @@ Headless Godot uses the Dummy audio driver. Test cue timing and generated stream
 The visual field of view is now a color grade. The [screen-reading shader](godot/scout_vision.gdshader) reconstructs world positions with the scene depth buffer, then grades the static scene using the scout's heading and sampled ray distances. Compatibility uses a `[-1, 1]` depth coordinate for reconstruction. A normal rendered frame is needed to validate the grayscale boundary and its gradients. [Godot depth post-processing reference](https://docs.godotengine.org/en/stable/tutorials/shaders/advanced_postprocessing.html)
 
 Keep actor visibility and interaction reach in the simulation. The grade colors the scene while Godot shows or hides the guard and loot with sight rays. At size `0.92`, the scout spans about 9.1% of a 960×540 viewport. The phone joystick anchors at the first left-half touch and retains that finger while a second finger uses an action.
+
+### 2026-12-09 · Painted sprites and pursuit timing
+
+The [character sprite loader](godot/raid_characters.gd) uses the 2b animation preview's original PNG sheets. `AnimatedSprite3D` uses an alpha cut so the visible pixels write depth for the grayscale sight grade. Align the painted foot row to the actor using the camera's up vector. Appearance changes leave movement and collision on the same scout actor.
+
+The [guard attack timings](godot/guard_attack.gd) lock a ground target at windup and reach the painted contact frame exactly when gameplay checks that target. Keep the warning ring visible during the windup. Daze slows the scout temporarily, and a grab capture ends the raid. Estimate future scout movement only from recent visible positions and use the last confirmed position when line of sight breaks.

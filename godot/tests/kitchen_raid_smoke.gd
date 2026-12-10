@@ -26,13 +26,15 @@ func _run() -> void:
 	await _upper_raid()
 	await _hiding_and_sight()
 	await _capture_and_retry()
+	await _guard_attack_and_prediction()
 	await _blocked_climb()
+	_check_sprite_library()
 	await _input()
 	await _action_choice()
 	await _stealth_senses()
 	_check_seeds()
 	if failures == 0:
-		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, shared controls, camera framing, vision, noise traps, and quiet guard rests.")
+		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, shared controls, imported sprites, vision, noise traps, and telegraphed guard attacks.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -154,10 +156,73 @@ func _capture_and_retry() -> void:
 	raid.scout.position = Vector3(7.62, 0, 4.66)
 	raid._look_guard(Vector2.DOWN)
 	await _hold(Vector2.ZERO, 45)
-	_expect(raid.raid_state == Raid.RaidState.CAPTURED, "A scout who stays in reach and in sight is captured")
+	_expect(raid.raid_state == Raid.RaidState.ACTIVE and raid._attack.kind == raid.GuardAttack.Kind.GRAB,
+		"A grab winds up and leaves time to move")
+	await _hold(Vector2.ZERO, 51)
+	_expect(raid.raid_state == Raid.RaidState.CAPTURED, "The grab catches a scout who remains in reach")
 	raid.start_raid(raid.seed_number)
 	_expect(raid.seed_number == 682 and raid.raid_state == Raid.RaidState.ACTIVE and is_zero_approx(raid.suspicion),
 		"Retry resets capture and suspicion with the same seed")
+
+
+func _guard_attack_and_prediction() -> void:
+	raid.start_raid(682)
+	raid.guard.position = Vector3(7.62, 0, 4.33)
+	raid.scout.position = Vector3(7.62, 0, 4.66)
+	raid._look_guard(Vector2.DOWN)
+	await _hold(Vector2.ZERO, 45)
+	await _hold(Vector2.RIGHT, 58)
+	_expect(raid.raid_state == Raid.RaidState.ACTIVE, "Moving during a grab gets away from the marked reach")
+
+	_start_stomp_case()
+	await _hold(Vector2.ZERO, 30)
+	_expect(raid._attack.kind == raid.GuardAttack.Kind.STOMP and is_zero_approx(raid._scout_daze),
+		"The stomp winds up before applying daze")
+	await _hold(Vector2.ZERO, 28)
+	_expect(raid._scout_daze > 0.7 and raid.raid_state == Raid.RaidState.ACTIVE,
+		"A stomp inside its marked radius causes temporary daze without ending the raid")
+
+	_start_stomp_case()
+	await _hold(Vector2.ZERO, 3)
+	await _hold(Vector2.DOWN, 55)
+	_expect(is_zero_approx(raid._scout_daze) and raid.raid_state == Raid.RaidState.ACTIVE,
+		"Leaving the locked stomp target avoids the daze")
+
+	raid.start_raid(682)
+	raid.scout.position = Vector3(8.25, 0, 7.58)
+	for frame in 30:
+		raid.scout.position.x += 0.35 * DT
+		raid._observe_scout(DT)
+	_expect(raid._chase_target(true).is_equal_approx(raid._last_seen), "Early pursuit reacts to the current position")
+	for frame in 451:
+		raid.scout.position.x += 0.35 * DT
+		raid._observe_scout(DT)
+	_expect(raid._chase_target(true).x > raid._last_seen.x + 0.23, "A long chase predicts along observed movement")
+	_expect(raid._chase_target(false) == raid._last_seen, "Losing sight only sends the guard to the last known spot")
+	_expect(raid.GUARD_PATROL_SPEED < raid.GUARD_CHASE_SPEED and raid.GUARD_CHASE_SPEED < raid.WALK_SPEED,
+		"The guard's pursuit is slower than the scout's full movement")
+
+
+func _start_stomp_case() -> void:
+	raid.start_raid(682)
+	raid.guard.position = Vector3(8.20, 0, 6.31)
+	raid.scout.position = Vector3(8.88, 0, 6.31)
+	raid._look_guard(Vector2.RIGHT)
+	raid.suspicion = 0.83
+	raid._guard_pause = 0.0
+
+
+func _check_sprite_library() -> void:
+	var names := {}
+	for index in raid.Characters.SCOUTS.size():
+		var visual = raid._scout_visual
+		names[visual.sheet_name] = true
+		_expect(visual.sprite.sprite_frames.has_animation(&"walk_front"), "Every 2b scout sheet has a walk animation")
+		raid._cycle_appearance()
+	_expect(names.size() == 6, "All six Thornling sprite sheets can be selected")
+	var guard_frames = raid._guard_visual.sprite.sprite_frames
+	_expect(guard_frames.get_frame_count(&"grab") == 8 and guard_frames.get_frame_count(&"stomp") == 8,
+		"Guard attack animations use their complete 2b sprite sheets")
 
 
 func _input() -> void:
