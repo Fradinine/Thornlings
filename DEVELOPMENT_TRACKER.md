@@ -312,3 +312,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T26 | Ported the browser quilt to the kitchen as a one-use, contextual environmental knockout. Face the human from the brass loop until **Drop quilt** appears. The six-second timer gives the scout a chance to move past the human. Gameplay playbook P5 and P6.
 - Verification | Both Godot smoke suites passed. Checks covered the live patrol window, height and sight gating, grab interruption, recovery, and retry. A rendered desktop run exercised the action from the normal raid spawn. Phone timing and the sleep-powder port are pending.
+
+## Godot quilt reaction animation — December 9, 2026
+
+- T16 / T26 | The quilt release, guard flinch and fall, and push up to standing use one knockout timer. The reaction reuses the painted guard poses. Gameplay playbook P6.
+- Verification | Both Godot smoke suites passed. The kitchen test checks the quilt's fall, the intermediate guard pose, recovery, and patrol. The desktop capture shows the complete animation from the normal raid entrance. Phone testing is pending.

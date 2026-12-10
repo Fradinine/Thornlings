@@ -90,3 +90,7 @@ Test beneath the tabletop, then above it. The fade should reveal the scout under
 Use one eligibility check for the quilt button and action execution. Recompute it after movement and guard updates because the guard can leave the drop zone while an input is queued. For a fresh kitchen raid, follow the floor south of the chair to the brass loop beside the table, face the quilt, and wait for **Drop quilt**. The kitchen smoke test also exercises the guard crossing the boundary, the scout viewing it from above, and retry.
 
 In the Godot implementation, the quilt briefly suspends guard sight, hearing, movement, and attacks. Keep the remaining knockout time separate from whether the quilt was used so patrol can resume while the quilt stays on the floor. Test with the usual raid camera and grayscale filter, since a headless pass cannot show whether the standing and fallen poses are readable.
+
+### 2026-12-09 · Guard reaction timing
+
+Drive the quilt's descent, the painted guard's tilt, and his rise from the physics knockout timer. This keeps the get-up pose aligned with when sight and movement return. The guard's sight target moves lower as he falls. Refresh the quilt pieces' cached camera-occlusion transforms after posing them so they can still fade as they pass in front of the scout.

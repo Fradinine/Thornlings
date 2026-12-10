@@ -20,6 +20,7 @@ const MUG := Vector3(11.25, WORKTOP, 5.04)
 const BASKET := Vector3(12.54, 0, 7.48)
 const QUILT_DROP := Vector3(9.24, 0, 6.66)
 const QUILT_PULL := Vector3(8.82, 0, 6.24)
+const QUILT_FLOOR := QUILT_DROP + Vector3.UP * 0.028
 const CAMERA_FADE := preload("res://camera_fade.gdshader")
 
 
@@ -62,6 +63,7 @@ var fallen_quilt: Node3D
 var _materials: Dictionary = {}
 var _first_occluder := 0
 var _camera_occluders: Array[CameraOccluder] = []
+var _falling_quilt_occluders: Array[CameraOccluder] = []
 
 
 func furnish(layout: Dictionary) -> void:
@@ -86,6 +88,21 @@ func furnish(layout: Dictionary) -> void:
 			_camera_occluders.append(CameraOccluder.new(child))
 	for patch in hanging_quilt.get_children():
 		_camera_occluders.append(CameraOccluder.new(patch))
+	for patch in fallen_quilt.get_children():
+		var occluder := CameraOccluder.new(patch)
+		_falling_quilt_occluders.append(occluder)
+		_camera_occluders.append(occluder)
+
+
+func pose_quilt_drop(guard_at: Vector3, release: float, settle: float) -> void:
+	var contact := QUILT_DROP.lerp(guard_at, 0.55) + Vector3.UP * 0.67
+	fallen_quilt.position = hanging_quilt.position.lerp(contact, release).lerp(QUILT_FLOOR, settle)
+	fallen_quilt.rotation = Vector3(
+		lerpf(-0.34 * release, -PI * 0.5, settle),
+		-0.22 * sin(PI * release) * (1.0 - settle),
+		0.15 * sin(PI * release) * (1.0 - settle))
+	for occluder in _falling_quilt_occluders:
+		occluder.local_from_world = occluder.visual.global_transform.affine_inverse()
 
 
 func update_camera_occlusion(camera: Camera3D, feet: Vector3, height: float,
@@ -238,7 +255,7 @@ func _build_quilt() -> void:
 	hanging_quilt.position = QUILT_DROP + Vector3.UP * 0.93
 	add_child(hanging_quilt)
 	fallen_quilt = Node3D.new()
-	fallen_quilt.position = QUILT_DROP + Vector3.UP * 0.028
+	fallen_quilt.position = QUILT_FLOOR
 	fallen_quilt.rotation.x = -PI * 0.5
 	add_child(fallen_quilt)
 	fallen_quilt.hide()

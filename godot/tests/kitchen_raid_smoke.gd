@@ -252,14 +252,30 @@ func _quilt_trap() -> void:
 		and not raid.kitchen.hanging_quilt.visible, "The quilt drops and temporarily knocks out the guard")
 	_expect(not raid._guard_sees() and not raid._guard_can_reach() and raid._attack.kind == raid.GuardAttack.Kind.NONE,
 		"The quilt interrupts a grab and disables sight and reach during the knockout")
+	var released_at := raid.kitchen.fallen_quilt.position
+	var sprite := raid._guard_visual.sprite
 	var guard_start := raid.guard.position
 	raid._hear_noise(SET.QUILT_PULL)
-	await _hold(Vector2.ZERO, 45)
+	await _hold(Vector2.ZERO, 25)
+	raid._pose_sprites()
+	_expect(raid.kitchen.fallen_quilt.position.y < released_at.y and raid.kitchen.fallen_quilt.position.y > SET.QUILT_FLOOR.y,
+		"The released quilt is still in the air during the guard's stagger")
+	_expect(sprite.animation == &"stomp" and sprite.frame >= 2 and raid._guard_topple() > 0 and raid._guard_topple() < 1,
+		"The guard throws up his arms and tilts before falling")
+	await _hold(Vector2.ZERO, 32)
+	_expect(raid.kitchen.fallen_quilt.position.is_equal_approx(SET.QUILT_FLOOR) and is_equal_approx(raid._guard_topple(), 1.0),
+		"The quilt settles on the floor as the guard completes the fall")
 	_expect(raid.guard.position == guard_start and raid._heard_at == Vector2.INF, "The unconscious guard ignores noise")
 	_expect(raid._action("drop-quilt").kind.is_empty(), "A used quilt offers no repeat action")
 	raid.scout.position = raid.kitchen.exit
-	await _hold(Vector2.ZERO, 400)
+	await _hold(Vector2.ZERO, 284)
+	raid._pose_sprites()
+	_expect(raid._guard_down > 0.0 and sprite.animation == &"grab" and raid._guard_topple() < 0.5,
+		"The guard is pushing up from the floor before reactivating")
+	await _hold(Vector2.ZERO, 75)
+	raid._pose_sprites()
 	_expect(raid._guard_down <= 0.0 and raid.guard.position != guard_start, "The guard recovers and resumes patrol")
+	_expect(sprite.billboard == BaseMaterial3D.BILLBOARD_ENABLED, "The guard returns to his upright patrol pose")
 	raid.start_raid(682)
 	_expect(not raid._quilt_used and raid._guard_down == 0.0 and raid.kitchen.hanging_quilt.visible
 		and not raid.kitchen.fallen_quilt.visible, "Retry restores the hanging quilt and live guard")

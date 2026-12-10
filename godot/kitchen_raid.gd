@@ -23,6 +23,9 @@ const TRAP_HEARING_RANGE := 3.8
 const QUILT_DROP_RADIUS := 0.39
 const QUILT_PULL_REACH := 0.20
 const QUILT_KNOCKOUT_TIME := 6.0
+const QUILT_CONTACT_TIME := 0.22
+const QUILT_LAND_TIME := 0.78
+const QUILT_RISE_TIME := 0.68
 const PATROL := [
 	Vector2(12.16, 6.81), Vector2(8.82, 6.82), Vector2(7.58, 4.26),
 	Vector2(10.39, 4.05), Vector2(11.99, 4.50),
@@ -534,6 +537,7 @@ func _drop_quilt() -> void:
 	suspicion = 0.0
 	senses.silence_footsteps()
 	kitchen.hanging_quilt.hide()
+	kitchen.pose_quilt_drop(guard.position, 0.0, 0.0)
 	kitchen.fallen_quilt.show()
 
 
@@ -681,7 +685,12 @@ func _advance_attack(delta: float) -> void:
 
 func _update_guard(delta: float) -> void:
 	if _guard_down > 0.0:
+		var before := QUILT_KNOCKOUT_TIME - _guard_down
 		_guard_down = maxf(0.0, _guard_down - delta)
+		if before < QUILT_LAND_TIME:
+			var elapsed := QUILT_KNOCKOUT_TIME - _guard_down
+			kitchen.pose_quilt_drop(guard.position, smoothstep(0.0, QUILT_CONTACT_TIME, elapsed),
+				smoothstep(QUILT_CONTACT_TIME, QUILT_LAND_TIME, elapsed))
 		return
 	var seen := _guard_sees()
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
@@ -811,8 +820,17 @@ func _scout_sees_guard() -> bool:
 	if not _scout_can_look_at(guard.position):
 		return false
 	var eye := scout.position + Vector3.UP * 0.083
+	var tall_point := 1.16 if _guard_resting else 1.36
+	var visible_height := lerpf(tall_point, 0.15, _guard_topple())
 	return _clear_sight(eye, guard.position + Vector3.UP * 0.15) \
-		or (_guard_down <= 0.0 and _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36)))
+		or (visible_height > 0.17 and _clear_sight(eye, guard.position + Vector3.UP * visible_height))
+
+
+func _guard_topple() -> float:
+	if _guard_down <= 0.0:
+		return 0.0
+	var elapsed := QUILT_KNOCKOUT_TIME - _guard_down
+	return smoothstep(QUILT_CONTACT_TIME, QUILT_LAND_TIME, elapsed) * smoothstep(0.0, QUILT_RISE_TIME, _guard_down)
 
 
 func _pose_sprites() -> void:
@@ -823,7 +841,9 @@ func _pose_sprites() -> void:
 		scout_pose = &"crouch"
 	_scout_visual.pose(_scout_heading, scout_pose, _animation_age, camera)
 	if _guard_down > 0.0:
-		_guard_visual.pose_down(camera)
+		var from_contact := QUILT_KNOCKOUT_TIME - _guard_down - QUILT_CONTACT_TIME
+		var rise := 1.0 - clampf(_guard_down / QUILT_RISE_TIME, 0.0, 1.0)
+		_guard_visual.pose_quilt_reaction(_guard_heading, camera, _guard_topple(), from_contact, rise)
 	elif _attack.kind != GuardAttack.Kind.NONE:
 		_guard_visual.pose(_guard_heading, _attack.animation(), _attack.time, camera, _attack.frame())
 	else:
@@ -884,11 +904,14 @@ func _update_hud() -> void:
 			cover = "In cover"
 		if _guard_visual.visible:
 			if _guard_down > 0.0:
-				awareness = "Waking up" if _guard_down < 1.0 else "Knocked out"
+				if _guard_down < 1.0:
+					awareness = "Waking up"
+				elif QUILT_KNOCKOUT_TIME - _guard_down >= QUILT_LAND_TIME:
+					awareness = "Knocked out"
 			elif _last_seen != Vector2.INF:
 				awareness = "Spotted" if _guard_sees() else "Searching"
 			elif _heard_at != Vector2.INF:
 				awareness = "Investigating"
 	controls.show_scout_position(camera.unproject_position(scout.global_position), _scout_visual.visible, cover)
-	var guard_anchor := guard.global_position + Vector3.UP * (0.14 if _guard_down > 0.0 else 0.38)
+	var guard_anchor := guard.global_position + Vector3.UP * lerpf(0.38, 0.14, _guard_topple())
 	controls.show_guard_awareness(camera.unproject_position(guard_anchor), awareness)

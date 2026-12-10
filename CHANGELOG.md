@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Quilt knockout animation
+
+The quilt swings down and the human throws up his arms, stumbles, and topples. As **Waking up** appears, he braces himself and pushes back to his feet. The sequence uses the painted guard poses and runs within the six-second knockout window.
+
+![The guard topples as the patchwork quilt drops to the floor](docs/changelog/godot-quilt-fall.jpg)
+
+![The guard pushes himself up while the Waking up cue is visible](docs/changelog/godot-quilt-rise.jpg)
+
+Both Godot smoke suites passed. A scripted desktop run from the normal raid entrance captured the [full animation](docs/changelog/godot-quilt-knockout.gif) and verified that patrol resumes at the end. Physical phone testing is pending.
+
 ## December 9, 2026 — The hanging quilt
 
 - Approach the brass loop beside the kitchen table and face the quilt. **Drop quilt** appears when the human is visible and steps underneath it.
