@@ -10,6 +10,7 @@ const CAMERA_OFFSET := Vector3(-3.7, 5.7, 5.6)
 const WALK_SPEED := 1.32
 const GUARD_PATROL_SPEED := 0.64
 const GUARD_CHASE_SPEED := 0.92
+const SPOTTED_THRESHOLD := 0.66
 const ATTACK_FLOOR_HEIGHT := 0.12
 const CLIMB_SPEED := 0.96
 const CLIMB_REACH := 0.125
@@ -270,6 +271,7 @@ func start_raid(new_seed: int) -> void:
 	controls.show_footsteps(Vector2.ZERO, false)
 	_place_loot()
 	_update_camera(1.0)
+	_update_camera_occlusion(1.0)
 	_pose_sprites()
 
 
@@ -309,6 +311,7 @@ func _physics_process(delta: float) -> void:
 	if raid_state == RaidState.ACTIVE:
 		step(delta, _world_input(input))
 	_update_camera(1.0 - exp(-10.0 * delta))
+	_update_camera_occlusion(delta)
 	_pose_sprites()
 	_update_senses()
 	_update_hud()
@@ -643,7 +646,7 @@ func _update_guard(delta: float) -> void:
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
 	if _guard_resting:
 		return
-	if seen and (suspicion >= 0.66 or _last_seen != Vector2.INF):
+	if seen and (suspicion >= SPOTTED_THRESHOLD or _last_seen != Vector2.INF):
 		_observe_scout(delta)
 		_heard_at = Vector2.INF
 		_guard_pause = 0.0
@@ -714,7 +717,11 @@ func _guard_sees() -> bool:
 	var relative := _flat(scout.position - guard.position)
 	return relative.length_squared() < 3.6 * 3.6 \
 		and (relative.length_squared() < 0.012 or _guard_heading.dot(relative.normalized()) >= 0.50) \
-		and _clear_sight(guard.position + Vector3.UP * Characters.GUARD_EYE, scout.position + Vector3.UP * 0.065)
+		and _guard_has_clear_view()
+
+
+func _guard_has_clear_view() -> bool:
+	return _clear_sight(guard.position + Vector3.UP * Characters.GUARD_EYE, scout.position + Vector3.UP * 0.065)
 
 
 func _guard_can_reach() -> bool:
@@ -739,10 +746,15 @@ func _flat(point: Vector3) -> Vector2:
 
 func _update_camera(weight: float) -> void:
 	var facing := Vector3(_scout_heading.x, 0, _scout_heading.y)
-	var focus := scout.position + facing * 0.14 + Vector3.UP * 0.075
+	var focus := scout.position + facing * 0.19 + Vector3.UP * 0.13
 	camera.position = camera.position.lerp(focus + CAMERA_OFFSET, weight)
 	camera.look_at(camera.position - CAMERA_OFFSET)
 	senses.orient_listener(camera.global_basis)
+
+
+func _update_camera_occlusion(delta: float) -> void:
+	kitchen.update_camera_occlusion(camera, scout.global_position, _scout_visual.model_height,
+		_scout_visual.visible, delta)
 
 
 func _scout_sees_loot(point: Vector3) -> bool:
@@ -802,9 +814,7 @@ func _update_hud() -> void:
 		RaidState.ESCAPED: message = "Raid complete"
 		RaidState.CAPTURED: message = "Caught by the guard"
 		_:
-			if scout_state == ScoutState.HIDDEN:
-				message = "Hidden"
-			elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
+			if _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
 				message = "Grab incoming · move away" if _attack.kind == GuardAttack.Kind.GRAB else "Stomp incoming · step out of the ring"
 			elif _scout_daze > 0.0:
 				message = "Dazed"
@@ -812,8 +822,6 @@ func _update_hud() -> void:
 				message = "Climbing"
 			elif _near(kitchen.exit, 0.53) or (loot_count == 0 and scout.position.x < 7.60):
 				message = "Find loot and return to the green mat"
-			elif suspicion >= 0.66:
-				message = "Spotted"
 			elif _noise_notice > 0.0:
 				message = _noise_label
 			elif scout_state == ScoutState.WALK:
@@ -822,7 +830,18 @@ func _update_hud() -> void:
 						message = "Move toward the climb"
 						break
 	controls.show_raid(seed_number, loot_count, loot_value, suspicion, _available_actions(), message)
-	var under_furniture := scout.position.y < 0.35 and (KitchenSet.TABLE.has_point(_flat(scout.position)) \
-		or KitchenSet.CHAIR.has_point(_flat(scout.position)))
-	controls.show_scout_position(camera.unproject_position(scout.position + Vector3.UP * 0.07),
-		under_furniture and scout_state != ScoutState.HIDDEN)
+	var cover := ""
+	var awareness := ""
+	if raid_state == RaidState.ACTIVE:
+		if scout_state == ScoutState.HIDDEN:
+			cover = "Hidden"
+		elif kitchen.under_furniture(scout.position) and not _guard_has_clear_view():
+			cover = "In cover"
+		if _guard_visual.visible:
+			if _last_seen != Vector2.INF:
+				awareness = "Spotted" if _guard_sees() else "Searching"
+			elif _heard_at != Vector2.INF:
+				awareness = "Investigating"
+	controls.show_scout_position(camera.unproject_position(scout.global_position), _scout_visual.visible, cover)
+	var guard_anchor := guard.global_position + Vector3.UP * 0.38
+	controls.show_guard_awareness(camera.unproject_position(guard_anchor), awareness)

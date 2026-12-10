@@ -19,7 +19,7 @@ safe_margin = 0.001
 
 [node name="Camera3D" type="Camera3D" parent="."]
 projection = 1
-size = 0.92
+size = 1.22
 current = true
 
 [node name="Lighting" type="DirectionalLight3D" parent="."]

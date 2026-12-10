@@ -24,6 +24,8 @@ var _new_raid: Button
 var _appearance: Button
 var _alert: ProgressBar
 var _footsteps: Label
+var _cover: Label
+var _guard_awareness: Label
 var _scout_screen := Vector2.ZERO
 var _scout_marker := false
 
@@ -38,6 +40,12 @@ func _ready() -> void:
 	_footsteps = _label(16)
 	_footsteps.add_theme_stylebox_override("normal", _panel(INK))
 	_footsteps.hide()
+	_cover = _label(16)
+	_cover.add_theme_color_override("font_color", ACCENT)
+	_cover.hide()
+	_guard_awareness = _label(17)
+	_guard_awareness.add_theme_stylebox_override("normal", _panel(INK))
+	_guard_awareness.hide()
 	_controls_hint = _label(14)
 	_controls_hint.text = "WASD / arrows · E or numbers\nController · Left stick, D-pad, A / Cross"
 	_controls_hint.visible = not touch_visible
@@ -127,11 +135,30 @@ func show_footsteps(projected: Vector2, playing: bool) -> void:
 			_footsteps.position.y = maxf(8.0, joystick_rect.position.y - _footsteps.size.y - 6.0)
 
 
-func show_scout_position(where: Vector2, show_marker: bool) -> void:
-	if show_marker != _scout_marker or (show_marker and where.distance_squared_to(_scout_screen) > 1):
+func show_scout_position(where: Vector2, show_marker: bool, cover: String) -> void:
+	if show_marker != _scout_marker or (show_marker and where.distance_squared_to(_scout_screen) > 0.25):
 		_scout_screen = where
 		_scout_marker = show_marker
 		queue_redraw()
+	_cover.visible = not cover.is_empty()
+	if _cover.visible:
+		if _cover.text != cover:
+			_cover.text = cover
+			_cover.reset_size()
+		_cover.position = where + Vector2(-_cover.size.x * 0.5, 10.0)
+
+
+func show_guard_awareness(where: Vector2, caption: String) -> void:
+	_guard_awareness.visible = not caption.is_empty() and Rect2(Vector2.ZERO, size).has_point(where)
+	if not _guard_awareness.visible:
+		return
+	var text := "  %s  " % caption
+	if _guard_awareness.text != text:
+		_guard_awareness.text = text
+		_guard_awareness.reset_size()
+		_guard_awareness.add_theme_color_override("font_color", Color("#ffb587") if caption == "Spotted" else PARCHMENT)
+	_guard_awareness.position = (where + Vector2(32.0, -_guard_awareness.size.y - 8.0)).clamp(
+		Vector2(12.0, 72.0), size - _guard_awareness.size - Vector2(12.0, 12.0))
 
 
 func _layout() -> void:
@@ -224,8 +251,10 @@ func _set_stick(point: Vector2) -> void:
 
 func _draw() -> void:
 	if _scout_marker:
-		draw_arc(_scout_screen, 9, 0, TAU, 22, INK, 3.5, true)
-		draw_arc(_scout_screen, 9, 0, TAU, 22, PARCHMENT, 1.5, true)
+		draw_set_transform(_scout_screen + Vector2(0, 2), 0, Vector2(1.0, 0.48))
+		draw_arc(Vector2.ZERO, 10.0, 0, TAU, 28, INK, 4.5, true)
+		draw_arc(Vector2.ZERO, 10.0, 0, TAU, 28, PARCHMENT, 2.0, true)
+		draw_set_transform(Vector2.ZERO)
 	if stick_finger >= 0:
 		var center := _stick_origin
 		draw_circle(center, STICK_RADIUS, Color(0.08, 0.13, 0.09, 0.69), true, -1.0, true)
