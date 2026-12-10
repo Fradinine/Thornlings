@@ -9,16 +9,22 @@ const STICK_RADIUS := 53.0
 const PARCHMENT := Color("#f3e5c9")
 const INK := Color("#20271e")
 const ACCENT := Color("#c7d09c")
+const STICK_WAKE_THRESHOLD := 0.28
+const STICK_CHANGE_THRESHOLD := 0.16
+
+enum InputMode { KEYBOARD_MOUSE, CONTROLLER, TOUCH }
 
 var movement := Vector2.ZERO
 var stick_finger := -1
-var touch_visible := false
+var input_mode := InputMode.KEYBOARD_MOUSE
 var _stick_origin := Vector2.ZERO
+var _stick_axes: Dictionary = {}
 var _status: Label
 var _message: Label
 var _controls_hint: Label
 var _action_buttons: Array[Button] = []
 var _action_ids := PackedStringArray()
+var _action_labels := PackedStringArray()
 var _retry: Button
 var _new_raid: Button
 var _appearance: Button
@@ -26,6 +32,7 @@ var _alert: ProgressBar
 var _footsteps: Label
 var _cover: Label
 var _guard_awareness: Label
+var _action_rail := Rect2()
 var _scout_screen := Vector2.ZERO
 var _scout_marker := false
 
@@ -33,7 +40,8 @@ var _scout_marker := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	touch_visible = DisplayServer.is_touchscreen_available()
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		input_mode = InputMode.TOUCH
 	_status = _label(19)
 	_status.position = Vector2(21, 14)
 	_message = _label(17)
@@ -47,8 +55,13 @@ func _ready() -> void:
 	_guard_awareness.add_theme_stylebox_override("normal", _panel(INK))
 	_guard_awareness.hide()
 	_controls_hint = _label(14)
-	_controls_hint.text = "WASD / arrows · E or numbers\nController · Left stick, D-pad, A / Cross"
-	_controls_hint.visible = not touch_visible
+	var hint_panel := _panel(Color(0.125, 0.153, 0.118, 0.94))
+	hint_panel.content_margin_left = 12.0
+	hint_panel.content_margin_right = 12.0
+	hint_panel.content_margin_top = 8.0
+	hint_panel.content_margin_bottom = 8.0
+	_controls_hint.add_theme_stylebox_override("normal", hint_panel)
+	_controls_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_retry = _button("Retry", retry_requested.emit)
 	_new_raid = _button("New raid", new_raid_requested.emit)
 	_appearance = _button("Goggled scout", appearance_requested.emit)
@@ -76,9 +89,11 @@ func show_raid(seed_number: int, items: int, value: int, powder: int, alert: flo
 
 func _show_actions(actions: Array[Dictionary]) -> void:
 	var ids := PackedStringArray()
+	var labels := PackedStringArray()
 	for action in actions:
 		ids.append(action.id)
-	if ids == _action_ids:
+		labels.append(action.label)
+	if ids == _action_ids and labels == _action_labels:
 		return
 
 	var previous_index := _action_buttons.find(get_viewport().gui_get_focus_owner())
@@ -88,11 +103,11 @@ func _show_actions(actions: Array[Dictionary]) -> void:
 		button.queue_free()
 	_action_buttons.clear()
 	_action_ids = ids
+	_action_labels = labels
 	for index in actions.size():
 		var action := actions[index]
 		var id: String = action.id
-		var caption := "%d  %s" % [index + 1, action.label]
-		_action_buttons.append(_button(caption, func() -> void: interact_requested.emit(id)))
+		_action_buttons.append(_button(action.label, func() -> void: interact_requested.emit(id)))
 	if not previous_id.is_empty() and _action_ids.has(previous_id):
 		_action_buttons[_action_ids.find(previous_id)].grab_focus()
 	_layout()
@@ -125,9 +140,8 @@ func show_footsteps(projected: Vector2, playing: bool) -> void:
 	var rail := center - Vector2(82, 86)
 	var travel := minf(rail.x / maxf(absf(direction.x), 0.001), rail.y / maxf(absf(direction.y), 0.001))
 	_footsteps.position = center + direction * maxf(0.0, travel) - _footsteps.size * 0.5
-	if _footsteps.position.x > size.x - 246 and not _action_buttons.is_empty():
-		var top := _action_buttons[0].position.y
-		_footsteps.position.y = minf(_footsteps.position.y, top - _footsteps.size.y - 8.0)
+	if _action_rail.intersects(Rect2(_footsteps.position, _footsteps.size)):
+		_footsteps.position.y = _action_rail.position.y - _footsteps.size.y - 8.0
 	if stick_finger >= 0:
 		var radius := Vector2.ONE * STICK_RADIUS
 		var joystick_rect := Rect2(_stick_origin - radius, radius * 2.0)
@@ -159,33 +173,108 @@ func show_guard_awareness(where: Vector2, caption: String) -> void:
 		_guard_awareness.add_theme_color_override("font_color", Color("#ffb587") if caption == "Spotted" else PARCHMENT)
 	_guard_awareness.position = (where + Vector2(32.0, -_guard_awareness.size.y - 8.0)).clamp(
 		Vector2(12.0, 72.0), size - _guard_awareness.size - Vector2(12.0, 12.0))
+	if _action_rail.intersects(Rect2(_guard_awareness.position, _guard_awareness.size)):
+		_guard_awareness.position.x = maxf(12.0, _action_rail.position.x - _guard_awareness.size.x - 8.0)
 
 
 func _layout() -> void:
-	_retry.position = Vector2(size.x - 226, 18)
-	_retry.size = Vector2(91, 45)
-	_new_raid.position = Vector2(size.x - 125, 18)
-	_new_raid.size = Vector2(108, 45)
-	_appearance.position = Vector2(size.x - 424, 18)
-	_appearance.size = Vector2(188, 45)
+	var touch := input_mode == InputMode.TOUCH
+	var margin := 22.0 if size.x >= 600.0 else 14.0
+	var right := size.x - margin
+	var width := minf(260.0 if touch else 232.0, size.x * 0.48)
+	var gap := 8.0
+	var left := right - width
+	var utility_height := 52.0 if touch else 44.0
+	var utility_bottom := margin + utility_height
+	if touch or size.x < 640.0:
+		_appearance.position = Vector2(left, margin)
+		_appearance.size = Vector2(width, utility_height)
+		var half := (width - gap) * 0.5
+		_retry.position = Vector2(left, utility_bottom + gap)
+		_retry.size = Vector2(half, utility_height)
+		_new_raid.position = Vector2(left + half + gap, utility_bottom + gap)
+		_new_raid.size = Vector2(half, utility_height)
+		utility_bottom += gap + utility_height
+	else:
+		_new_raid.position = Vector2(right - 102.0, margin)
+		_new_raid.size = Vector2(102.0, utility_height)
+		_retry.position = Vector2(_new_raid.position.x - gap - 91.0, margin)
+		_retry.size = Vector2(91.0, utility_height)
+		_appearance.position = Vector2(_retry.position.x - gap - 188.0, margin)
+		_appearance.size = Vector2(188.0, utility_height)
+	for button in [_retry, _new_raid, _appearance]:
+		button.add_theme_font_size_override("font_size", 18 if touch else 16)
+
+	var bottom := size.y - margin
+	_controls_hint.visible = not touch
+	if _controls_hint.visible:
+		_controls_hint.text = "Move   Left stick\nChoose   D-pad, then A / Cross" if input_mode == InputMode.CONTROLLER \
+			else "Move   WASD / arrows\nUse   E, number keys, or click"
+		_controls_hint.size = Vector2(width, 0.0)
+		_controls_hint.position = Vector2(left, bottom - _controls_hint.size.y)
+		bottom = _controls_hint.position.y - gap
+	var count := _action_buttons.size()
+	var height := 66.0 if touch else 46.0
+	if count > 0:
+		height = clampf((bottom - utility_bottom - gap * count) / count, 32.0, height)
+	var top := bottom - count * (height + gap) + (gap if count > 0 else 0.0)
 	for index in _action_buttons.size():
 		var button := _action_buttons[index]
-		button.position = Vector2(size.x - 246, size.y - 22 - 50 * (_action_buttons.size() - index))
-		button.size = Vector2(225, 45)
+		var label := _action_labels[index]
+		button.text = "%d   %s" % [index + 1, label] if input_mode == InputMode.KEYBOARD_MOUSE else label
+		button.position = Vector2(left, top + index * (height + gap))
+		button.size = Vector2(width, height)
+		button.add_theme_font_size_override("font_size", 20 if touch else 16)
+	var rail_top := top if count > 0 else _controls_hint.position.y if _controls_hint.visible else size.y
+	_action_rail = Rect2(left, rail_top, width, size.y - rail_top)
 	_message.position = Vector2(21, 91)
-	_controls_hint.position = Vector2(21, size.y - 50)
 	queue_redraw()
+
+
+func _set_input_mode(mode: InputMode) -> void:
+	if input_mode == mode:
+		return
+	input_mode = mode
+	if mode != InputMode.TOUCH:
+		clear_touch()
+	_layout()
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
+		_set_input_mode(InputMode.CONTROLLER)
 		_gamepad_action(event.button_index)
 		return
+	if event is InputEventJoypadMotion:
+		if event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			var axis := Vector2i(event.device, event.axis)
+			var previous: float = _stick_axes.get(axis, 0.0)
+			if absf(event.axis_value) <= 0.20:
+				_stick_axes.erase(axis)
+			elif absf(event.axis_value) >= STICK_WAKE_THRESHOLD \
+					and absf(event.axis_value - previous) >= STICK_CHANGE_THRESHOLD:
+				_stick_axes[axis] = event.axis_value
+				_set_input_mode(InputMode.CONTROLLER)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		_set_input_mode(InputMode.KEYBOARD_MOUSE)
 		var index := int(event.physical_keycode) - int(KEY_1)
 		if index >= 0 and index < _action_buttons.size():
 			_action_buttons[index].pressed.emit()
 			get_viewport().set_input_as_handled()
+		return
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			# Let the button receive its release in the layout where the click started.
+			if not event.pressed:
+				_set_input_mode.call_deferred(InputMode.KEYBOARD_MOUSE)
+		elif event.pressed:
+			_set_input_mode(InputMode.KEYBOARD_MOUSE)
+		return
+	if event is InputEventMouseMotion and event.relative.length_squared() >= 9.0:
+		_set_input_mode(InputMode.KEYBOARD_MOUSE)
 		return
 	if event is InputEventScreenTouch:
 		if event.canceled or not event.pressed:
@@ -193,15 +282,18 @@ func _input(event: InputEvent) -> void:
 				clear_touch()
 				get_viewport().set_input_as_handled()
 			return
-		touch_visible = true
-		_controls_hint.hide()
-		queue_redraw()
+		# Use the hitboxes the player saw, even if this tap changes the layout.
+		var tapped: Button
 		for button in _controls_in_order():
 			if button.get_global_rect().has_point(event.position):
-				if not button.disabled:
-					button.pressed.emit()
-				get_viewport().set_input_as_handled()
-				return
+				tapped = button
+				break
+		_set_input_mode(InputMode.TOUCH)
+		if tapped != null:
+			if not tapped.disabled:
+				tapped.pressed.emit()
+			get_viewport().set_input_as_handled()
+			return
 		if stick_finger == -1 and event.position.x < size.x * 0.5:
 			stick_finger = event.index
 			_stick_origin = event.position
@@ -277,6 +369,7 @@ func _button(caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_ALL
+	button.clip_text = true
 	button.add_theme_font_size_override("font_size", 16)
 	button.add_theme_color_override("font_color", PARCHMENT)
 	button.add_theme_color_override("font_pressed_color", INK)

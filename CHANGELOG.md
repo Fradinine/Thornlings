@@ -2,6 +2,20 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 10, 2026 — HUD follows the active controls
+
+- Keyboard and mouse show numbered action choices and keyboard hints on the right. Controller input shows the left-stick, D-pad, and confirm hints in the same area.
+- Touch shows larger buttons along the right edge. The movement stick still appears under the left thumb, and a second finger can use the actions.
+- You can switch between inputs during a raid. The first tap or click still uses the button visible at the start of that input.
+
+![Keyboard and mouse show numbered actions and shortcuts on the right](docs/changelog/godot-hud-keyboard.jpg)
+
+![Controller input shows a focused action and D-pad and confirm hints](docs/changelog/godot-hud-controller.jpg)
+
+![Touch input shows bigger action buttons on the right and a floating joystick on the left](docs/changelog/godot-hud-touch.jpg)
+
+All four Godot smoke suites passed. The screenshots came from the running kitchen raid using simulated inputs. Physical phone and controller testing is pending.
+
 ## December 10, 2026 — Playable generated cottage raid
 
 The Godot cottage raid test lets you sneak through five generated houses, hide in a basket, take floor loot, and return to the green mat. The human patrols between rooms and telegraphs a grab up close. **New Raid** rolls another cottage, and **Retry** restores the current map code and its loot.

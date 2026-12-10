@@ -342,3 +342,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T07 / T10 / T17 / T32 | Added a ground-level raid scene using the fitted cottages and their cross-room patrols. The scout can take loot, hide, evade a telegraphed grab, and extract. Retry repeats the map and New Raid chooses a different one. Gameplay playbook P1 and P6.
 - Verification | Three Godot smoke suites passed. The generated raid test walked from the entrance to kitchen loot and back in all five layouts with the human patrolling. It also checked hiding, capture, retry, and reroll. Desktop captures show both kitchen orientations. Raised routes, chase, and equipment are still pending in this scene.
+
+## Godot input-aware HUD — December 10, 2026
+
+- T04 / T41 | The shared HUD follows keyboard and mouse, controller, and touch input. Action choices stay on the right. Touch enlarges the buttons and keeps the floating left-side stick.
+- Verification | Four smoke suites passed, including controller drift, emulated mouse events, switching during the first tap or click, simultaneous touch movement and action selection, and full kitchen and generated raids. Desktop captures show all three layouts. Physical-device testing is pending.
