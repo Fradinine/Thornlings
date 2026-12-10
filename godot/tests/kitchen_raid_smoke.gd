@@ -27,6 +27,7 @@ func _run() -> void:
 	await _hiding_and_sight()
 	await _capture_and_retry()
 	await _guard_attack_and_prediction()
+	await _quilt_trap()
 	await _blocked_climb()
 	_check_sprite_library()
 	await _input()
@@ -34,7 +35,7 @@ func _run() -> void:
 	await _stealth_senses()
 	_check_seeds()
 	if failures == 0:
-		print("Kitchen raid passed: floor and upper extraction, six climb directions, blocked climb, hiding, capture, seeded loot, shared controls, imported sprites, vision, noise traps, and telegraphed guard attacks.")
+		print("Kitchen raid passed: extraction, climbing, hiding, capture, seeded loot, shared controls, sprites, vision, noise traps, guard attacks, and the quilt.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -220,6 +221,48 @@ func _guard_attack_and_prediction() -> void:
 	_expect(raid._chase_target(false) == raid._last_seen, "Losing sight only sends the guard to the last known spot")
 	_expect(raid.GUARD_PATROL_SPEED < raid.GUARD_CHASE_SPEED and raid.GUARD_CHASE_SPEED < raid.WALK_SPEED,
 		"The guard's pursuit is slower than the scout's full movement")
+
+
+func _quilt_trap() -> void:
+	raid.start_raid(682)
+	raid.scout.position = SET.QUILT_PULL
+	var toward_quilt := raid._flat(SET.QUILT_DROP - SET.QUILT_PULL).normalized()
+	raid._scout_heading = toward_quilt
+	raid.guard.position = SET.QUILT_DROP + Vector3.RIGHT * 0.51
+	raid._look_guard(Vector2.LEFT)
+	raid._guard_pause = 0.0
+	await physics_frame
+	_expect(raid._action("drop-quilt").kind.is_empty(), "The quilt action is absent outside the guard's drop zone")
+	raid.interact("drop-quilt")
+	_expect(not raid._quilt_used, "An unavailable action cannot consume the quilt")
+	for frame in 50:
+		await _hold(Vector2.ZERO, 1)
+		if raid._action("drop-quilt").kind == "quilt":
+			break
+	_expect(raid._action("drop-quilt").kind == "quilt", "The patrolling guard enters the quilt's drop zone")
+	raid._scout_heading = -toward_quilt
+	_expect(raid._action("drop-quilt").kind.is_empty(), "The action gives away no unseen guard")
+	raid._scout_heading = toward_quilt
+	raid.scout.position.y = SET.WORKTOP
+	_expect(raid._action("drop-quilt").kind.is_empty(), "The raised scout cannot pull a floor-level loop")
+	raid.scout.position.y = 0.0
+	raid._attack.start(raid.GuardAttack.Kind.GRAB, raid.scout.position)
+	raid.interact("drop-quilt")
+	_expect(raid._quilt_used and raid._guard_down > 0.0 and raid.kitchen.fallen_quilt.visible
+		and not raid.kitchen.hanging_quilt.visible, "The quilt drops and temporarily knocks out the guard")
+	_expect(not raid._guard_sees() and not raid._guard_can_reach() and raid._attack.kind == raid.GuardAttack.Kind.NONE,
+		"The quilt interrupts a grab and disables sight and reach during the knockout")
+	var guard_start := raid.guard.position
+	raid._hear_noise(SET.QUILT_PULL)
+	await _hold(Vector2.ZERO, 45)
+	_expect(raid.guard.position == guard_start and raid._heard_at == Vector2.INF, "The unconscious guard ignores noise")
+	_expect(raid._action("drop-quilt").kind.is_empty(), "A used quilt offers no repeat action")
+	raid.scout.position = raid.kitchen.exit
+	await _hold(Vector2.ZERO, 400)
+	_expect(raid._guard_down <= 0.0 and raid.guard.position != guard_start, "The guard recovers and resumes patrol")
+	raid.start_raid(682)
+	_expect(not raid._quilt_used and raid._guard_down == 0.0 and raid.kitchen.hanging_quilt.visible
+		and not raid.kitchen.fallen_quilt.visible, "Retry restores the hanging quilt and live guard")
 
 
 func _start_stomp_case() -> void:

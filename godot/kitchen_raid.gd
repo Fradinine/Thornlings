@@ -20,6 +20,9 @@ const LOOT_REACH := 0.24
 const GUARD_CELL := 0.25
 const REST_WAYPOINT := 4
 const TRAP_HEARING_RANGE := 3.8
+const QUILT_DROP_RADIUS := 0.39
+const QUILT_PULL_REACH := 0.20
+const QUILT_KNOCKOUT_TIME := 6.0
 const PATROL := [
 	Vector2(12.16, 6.81), Vector2(8.82, 6.82), Vector2(7.58, 4.26),
 	Vector2(10.39, 4.05), Vector2(11.99, 4.50),
@@ -57,6 +60,8 @@ var _attack_ring: MeshInstance3D
 var _ring_material: StandardMaterial3D
 var _rest_label: Label3D
 var _guard_resting := false
+var _guard_down := 0.0
+var _quilt_used := false
 var _heard_at := Vector2.INF
 var _scout_heading := Vector2.RIGHT
 var _on_traps: Array[bool] = []
@@ -251,6 +256,10 @@ func start_raid(new_seed: int) -> void:
 	_scout_daze = 0.0
 	_attack.clear()
 	_attack_ring.hide()
+	_guard_down = 0.0
+	_quilt_used = false
+	kitchen.hanging_quilt.show()
+	kitchen.fallen_quilt.hide()
 	_scout_visual.show()
 	guard.position = Vector3(12.16, 0, 6.81)
 	_look_guard(Vector2.UP)
@@ -457,6 +466,8 @@ func interact(action_id := "") -> void:
 			_hide_progress = 0.0
 			_scout_visual.show()
 			scout_state = ScoutState.EXIT_HIDE
+		"quilt":
+			_drop_quilt()
 		"loot":
 			var item := loot[action.index]
 			item.taken = true
@@ -484,6 +495,8 @@ func _available_actions() -> Array[Dictionary]:
 
 	if loot_count > 0 and _near(kitchen.exit, 0.22):
 		actions.append({"id": "exit", "kind": "exit", "label": "Extract loot"})
+	if _can_drop_quilt():
+		actions.append({"id": "drop-quilt", "kind": "quilt", "label": "Drop quilt"})
 	for index in hide_spots.size():
 		var spot := hide_spots[index]
 		if _near(spot.approach, 0.14) and not _guard_sees() and not _guard_can_reach():
@@ -497,6 +510,31 @@ func _available_actions() -> Array[Dictionary]:
 	nearby_loot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
 	actions.append_array(nearby_loot)
 	return actions
+
+
+func _can_drop_quilt() -> bool:
+	return not _quilt_used \
+		and _near(KitchenSet.QUILT_PULL, QUILT_PULL_REACH) \
+		and _flat(scout.position - KitchenSet.QUILT_DROP).length() > QUILT_DROP_RADIUS \
+		and _flat(guard.position - KitchenSet.QUILT_DROP).length() <= QUILT_DROP_RADIUS \
+		and _clear_sight(scout.position + Vector3.UP * 0.075, KitchenSet.QUILT_PULL + Vector3.UP * 0.075) \
+		and _scout_sees_guard()
+
+
+func _drop_quilt() -> void:
+	_quilt_used = true
+	_guard_down = QUILT_KNOCKOUT_TIME
+	_set_guard_resting(false)
+	_guard_pause = 0.6
+	_guard_path.clear()
+	_guard_target = Vector2.INF
+	_heard_at = Vector2.INF
+	_clear_chase()
+	_attack.clear()
+	suspicion = 0.0
+	senses.silence_footsteps()
+	kitchen.hanging_quilt.hide()
+	kitchen.fallen_quilt.show()
 
 
 func _reveal_loot() -> void:
@@ -525,7 +563,7 @@ func _check_noise_traps() -> void:
 
 
 func _hear_noise(at: Vector3) -> void:
-	if guard.position.distance_to(at) > TRAP_HEARING_RANGE or _last_seen != Vector2.INF:
+	if _guard_down > 0.0 or guard.position.distance_to(at) > TRAP_HEARING_RANGE or _last_seen != Vector2.INF:
 		return
 	_heard_at = _flat(at)
 	_guard_pause = 0.0
@@ -642,6 +680,9 @@ func _advance_attack(delta: float) -> void:
 
 
 func _update_guard(delta: float) -> void:
+	if _guard_down > 0.0:
+		_guard_down = maxf(0.0, _guard_down - delta)
+		return
 	var seen := _guard_sees()
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
 	if _guard_resting:
@@ -712,7 +753,7 @@ func _look_guard(direction: Vector2) -> void:
 
 
 func _guard_sees() -> bool:
-	if _guard_resting or scout_state == ScoutState.HIDDEN:
+	if _guard_resting or _guard_down > 0.0 or scout_state == ScoutState.HIDDEN:
 		return false
 	var relative := _flat(scout.position - guard.position)
 	return relative.length_squared() < 3.6 * 3.6 \
@@ -725,7 +766,7 @@ func _guard_has_clear_view() -> bool:
 
 
 func _guard_can_reach() -> bool:
-	if _guard_resting:
+	if _guard_resting or _guard_down > 0.0:
 		return false
 	var relative := scout.position - guard.position
 	return _flat(relative).length_squared() < 0.56 * 0.56 \
@@ -771,7 +812,7 @@ func _scout_sees_guard() -> bool:
 		return false
 	var eye := scout.position + Vector3.UP * 0.083
 	return _clear_sight(eye, guard.position + Vector3.UP * 0.15) \
-		or _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36))
+		or (_guard_down <= 0.0 and _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36)))
 
 
 func _pose_sprites() -> void:
@@ -781,7 +822,9 @@ func _pose_sprites() -> void:
 	elif _scout_daze > 0.0:
 		scout_pose = &"crouch"
 	_scout_visual.pose(_scout_heading, scout_pose, _animation_age, camera)
-	if _attack.kind != GuardAttack.Kind.NONE:
+	if _guard_down > 0.0:
+		_guard_visual.pose_down(camera)
+	elif _attack.kind != GuardAttack.Kind.NONE:
 		_guard_visual.pose(_guard_heading, _attack.animation(), _attack.time, camera, _attack.frame())
 	else:
 		var guard_pose := &"walk" if _guard_walking else (&"look" if _guard_resting else &"idle")
@@ -824,6 +867,8 @@ func _update_hud() -> void:
 				message = "Find loot and return to the green mat"
 			elif _noise_notice > 0.0:
 				message = _noise_label
+			elif not _quilt_used and scout_state == ScoutState.WALK and _near(KitchenSet.QUILT_PULL, QUILT_PULL_REACH):
+				message = "Wait for the human under the quilt" if not _can_drop_quilt() else ""
 			elif scout_state == ScoutState.WALK:
 				for link in links:
 					if _near(link.from, 0.21) or _near(link.to, 0.20):
@@ -838,10 +883,12 @@ func _update_hud() -> void:
 		elif kitchen.under_furniture(scout.position) and not _guard_has_clear_view():
 			cover = "In cover"
 		if _guard_visual.visible:
-			if _last_seen != Vector2.INF:
+			if _guard_down > 0.0:
+				awareness = "Waking up" if _guard_down < 1.0 else "Knocked out"
+			elif _last_seen != Vector2.INF:
 				awareness = "Spotted" if _guard_sees() else "Searching"
 			elif _heard_at != Vector2.INF:
 				awareness = "Investigating"
 	controls.show_scout_position(camera.unproject_position(scout.global_position), _scout_visual.visible, cover)
-	var guard_anchor := guard.global_position + Vector3.UP * 0.38
+	var guard_anchor := guard.global_position + Vector3.UP * (0.14 if _guard_down > 0.0 else 0.38)
 	controls.show_guard_awareness(camera.unproject_position(guard_anchor), awareness)

@@ -18,6 +18,8 @@ const WORKTOP := 0.74
 const SEAT := 0.43
 const MUG := Vector3(11.25, WORKTOP, 5.04)
 const BASKET := Vector3(12.54, 0, 7.48)
+const QUILT_DROP := Vector3(9.24, 0, 6.66)
+const QUILT_PULL := Vector3(8.82, 0, 6.24)
 const CAMERA_FADE := preload("res://camera_fade.gdshader")
 
 
@@ -55,6 +57,8 @@ var entrance: Vector3
 var exit: Vector3
 var human_obstacles: Array[Rect2] = []
 var noise_objects: Array[Dictionary] = []
+var hanging_quilt: Node3D
+var fallen_quilt: Node3D
 var _materials: Dictionary = {}
 var _first_occluder := 0
 var _camera_occluders: Array[CameraOccluder] = []
@@ -75,10 +79,13 @@ func furnish(layout: Dictionary) -> void:
 	_build_furniture()
 	_build_hiding_spots()
 	_build_noise_objects()
+	_build_quilt()
 	# Capture the final visual transforms, including rotated cloth and scaled rims.
 	for child in get_children().slice(_first_occluder):
-		if child is MeshInstance3D and not child.is_in_group(&"noise_markers"):
+		if child is MeshInstance3D and not child.is_in_group(&"ground_markers"):
 			_camera_occluders.append(CameraOccluder.new(child))
+	for patch in hanging_quilt.get_children():
+		_camera_occluders.append(CameraOccluder.new(patch))
 
 
 func update_camera_occlusion(camera: Camera3D, feet: Vector3, height: float,
@@ -95,7 +102,7 @@ func update_camera_occlusion(camera: Camera3D, feet: Vector3, height: float,
 	]
 	for occluder in _camera_occluders:
 		var obscures_scout := false
-		if scout_visible:
+		if scout_visible and occluder.visual.is_visible_in_tree():
 			var local_offset := occluder.local_from_world.basis * ray_offset
 			for sample: Vector3 in samples:
 				var local_point := occluder.local_from_world * sample
@@ -219,11 +226,38 @@ func _build_hiding_spots() -> void:
 
 func _build_noise_objects() -> void:
 	_noise_object("Loose spoon", Vector3(7.97, 0, 6.43), 0.17, "spoon")
-	_noise_object("Stacked saucers", Vector3(9.30, 0, 6.83), 0.18, "plates")
+	_noise_object("Stacked saucers", Vector3(9.91, 0, 6.83), 0.18, "plates")
 	_noise_object("Tin lid", Vector3(10.95, 0, 7.04), 0.17, "lid")
 	_noise_object("Loose spoon", Vector3(12.18, 0, 5.13), 0.17, "spoon")
 	_noise_object("Stacked saucers", Vector3(9.20, WORKTOP, 5.75), 0.16, "plates")
 	_noise_object("Tin lid", Vector3(11.19, WORKTOP, 5.91), 0.15, "lid")
+
+
+func _build_quilt() -> void:
+	hanging_quilt = Node3D.new()
+	hanging_quilt.position = QUILT_DROP + Vector3.UP * 0.93
+	add_child(hanging_quilt)
+	fallen_quilt = Node3D.new()
+	fallen_quilt.position = QUILT_DROP + Vector3.UP * 0.028
+	fallen_quilt.rotation.x = -PI * 0.5
+	add_child(fallen_quilt)
+	fallen_quilt.hide()
+	var cloth_colors := [Color("#a65b4f"), Color("#ddab67"), Color("#72846c")]
+	for quilt in [hanging_quilt, fallen_quilt]:
+		box(quilt, Vector3.ZERO, Vector3(0.80, 0.57, 0.016), Color("#654139"))
+		for x in 4:
+			for y in 3:
+				var patch := Vector3((x - 1.5) * 0.189, (y - 1.0) * 0.174, 0.0)
+				box(quilt, patch, Vector3(0.183, 0.168, 0.022), cloth_colors[(x + y) % 3])
+	var upper_knot := Vector3(0, 0.28, -0.025)
+	var lower_knot := QUILT_PULL + Vector3.UP * 0.09 - hanging_quilt.position
+	var cord := box(hanging_quilt, (upper_knot + lower_knot) * 0.5,
+		Vector3(0.012, 0.012, upper_knot.distance_to(lower_knot)), Color("#aa8d60"))
+	cord.look_at(hanging_quilt.to_global(upper_knot))
+	box(hanging_quilt, Vector3(0, 0.57, 0), Vector3(0.016, 0.58, 0.016), Color("#695039"))
+	var loop := _ring(QUILT_PULL + Vector3.UP * 0.015, 0.039, 0.065, 0.014, Color("#d2a660"))
+	loop.add_to_group(&"ground_markers")
+	box(self, QUILT_PULL + Vector3.UP * 0.057, Vector3(0.023, 0.10, 0.024), CLOTH)
 
 
 func _noise_object(label: String, point: Vector3, radius: float, kind: String) -> void:
@@ -233,7 +267,7 @@ func _noise_object(label: String, point: Vector3, radius: float, kind: String) -
 		bounds = Vector3(0.12, 0.038, 0.16)
 	_collider(point + Vector3.UP * bounds.y * 0.5, bounds, BODY)
 	var warning := _ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
-	warning.add_to_group(&"noise_markers")
+	warning.add_to_group(&"ground_markers")
 	match kind:
 		"spoon":
 			var silver := Color("#b9c4c6")

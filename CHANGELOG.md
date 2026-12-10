@@ -2,6 +2,17 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — The hanging quilt
+
+- Approach the brass loop beside the kitchen table and face the quilt. **Drop quilt** appears when the human is visible and steps underneath it.
+- The quilt works once per raid. It stops an attack in progress and leaves the human unconscious for six seconds. **Waking up** appears in the last second before the human can see and move again.
+
+![The Drop quilt action appears while the human passes under the hanging quilt](docs/changelog/godot-quilt-ready.jpg)
+
+![The quilt lies on the floor and the human is marked Knocked out](docs/changelog/godot-quilt-down.jpg)
+
+Both Godot smoke suites passed. A scripted desktop playtest walked from the normal raid entrance and used the contextual button with the human active. Timing and controls on a physical phone are pending.
+
 ## December 9, 2026 — Furniture fades around the Thornling
 
 - The fixed three-quarter camera shows more of the floor in the direction of travel. The goggled Thornling projects to about 37 pixels tall at 960×540 and has a small foot outline to help you see its position.

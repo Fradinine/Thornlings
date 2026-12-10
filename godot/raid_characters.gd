@@ -71,6 +71,9 @@ func load_sheet(id: String, height: float) -> void:
 
 
 func pose(heading: Vector2, action: StringName, time: float, camera: Camera3D, frame_override := -1) -> void:
+	if sprite.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.global_basis = Basis.IDENTITY
 	var basis := camera.global_basis
 	var direction := Vector3(heading.x, 0, heading.y)
 	var front_component := direction.dot(basis.z)
@@ -96,6 +99,15 @@ func pose(heading: Vector2, action: StringName, time: float, camera: Camera3D, f
 	var count := frames.get_frame_count(clip)
 	sprite.frame = clampi(frame_override, 0, count - 1) if frame_override >= 0 \
 		else floori(time * frames.get_animation_speed(clip)) % count
+
+
+func pose_down(camera: Camera3D) -> void:
+	if sprite.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+		return
+	pose(Vector2.LEFT, &"idle", 0.0, camera)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sprite.global_basis = camera.global_basis.rotated(camera.global_basis.z, PI * 0.48)
+	sprite.global_position = global_position + Vector3.UP * 0.12
 
 
 func _add(frames: SpriteFrames, sheet: Texture2D, animation: StringName, cells: Array, fps: float,
