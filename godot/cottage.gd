@@ -1,5 +1,6 @@
 extends Node3D
 
+const CottageKitchen := preload("res://cottage_kitchen.gd")
 const COTTAGE_PATH := "res://fixtures/cottage-682-100.json"
 const VARIANTS_PATH := "res://fixtures/cottage-variants.json"
 const FLOOR_COLOR := Color(0.44, 0.34, 0.22)
@@ -19,6 +20,7 @@ const ROOM_COLORS := {
 @onready var _roll_button: Button = $Overlay/Controls/Actions/RollLayout
 
 var layout: Dictionary
+var kitchen: CottageKitchen
 var _layouts: Array[Dictionary] = []
 
 
@@ -64,6 +66,13 @@ func show_layout(index: int) -> void:
 		for child in group.get_children():
 			group.remove_child(child)
 			child.queue_free()
+	if is_instance_valid(kitchen):
+		remove_child(kitchen)
+		kitchen.queue_free()
+	kitchen = CottageKitchen.new()
+	kitchen.name = "KitchenFurniture"
+	add_child(kitchen)
+	kitchen.furnish(layout)
 
 	var width := float(layout.width)
 	var depth := float(layout.depth)
@@ -82,6 +91,8 @@ func show_layout(index: int) -> void:
 		label.modulate = Color("#f4e6c8")
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.position = room_center + Vector3.UP * 0.44
+		if room.kind == "kitchen":
+			label.position.z -= room.h * 0.26
 		$Geometry.add_child(label)
 
 	for wall: Array in layout.walls:
@@ -94,7 +105,8 @@ func show_layout(index: int) -> void:
 	for item: Array in layout.items:
 		_add_marker(item, LOOT_COLOR, 0.22)
 	for waypoint: Array in layout.patrol:
-		_add_marker(waypoint, PATROL_COLOR, 0.14)
+		var position := kitchen.patrol_position(Vector2(waypoint[0], waypoint[1]))
+		_add_marker([position.x, position.y], PATROL_COLOR, 0.14)
 	_add_marker(layout.exit, EXIT_COLOR, 0.42)
 
 	var camera: Camera3D = $Camera3D

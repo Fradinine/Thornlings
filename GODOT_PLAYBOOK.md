@@ -106,3 +106,9 @@ For the smoke check, approach the guard's rear on the kitchen floor, queue the a
 From the repo root, run `node tools/map-generator/export-godot-cottages.mjs` to regenerate the four variant fixtures through the existing browser adapter. Open [cottage.tscn](godot/cottage.tscn) and press **F6** to run the preview. Roll another layout or select an exact code to reproduce one. The preview clears the previous meshes and bodies before adding the new layout.
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/cottage_smoke.gd` to verify the pool. The check waits for physics to sync after each mount, then verifies collision and casts a ray through both door orientations. When mounting one of these layouts in a raid, derive furniture, climb landings, and patrol routes from room bounds and doorway positions.
+
+### 2026-12-10 · Fitting the kitchen to the room
+
+The [cottage kitchen preview](godot/cottage_kitchen.gd) maps X and Z from the authored kitchen into the generated room, mirrors X around the room when the entry is on its right side, and keeps Y unchanged. Use the generated doorway position for the actual entrance. The kitchen patrol marker moves to the fitted aisle.
+
+Build box colliders from the fitted sizes. At the breadboard, keep the visible boards flush and extend the collider onto both adjoining surfaces. The cottage smoke suite rays check each seam and the doorway-to-patrol approach after replacing a layout.

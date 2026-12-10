@@ -327,3 +327,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T17 / T24 / T32 | Exported four additional layouts from Claude's shared generator through the browser cottage adapter. The Godot preview rolls among five cottages and can reopen any of them by map code.
 - Verification | The export reproduced the same JSON byte for byte. Godot 4.7.2 verified five footprints, kitchens on both sides, collision and doorway clearance after switching, and restoration of the baseline layout. The playable kitchen suite also passed. Room-relative furniture and gameplay across generated cottages are pending.
+
+## Godot room-relative kitchens — December 10, 2026
+
+- T17 / T24 / T32 | The generated cottage preview fits the chair, table, counter, breadboard, and cloths into each kitchen. Door orientation determines the mirror, and the kitchen patrol marker moves into the aisle. The table, seat, and counter use the prototype's heights.
+- Verification | Both smoke suites passed. The cottage test checks furniture bounds, the chair and worktop heights, both breadboard seams, and a clear entry-to-patrol segment in all five layouts. Desktop captures show both orientations. Connecting the fitted rooms to live raids and the separate climbing work is pending.
