@@ -77,7 +77,7 @@ func furnish(layout: Dictionary) -> void:
 	_build_noise_objects()
 	# Capture the final visual transforms, including rotated cloth and scaled rims.
 	for child in get_children().slice(_first_occluder):
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and not child.is_in_group(&"noise_markers"):
 			_camera_occluders.append(CameraOccluder.new(child))
 
 
@@ -232,7 +232,8 @@ func _noise_object(label: String, point: Vector3, radius: float, kind: String) -
 	if kind == "spoon":
 		bounds = Vector3(0.12, 0.038, 0.16)
 	_collider(point + Vector3.UP * bounds.y * 0.5, bounds, BODY)
-	_ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
+	var warning := _ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
+	warning.add_to_group(&"noise_markers")
 	match kind:
 		"spoon":
 			var silver := Color("#b9c4c6")
