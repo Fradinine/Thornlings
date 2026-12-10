@@ -4,9 +4,13 @@ const KitchenSet := preload("res://kitchen_set.gd")
 const RaidControls := preload("res://raid_controls.gd")
 const Characters := preload("res://raid_characters.gd")
 const RaidSenses := preload("res://raid_senses.gd")
+const GuardAttack := preload("res://guard_attack.gd")
 const FIXTURE := "res://fixtures/cottage-682-100.json"
 const CAMERA_OFFSET := Vector3(-3.7, 5.7, 5.6)
 const WALK_SPEED := 1.32
+const GUARD_PATROL_SPEED := 0.64
+const GUARD_CHASE_SPEED := 0.92
+const ATTACK_FLOOR_HEIGHT := 0.12
 const CLIMB_SPEED := 0.96
 const CLIMB_REACH := 0.125
 const CLIMB_HOLD := 0.115
@@ -40,9 +44,16 @@ var links: Array[Dictionary] = []
 var hide_spots: Array[Dictionary] = []
 var loot: Array[Dictionary] = []
 
-var _scout_visual: Node3D
-var _guard_legs: Array[Node3D]
-var _guard_visual: Node3D
+var _scout_visual: Characters
+var _guard_visual: Characters
+var _scout_variant := 0
+var _scout_walking := false
+var _guard_walking := false
+var _animation_age := 0.0
+var _scout_daze := 0.0
+var _attack := GuardAttack.new()
+var _attack_ring: MeshInstance3D
+var _ring_material: StandardMaterial3D
 var _rest_label: Label3D
 var _guard_resting := false
 var _heard_at := Vector2.INF
@@ -58,7 +69,9 @@ var _guard_pause := 0.0
 var _guard_repath := 0.0
 var _guard_target := Vector2.INF
 var _last_seen := Vector2.INF
-var _guard_step := 0.0
+var _chase_time := 0.0
+var _unseen_time := 0.0
+var _observed_velocity := Vector2.ZERO
 var _climb_key := -1
 var _blocked_link := -1
 var _climb_hold := 0.0
@@ -98,10 +111,13 @@ func _ready() -> void:
 	collider.shape = shape
 	collider.position.y = 0.054
 	scout.add_child(collider)
-	_scout_visual = Characters.scout(kitchen, scout)
-	_guard_visual = Node3D.new()
+	_scout_visual = Characters.new()
+	scout.add_child(_scout_visual)
+	_load_scout_appearance()
+	_guard_visual = Characters.new()
 	guard.add_child(_guard_visual)
-	_guard_legs = Characters.guard(kitchen, _guard_visual)
+	_guard_visual.load_sheet("guard", Characters.GUARD_HEIGHT)
+	_setup_attack_marker()
 	_rest_label = Label3D.new()
 	_rest_label.text = "Resting"
 	_rest_label.position.y = 1.48
@@ -136,7 +152,39 @@ func _setup_controls() -> void:
 	controls.interact_requested.connect(func(action_id: String) -> void: _requested_action = action_id)
 	controls.retry_requested.connect(func() -> void: start_raid(seed_number))
 	controls.new_raid_requested.connect(_new_raid)
+	controls.appearance_requested.connect(_cycle_appearance)
 	canvas.add_child(controls)
+	controls.show_appearance(Characters.SCOUTS[_scout_variant][0])
+
+
+func _load_scout_appearance() -> void:
+	var appearance: Array = Characters.SCOUTS[_scout_variant]
+	_scout_visual.load_sheet(appearance[1], appearance[2])
+
+
+func _cycle_appearance() -> void:
+	_scout_variant = (_scout_variant + 1) % Characters.SCOUTS.size()
+	_load_scout_appearance()
+	controls.show_appearance(Characters.SCOUTS[_scout_variant][0])
+	_pose_sprites()
+
+
+func _setup_attack_marker() -> void:
+	_attack_ring = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.89
+	ring.outer_radius = 1.0
+	ring.rings = 24
+	ring.ring_segments = 8
+	_attack_ring.mesh = ring
+	_attack_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring_material = StandardMaterial3D.new()
+	_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_material.render_priority = 10
+	_attack_ring.material_override = _ring_material
+	add_child(_attack_ring)
+	_attack_ring.hide()
 
 
 func _bind(action: StringName, keys: Array[int]) -> void:
@@ -196,8 +244,12 @@ func start_raid(new_seed: int) -> void:
 	scout.position = kitchen.entrance + Vector3(0.22, 0, 0.15)
 	scout.velocity = Vector3.ZERO
 	_scout_heading = Vector2.RIGHT
-	_scout_visual.rotation = Vector3(0, PI * 0.5, 0)
-	_scout_visual.scale = Vector3.ONE
+	_scout_walking = false
+	_guard_walking = false
+	_animation_age = 0.0
+	_scout_daze = 0.0
+	_attack.clear()
+	_attack_ring.hide()
 	_scout_visual.show()
 	guard.position = Vector3(12.16, 0, 6.81)
 	_look_guard(Vector2.UP)
@@ -205,9 +257,8 @@ func start_raid(new_seed: int) -> void:
 	_guard_pause = 1.0
 	_guard_repath = 0.0
 	_guard_target = Vector2.INF
-	_last_seen = Vector2.INF
+	_clear_chase()
 	_guard_path.clear()
-	_guard_step = 0.0
 	_heard_at = Vector2.INF
 	_set_guard_resting(false)
 	_guard_visual.hide()
@@ -219,6 +270,7 @@ func start_raid(new_seed: int) -> void:
 	controls.show_footsteps(Vector2.ZERO, false)
 	_place_loot()
 	_update_camera(1.0)
+	_pose_sprites()
 
 
 func _place_loot() -> void:
@@ -257,6 +309,7 @@ func _physics_process(delta: float) -> void:
 	if raid_state == RaidState.ACTIVE:
 		step(delta, _world_input(input))
 	_update_camera(1.0 - exp(-10.0 * delta))
+	_pose_sprites()
 	_update_senses()
 	_update_hud()
 
@@ -268,6 +321,9 @@ func _world_input(screen: Vector2) -> Vector2:
 
 
 func step(delta: float, input: Vector2) -> void:
+	_animation_age += delta
+	_scout_daze = maxf(0.0, _scout_daze - delta)
+	var scout_start := scout.position
 	match scout_state:
 		ScoutState.WALK:
 			_walk(delta, input)
@@ -275,11 +331,14 @@ func step(delta: float, input: Vector2) -> void:
 			_advance_climb(delta)
 		ScoutState.ENTER_HIDE, ScoutState.EXIT_HIDE:
 			_advance_hide(delta)
+	_scout_walking = scout_start.distance_squared_to(scout.position) > 0.000001
 	_noise_notice = maxf(0.0, _noise_notice - delta)
 	_check_noise_traps()
 	var guard_start := guard.position
 	_update_guard(delta)
-	senses.update_footsteps(guard_start.distance_to(guard.position), guard.position, delta)
+	var guard_travel := guard_start.distance_to(guard.position)
+	_guard_walking = guard_travel > 0.0005
+	senses.update_footsteps(guard_travel, guard.position, delta)
 	_reveal_loot()
 	if raid_state == RaidState.ACTIVE:
 		if not _requested_action.is_empty():
@@ -294,9 +353,8 @@ func _walk(delta: float, input: Vector2) -> void:
 		return
 	if input.length_squared() > 0.01:
 		_scout_heading = input.normalized()
-		_scout_visual.rotation.y = atan2(input.x, input.y)
-	_scout_visual.rotation.x = move_toward(_scout_visual.rotation.x, 0.0, 6.0 * delta)
-	var motion := Vector3(input.x, 0, input.y) * WALK_SPEED
+	var speed := WALK_SPEED * (0.36 if _scout_daze > 0.0 else 1.0)
+	var motion := Vector3(input.x, 0, input.y) * speed
 	var previous := scout.position
 	if not kitchen.supports(previous + motion * delta):
 		if not kitchen.supports(previous + Vector3(motion.x * delta, 0, 0)):
@@ -336,7 +394,6 @@ func _try_climb(delta: float, input: Vector2) -> bool:
 				_climb_path.assign([entry, link.over, link.from if reverse else link.to])
 				_blocked_link = index
 				_scout_heading = direction
-				_scout_visual.rotation.y = atan2(direction.x, direction.y)
 				scout_state = ScoutState.CLIMB
 			# Hold at the foothold during the short intent check.
 			return true
@@ -354,7 +411,6 @@ func _advance_climb(delta: float) -> void:
 		scout_state = ScoutState.WALK
 		return
 	scout.position += motion
-	_scout_visual.rotation.x = -0.24 if motion.y >= 0.0 else 0.24
 	if scout.position.distance_squared_to(goal) < 0.000001:
 		scout.position = goal
 		_climb_path.pop_front()
@@ -370,7 +426,6 @@ func _advance_hide(delta: float) -> void:
 	var base: Vector3 = spot.base
 	var approach: Vector3 = spot.approach
 	var rim_height: float = spot.rim
-	_scout_visual.scale.y = lerpf(1.0, 0.57, smoothstep(0.70, 1.0, travel))
 	if travel < 0.36:
 		scout.position = approach + Vector3.UP * (rim_height * travel / 0.36)
 	elif travel < 0.72:
@@ -477,11 +532,7 @@ func _hear_noise(at: Vector3) -> void:
 
 func _set_guard_resting(value: bool) -> void:
 	_guard_resting = value
-	_guard_visual.scale.y = 0.82 if value else 1.0
-	_guard_visual.rotation.x = 0.09 if value else 0.0
 	_rest_label.visible = value
-	for leg in _guard_legs:
-		leg.rotation.x = 0.0
 
 
 func _build_guard_grid() -> void:
@@ -515,18 +566,93 @@ func _nearest_guard_cell(point: Vector2) -> Vector2i:
 	return closest
 
 
+func _clear_chase() -> void:
+	_last_seen = Vector2.INF
+	_chase_time = 0.0
+	_unseen_time = 0.0
+	_observed_velocity = Vector2.ZERO
+
+
+func _observe_scout(delta: float) -> void:
+	var spot := _flat(scout.position)
+	if _last_seen != Vector2.INF and _unseen_time < 0.12:
+		var measured := ((spot - _last_seen) / maxf(delta, 0.001)).limit_length(WALK_SPEED)
+		_observed_velocity = _observed_velocity.lerp(measured, 1.0 - exp(-6.0 * delta))
+	else:
+		_observed_velocity = Vector2.ZERO
+	_last_seen = spot
+	_unseen_time = 0.0
+	_chase_time += delta
+
+
+func _chase_target(seen: bool) -> Vector2:
+	if not seen:
+		return _last_seen
+	var lead := 0.96 * smoothstep(1.25, 8.0, _chase_time)
+	var guess := _last_seen + _observed_velocity * lead
+	var height := scout.position.y + 0.09
+	if _clear_sight(Vector3(_last_seen.x, height, _last_seen.y), Vector3(guess.x, height, guess.y)):
+		return guess
+	return _last_seen
+
+
+func _ground_attack_clear(point: Vector3) -> bool:
+	return _clear_sight(guard.position + Vector3.UP * 0.17, point + Vector3.UP * 0.055)
+
+
+func _begin_attack() -> bool:
+	if scout.position.y > ATTACK_FLOOR_HEIGHT or scout_state == ScoutState.HIDDEN:
+		return false
+	var offset := _flat(scout.position - guard.position)
+	var distance := offset.length()
+	if distance > GuardAttack.STOMP_REACH or not _ground_attack_clear(scout.position):
+		return false
+
+	var kind := GuardAttack.Kind.NONE
+	if distance <= 0.45 or (_scout_daze > 0.0 and distance <= GuardAttack.GRAB_REACH):
+		kind = GuardAttack.Kind.GRAB
+	elif _scout_daze <= 0.0:
+		kind = GuardAttack.Kind.STOMP
+	if kind == GuardAttack.Kind.NONE:
+		return false
+	_look_guard(offset.normalized())
+	_attack.start(kind, Vector3(scout.position.x, 0, scout.position.z))
+	_guard_path.clear()
+	_guard_target = Vector2.INF
+	return true
+
+
+func _advance_attack(delta: float) -> void:
+	if _attack.advance(delta):
+		var caught_in_zone := scout_state != ScoutState.HIDDEN and scout.position.y <= ATTACK_FLOOR_HEIGHT \
+			and _flat(scout.position - _attack.target).length() <= _attack.radius() \
+			and _ground_attack_clear(scout.position)
+		if _attack.kind == GuardAttack.Kind.STOMP:
+			senses.stomp(_attack.target)
+			if caught_in_zone:
+				_scout_daze = GuardAttack.DAZE_DURATION
+		elif caught_in_zone and _flat(scout.position - guard.position).length() <= GuardAttack.GRAB_REACH:
+			raid_state = RaidState.CAPTURED
+			controls.clear_touch()
+	if raid_state == RaidState.ACTIVE and _attack.time >= _attack.duration():
+		_attack.clear()
+
+
 func _update_guard(delta: float) -> void:
 	var seen := _guard_sees()
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
 	if _guard_resting:
 		return
 	if seen and (suspicion >= 0.66 or _last_seen != Vector2.INF):
-		_last_seen = _flat(scout.position)
+		_observe_scout(delta)
 		_heard_at = Vector2.INF
 		_guard_pause = 0.0
-	if suspicion >= 0.80 and _guard_can_reach() and scout_state != ScoutState.HIDDEN:
-		raid_state = RaidState.CAPTURED
-		controls.clear_touch()
+	elif _last_seen != Vector2.INF:
+		_unseen_time += delta
+	if _attack.kind != GuardAttack.Kind.NONE:
+		_advance_attack(delta)
+		return
+	if seen and suspicion >= 0.80 and _begin_attack():
 		return
 	if _guard_pause > 0.0:
 		_guard_pause -= delta
@@ -535,7 +661,7 @@ func _update_guard(delta: float) -> void:
 	var investigating := _heard_at != Vector2.INF
 	var target: Vector2 = PATROL[_patrol_index]
 	if chasing:
-		target = _last_seen
+		target = _chase_target(seen)
 	elif investigating:
 		target = _heard_at
 	_guard_repath -= delta
@@ -553,11 +679,8 @@ func _update_guard(delta: float) -> void:
 		var heading := (next - position_2d).normalized()
 		if heading.length_squared() > 0.01:
 			_look_guard(heading)
-		var moved := position_2d.move_toward(next, delta * (1.46 if chasing else 0.80))
+		var moved := position_2d.move_toward(next, delta * (GUARD_CHASE_SPEED if chasing else GUARD_PATROL_SPEED))
 		guard.position = Vector3(moved.x, 0, moved.y)
-		_guard_step += moved.distance_to(position_2d) * 12.3
-		for i in _guard_legs.size():
-			_guard_legs[i].rotation.x = sin(_guard_step + i * PI) * 0.24
 		if moved.is_equal_approx(next):
 			_guard_path.remove_at(0)
 		return
@@ -565,7 +688,7 @@ func _update_guard(delta: float) -> void:
 		_look_guard((_flat(scout.position) - _flat(guard.position)).normalized())
 		return
 	if chasing:
-		_last_seen = Vector2.INF
+		_clear_chase()
 		_guard_pause = 0.95
 	elif investigating:
 		_heard_at = Vector2.INF
@@ -577,15 +700,12 @@ func _update_guard(delta: float) -> void:
 			_set_guard_resting(true)
 		else:
 			_guard_pause = 0.68
-	for leg in _guard_legs:
-		leg.rotation.x = 0.0
 	_guard_target = Vector2.INF
 
 
 func _look_guard(direction: Vector2) -> void:
 	if direction.length_squared() > 0.01:
 		_guard_heading = direction
-		guard.rotation.y = atan2(direction.x, direction.y)
 
 
 func _guard_sees() -> bool:
@@ -642,6 +762,29 @@ func _scout_sees_guard() -> bool:
 		or _clear_sight(eye, guard.position + Vector3.UP * (1.16 if _guard_resting else 1.36))
 
 
+func _pose_sprites() -> void:
+	var scout_pose := &"walk" if _scout_walking else &"idle"
+	if scout_state in [ScoutState.CLIMB, ScoutState.ENTER_HIDE, ScoutState.EXIT_HIDE]:
+		scout_pose = &"climb"
+	elif _scout_daze > 0.0:
+		scout_pose = &"crouch"
+	_scout_visual.pose(_scout_heading, scout_pose, _animation_age, camera)
+	if _attack.kind != GuardAttack.Kind.NONE:
+		_guard_visual.pose(_guard_heading, _attack.animation(), _attack.time, camera, _attack.frame())
+	else:
+		var guard_pose := &"walk" if _guard_walking else (&"look" if _guard_resting else &"idle")
+		_guard_visual.pose(_guard_heading, guard_pose, _animation_age, camera)
+
+	_attack_ring.visible = raid_state == RaidState.ACTIVE and _attack.kind != GuardAttack.Kind.NONE \
+		and _attack.time < _attack.windup() + 0.18
+	if _attack_ring.visible:
+		var radius := _attack.radius()
+		_attack_ring.position = _attack.target + Vector3.UP * 0.013
+		_attack_ring.scale = Vector3(radius, 0.028, radius)
+		_ring_material.albedo_color = Color(0.97, 0.67, 0.30, 0.88) if _attack.time < _attack.windup() \
+			else Color(0.93, 0.42, 0.24, 0.88)
+
+
 func _update_senses() -> void:
 	var active := raid_state == RaidState.ACTIVE
 	var eyes_open := scout_state != ScoutState.HIDDEN and raid_state != RaidState.CAPTURED
@@ -657,10 +800,14 @@ func _update_hud() -> void:
 	var message := ""
 	match raid_state:
 		RaidState.ESCAPED: message = "Raid complete"
-		RaidState.CAPTURED: message = "Captured"
+		RaidState.CAPTURED: message = "Caught by the guard"
 		_:
 			if scout_state == ScoutState.HIDDEN:
 				message = "Hidden"
+			elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
+				message = "Grab incoming · move away" if _attack.kind == GuardAttack.Kind.GRAB else "Stomp incoming · step out of the ring"
+			elif _scout_daze > 0.0:
+				message = "Dazed"
 			elif scout_state == ScoutState.CLIMB:
 				message = "Climbing"
 			elif _near(kitchen.exit, 0.53) or (loot_count == 0 and scout.position.x < 7.60):

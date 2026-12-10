@@ -15,6 +15,7 @@ var _heading := Vector2.INF
 var _listener: AudioListener3D
 var _footsteps: AudioStreamPlayer3D
 var _clatter: AudioStreamPlayer3D
+var _impact: AudioStreamPlayer3D
 var _step_distance := 0.0
 var _step_pulse := 0.0
 var _audio_enabled := true
@@ -46,6 +47,8 @@ func setup(scout: Node3D) -> void:
 	_listener.make_current()
 	_footsteps = _player(_short_sound(false), -3.5)
 	_clatter = _player(_short_sound(true), -6.5)
+	_impact = _player(_short_sound(false), 0.0)
+	_impact.pitch_scale = 0.68
 
 
 func orient_listener(camera_basis: Basis) -> void:
@@ -115,12 +118,20 @@ func reset_audio() -> void:
 	silence_footsteps()
 	if _clatter.playing:
 		_clatter.stop()
+	if _impact.playing:
+		_impact.stop()
 
 
 func clatter(at: Vector3) -> void:
 	_clatter.global_position = at
 	if _audio_enabled:
 		_clatter.play()
+
+
+func stomp(at: Vector3) -> void:
+	_impact.global_position = at
+	if _audio_enabled:
+		_impact.play()
 
 
 func _player(stream: AudioStreamWAV, volume: float) -> AudioStreamPlayer3D:

@@ -3,6 +3,7 @@ extends Control
 signal interact_requested(action_id: String)
 signal retry_requested
 signal new_raid_requested
+signal appearance_requested
 
 const STICK_RADIUS := 53.0
 const PARCHMENT := Color("#f3e5c9")
@@ -20,6 +21,7 @@ var _action_buttons: Array[Button] = []
 var _action_ids := PackedStringArray()
 var _retry: Button
 var _new_raid: Button
+var _appearance: Button
 var _alert: ProgressBar
 var _footsteps: Label
 var _scout_screen := Vector2.ZERO
@@ -41,6 +43,8 @@ func _ready() -> void:
 	_controls_hint.visible = not touch_visible
 	_retry = _button("Retry", retry_requested.emit)
 	_new_raid = _button("New raid", new_raid_requested.emit)
+	_appearance = _button("Goggled scout", appearance_requested.emit)
+	_appearance.tooltip_text = "Change Thornling appearance"
 	_alert = ProgressBar.new()
 	_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert.show_percentage = false
@@ -84,6 +88,10 @@ func _show_actions(actions: Array[Dictionary]) -> void:
 	if not previous_id.is_empty() and _action_ids.has(previous_id):
 		_action_buttons[_action_ids.find(previous_id)].grab_focus()
 	_layout()
+
+
+func show_appearance(label: String) -> void:
+	_appearance.text = label + "  ›"
 
 
 func clear_touch() -> void:
@@ -131,6 +139,8 @@ func _layout() -> void:
 	_retry.size = Vector2(91, 45)
 	_new_raid.position = Vector2(size.x - 125, 18)
 	_new_raid.size = Vector2(108, 45)
+	_appearance.position = Vector2(size.x - 424, 18)
+	_appearance.size = Vector2(188, 45)
 	for index in _action_buttons.size():
 		var button := _action_buttons[index]
 		button.position = Vector2(size.x - 246, size.y - 22 - 50 * (_action_buttons.size() - index))
@@ -177,7 +187,7 @@ func _input(event: InputEvent) -> void:
 
 func _controls_in_order() -> Array[Button]:
 	var buttons := _action_buttons.duplicate()
-	buttons.append_array([_retry, _new_raid])
+	buttons.append_array([_retry, _new_raid, _appearance])
 	return buttons
 
 

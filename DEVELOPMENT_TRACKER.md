@@ -54,7 +54,7 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ◐ T11 | Three-stage prototype exists; replace fixed victory with escalating settlement progression
 
-◐ T12 | Prototype victory/capture tested; implement health, individual capture and run-end rules
+◐ T12 | Godot raid extraction succeeds and getting caught ends the raid; squad run-end rules are pending
 
 ◐ T12 | Victory, defeat and restart — victory and capture logic tests passed; full run and restart validation pending
 
@@ -116,7 +116,7 @@ v0.3 — Landscape-first layout, analog thumbstick, dead zone, variable speed an
 
 ## Milestones and maintenance
 
-Open decisions: successful run completion or retirement, recovery after total capture, equipment retention rules, backpack dimensions and rotation, AI order details, health recovery and knockout duration. Current canvas graphics are placeholders; physical device performance unverified.
+Open decisions: successful run completion or retirement, recovery after total capture, equipment retention rules, backpack dimensions and rotation, AI order details and knockout duration. Current canvas graphics are placeholders; physical device performance unverified.
 
 After each work session, update task status, version, test evidence, blockers, next action and owner. Record actual deployment separately from source commits. Ian approves major scope changes. ChatGPT and Claude should avoid concurrent edits to the same module; use GitHub handoffs and separate branches.
 
@@ -128,7 +128,7 @@ Camera: isometric. Art: whimsical woodland. Tone: cozy and mischievous. Platform
 
 Camp loop: scout and choose villages; each day deploy individual Thornlings to different villages or group them in one. Rescue imprisoned Thornlings to grow the camp. Completing villages unlocks richer settlements as higher difficulty runs with greater risk and rewards. Exact day scheduling remains open. Switch between Thornlings while other squad members follow AI orders. A run fails when every Thornling is captured.
 
-Combat: tiny Thornlings cannot fight humans head-on. Stealth attacks knock out unaware humans; alerted humans require expendable equipment for knockouts. Capture encounters can cost loot or health; zero health means knockout, capture and loss of that Thornling. Captured Thornlings can reappear as prisoners in future runs.
+Combat: tiny Thornlings rely on stealth, carried tools, and environmental opportunities. In the Godot raid, a stomp temporarily dazes and slows the scout. Getting caught by the human is the raid's only failure condition. Captured Thornlings can reappear as prisoners in future runs.
 
 Technical direction: Three.js browser development first, eventual Godot migration. Use modular JavaScript, separate simulation from rendering/input, versioned JSON for rooms, items, characters and saves, and portable assets such as glTF or sprites. Godot requires a port, not direct code import. Orthographic 3D camera is a proposed implementation. Validate mobile performance before committing to art complexity.
 
@@ -142,7 +142,7 @@ Expanded checklist — new scope
 
 ☐ T24 | Modular room assembly and connectivity validation — Claude (extends T17)
 
-☐ T25 | Health, loot loss and individual capture — ChatGPT
+◐ T25 | Human grab ends the Godot raid on capture; persistent prisoners are pending — ChatGPT
 
 ☐ T26 | Stealth knockout and consumable equipment — ChatGPT / Claude
 
@@ -294,3 +294,10 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T04 / T16 | The orthographic span is 0.92 world units. The scout projects to 9.1% of the viewport height, about 49 px at 960×540. Touching the left half anchors the joystick at that touch. Release and cancellation clear the control.
 - T08 | A depth-based color grade replaces the painted ground overlay. Static geometry stays readable in grayscale outside the sight area. Guard and loot meshes follow the scout's current line of sight, and unseen loot actions are unavailable.
 - Verification | Both Godot smoke suites passed. The desktop renderer verified colored visible terrain, neutral-gray unseen terrain, and the floating joystick. Touch tests covered left and right touches, a second finger, release, cancellation, and re-anchoring. Physical phone testing is pending.
+
+## 2b sprites, pursuit, and raid capture — December 9, 2026
+
+- T16 | Imported the exact sprite sheets from the Thornlings animation preview. The appearance button cycles six scouts. The guard's facing, walk, grab, and stomp use the painted frames.
+- T07 / T12 / T25 | Patrol speed is 0.64 units/s and pursuit is 0.92, below the scout's 1.32. Prediction uses the scout's visible movement and grows over a sustained chase. Losing sight returns the guard to the last seen position.
+- Capture is the raid's only failure. A grab reaches a locked target after a 0.78-second windup. A stomp lands after 0.88 seconds and briefly slows scouts in its radius. The ground attacks can be dodged.
+- Verification | Godot 4.7.2 passed both raid suites, including a grab escape, a successful capture, a dodged stomp, daze without failure, lost sight, and all six imported appearances. The two captures were rendered with Compatibility.

@@ -46,9 +46,9 @@ void fragment() {
 		float depth_fade = 1.0 - smoothstep(max(0.0, reach - 0.13), reach + 0.006, distance_to_scout);
 		visibility = angle_fade * depth_fade;
 	}
-	if (scout_visible && depth > 0.00001 && relative.y >= -0.008 && relative.y <= 0.13) {
+	if (scout_visible && depth > 0.00001 && relative.y >= -0.008 && relative.y <= 0.165) {
 		// Keep the tiny scout readable where its own body crosses the sight boundary.
-		float scout_color = 1.0 - smoothstep(0.047, 0.083, distance_to_scout);
+		float scout_color = 1.0 - smoothstep(0.055, 0.11, distance_to_scout);
 		visibility = max(visibility, scout_color);
 	}
 	ALBEDO = mix(unseen, scene, visibility);
