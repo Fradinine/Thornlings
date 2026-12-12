@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 12, 2026 — The human follows across rooms
+
+- In the generated cottage raid, the human can follow the Thornling through doorways. He moves slower than the Thornling and starts anticipating visible movement during a sustained chase.
+- Break line of sight to leave him searching the last spot he saw you. If he loses you, he returns to his patrol.
+- Keyboard hints now fit on the right from the moment a raid starts. Footstep and pursuit captions stay readable when both appear.
+
+![The human crosses the kitchen doorway with Spotted visible in cottage 682-100](docs/changelog/godot-cottage-pursuit-spotted.jpg)
+
+![The human searches the last sighting across the doorway in cottage 42-100](docs/changelog/godot-cottage-pursuit-searching.jpg)
+
+All four Godot smoke suites passed, including pursuit, search, and patrol recovery with the kitchen on either side. The desktop captures use staged encounters in the running Godot raid. Physical phone and controller playtests are pending.
+
 ## December 10, 2026 — HUD follows the active controls
 
 - Keyboard and mouse show numbered action choices and keyboard hints on the right. Controller input shows the left-stick, D-pad, and confirm hints in the same area.

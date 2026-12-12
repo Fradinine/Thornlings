@@ -347,3 +347,9 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T04 / T41 | The shared HUD follows keyboard and mouse, controller, and touch input. Action choices stay on the right. Touch enlarges the buttons and keeps the floating left-side stick.
 - Verification | Four smoke suites passed, including controller drift, emulated mouse events, switching during the first tap or click, simultaneous touch movement and action selection, and full kitchen and generated raids. Desktop captures show all three layouts. Physical-device testing is pending.
+
+## Godot pursuit through generated cottages — December 12, 2026
+
+- T07 / T08 / T17 | The human chases the Thornling between generated rooms. Sight is blocked by walls. During a sustained chase the human leads from observed movement, searches the last sighting after losing the Thornling, and rejoins his patrol route.
+- T04 | Fixed the right-side keyboard hints on the first frame and kept the footstep and pursuit captions from overlapping.
+- Verification | All four Godot smoke suites passed. The generated raid test covers pursuit across both kitchen door orientations, last-sighting search, patrol recovery, and loot extraction across all five maps. Physical-device testing, raised routes, and equipment in generated cottages are pending.

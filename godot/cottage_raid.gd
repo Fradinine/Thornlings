@@ -5,6 +5,9 @@ const RaidSenses := preload("res://raid_senses.gd")
 const GuardAttack := preload("res://guard_attack.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
 const LOOT_REACH := 0.24
+const GUARD_SIGHT_RANGE := 1.65
+const SEARCH_PAUSE := 1.05
+const ROUTE_REFRESH := 0.22
 
 var scout: CharacterBody3D
 var controls: RaidControls
@@ -22,6 +25,15 @@ var _requested := ""
 var _attack := GuardAttack.new()
 var _warning: MeshInstance3D
 var _appearance := 0
+var suspicion := 0.0
+var _last_seen := Vector2.INF
+var _seen_velocity := Vector2.ZERO
+var _pursuit_age := 0.0
+var _search_left := 0.0
+var _returning_to_patrol := false
+var _guard_route := PackedVector2Array()
+var _route_goal := Vector2.INF
+var _route_refresh := 0.0
 
 
 func _ready() -> void:
@@ -75,6 +87,15 @@ func show_layout(index: int) -> void:
 	_age = 0.0
 	_attack.clear()
 	_warning.hide()
+	suspicion = 0.0
+	_last_seen = Vector2.INF
+	_seen_velocity = Vector2.ZERO
+	_pursuit_age = 0.0
+	_search_left = 0.0
+	_returning_to_patrol = false
+	_guard_route.clear()
+	_route_goal = Vector2.INF
+	_route_refresh = 0.0
 	scout.position = _ground(layout.exit)
 	scout.velocity = Vector3.ZERO
 	_heading = Vector2.UP
@@ -159,8 +180,19 @@ func _move_scout(direction: Vector2) -> void:
 
 
 func _update_guard(delta: float) -> void:
+	if patrol.points.is_empty():
+		return
+	var seen := _guard_sees_scout()
+	suspicion = clampf(suspicion + delta * (1.4 if seen else -0.44), 0.0, 1.0)
+	if seen and (suspicion >= KitchenRaid.SPOTTED_THRESHOLD or _last_seen != Vector2.INF):
+		_last_seen = Vector2(scout.position.x, scout.position.z)
+		var velocity := Vector2(scout.velocity.x, scout.velocity.z)
+		_seen_velocity = _seen_velocity.lerp(velocity, 1.0 - exp(-6.0 * delta))
+		_pursuit_age += delta
+		_search_left = SEARCH_PAUSE
+		_returning_to_patrol = false
 	if _attack.kind == GuardAttack.Kind.NONE:
-		super._physics_process(delta)
+		_update_guard_route(delta, seen)
 		if _guard_can_grab():
 			_attack.start(GuardAttack.Kind.GRAB, scout.position)
 			_warning.position = scout.position + Vector3.UP * 0.012
@@ -175,6 +207,61 @@ func _update_guard(delta: float) -> void:
 	_guard.pose(_guard_heading, _attack.animation(), _attack.time, $Camera3D, _attack.frame())
 	if _attack.time >= _attack.duration():
 		_attack.clear()
+
+
+func _update_guard_route(delta: float, seen: bool) -> void:
+	if _last_seen != Vector2.INF:
+		var goal := _last_seen
+		if seen:
+			var lead := 0.65 * smoothstep(0.9, 6.0, _pursuit_age)
+			var predicted := goal + _seen_velocity * lead
+			if _clear_sight(Vector3(goal.x, 0.14, goal.y), Vector3(predicted.x, 0.14, predicted.y)):
+				goal = predicted
+		if not seen and _route_goal != _last_seen:
+			_route_goal = Vector2.INF
+		if _walk_guard_route(goal, KitchenRaid.GUARD_CHASE_SPEED, delta) and not seen:
+			_search_left -= delta
+			if _search_left <= 0.0:
+				_last_seen = Vector2.INF
+				_seen_velocity = Vector2.ZERO
+				_pursuit_age = 0.0
+				_returning_to_patrol = true
+				_route_goal = Vector2.INF
+	elif _returning_to_patrol:
+		_returning_to_patrol = not _walk_guard_route(patrol.points[_patrol_index], PATROL_SPEED, delta)
+	else:
+		super._physics_process(delta)
+
+
+func _walk_guard_route(goal: Vector2, speed: float, delta: float) -> bool:
+	var current := Vector2(_guard.position.x, _guard.position.z)
+	_route_refresh -= delta
+	if _route_goal == Vector2.INF or (_route_refresh <= 0.0 and goal.distance_to(_route_goal) >= 0.16):
+		# Finish the current clear segment before switching to a new route.
+		var start := current if _guard_route.is_empty() else _guard_route[0]
+		_guard_route = patrol.route_between(start, goal)
+		_route_goal = goal
+		_route_refresh = ROUTE_REFRESH
+	if _guard_route.is_empty():
+		_guard.pose(_guard_heading, &"idle", _age, $Camera3D)
+		return true
+	var next := _guard_route[0]
+	if not current.is_equal_approx(next):
+		_guard_heading = current.direction_to(next)
+	var at := current.move_toward(next, speed * delta)
+	_guard.position = Vector3(at.x, _guard.position.y, at.y)
+	_guard.pose(_guard_heading, &"walk", _age, $Camera3D)
+	if at.is_equal_approx(next):
+		_guard_route.remove_at(0)
+	return _guard_route.is_empty()
+
+
+func _guard_sees_scout() -> bool:
+	if _hidden or not _near(_guard.position, GUARD_SIGHT_RANGE):
+		return false
+	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
+	return (offset.length_squared() < 0.012 or _guard_heading.dot(offset.normalized()) >= 0.5) \
+		and _clear_sight(_guard.position + Vector3.UP * 0.78, scout.position + Vector3.UP * 0.065)
 
 
 func _guard_can_grab() -> bool:
@@ -198,7 +285,7 @@ func _actions() -> Array[Dictionary]:
 		var point := _ground(layout.items[index])
 		if _taken[index] == 0 and _near(point, LOOT_REACH) and _sees(point):
 			actions.append({"id": "loot-%d" % index, "label": "Take loot", "index": index})
-	if _attack.kind == GuardAttack.Kind.NONE and not _near(_guard.position, 0.55):
+	if _attack.kind == GuardAttack.Kind.NONE and not _near(_guard.position, 0.55) and not _guard_sees_scout():
 		for basket: Dictionary in layout.hidingSpots:
 			var point := Vector3(basket.x, 0.018, basket.z)
 			if _near(point, 0.53) and _shares_room(point):
@@ -247,9 +334,13 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Caught by the human"
 	elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
 		message = "Grab incoming · move away"
-	controls.show_raid(int(layout.seed), carried, carried, 0, 0.0, _actions(), message)
+	var awareness := ""
+	if _guard.visible and _last_seen != Vector2.INF and not escaped:
+		awareness = "Spotted" if _guard_sees_scout() else "Searching"
+	controls.show_guard_awareness(camera.unproject_position(_guard.position + Vector3.UP * 0.38), awareness)
+	controls.show_raid(int(layout.seed), carried, carried, 0, suspicion, _actions(), message)
 	controls._status.text = "Cottage raid test  ·  %s\nLoot %d / %d" % [layout.code, carried, layout.items.size()]
-	controls._alert.hide()
+	controls._alert.visible = suspicion > 0.0 and not escaped and not captured
 
 
 func _ground(point: Array) -> Vector3:

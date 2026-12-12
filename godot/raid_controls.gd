@@ -175,6 +175,11 @@ func show_guard_awareness(where: Vector2, caption: String) -> void:
 		Vector2(12.0, 72.0), size - _guard_awareness.size - Vector2(12.0, 12.0))
 	if _action_rail.intersects(Rect2(_guard_awareness.position, _guard_awareness.size)):
 		_guard_awareness.position.x = maxf(12.0, _action_rail.position.x - _guard_awareness.size.x - 8.0)
+	var footsteps := _footsteps.get_rect()
+	if _footsteps.visible and footsteps.intersects(_guard_awareness.get_rect()):
+		var below := footsteps.end.y + 6.0
+		var above := footsteps.position.y - _guard_awareness.size.y - 6.0
+		_guard_awareness.position.y = below if below + _guard_awareness.size.y <= size.y - 12.0 else above
 
 
 func _layout() -> void:
@@ -210,7 +215,8 @@ func _layout() -> void:
 	if _controls_hint.visible:
 		_controls_hint.text = "Move   Left stick\nChoose   D-pad, then A / Cross" if input_mode == InputMode.CONTROLLER \
 			else "Move   WASD / arrows\nUse   E, number keys, or click"
-		_controls_hint.size = Vector2(width, 0.0)
+		_controls_hint.size.x = width
+		_controls_hint.size.y = _controls_hint.get_minimum_size().y
 		_controls_hint.position = Vector2(left, bottom - _controls_hint.size.y)
 		bottom = _controls_hint.position.y - gap
 	var count := _action_buttons.size()

@@ -130,3 +130,13 @@ Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated
 Update the HUD from input events. Treat deliberate left-stick movement and pressed controller buttons as controller input. Filter emulated pointer events using `InputEvent.DEVICE_ID_EMULATION` and keep the same action buttons when changing their captions and sizes. Hit-test a first touch before resizing its target, and let the GUI finish a mouse click before reflowing the buttons. [Godot InputEvent reference](https://docs.godotengine.org/en/stable/classes/class_inputevent.html)
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/raid_controls_smoke.gd` to exercise changes between keyboard, controller, touch, and mouse. The kitchen suite covers a context action pressed by a second finger while the first finger keeps the joystick active.
+
+### 2026-12-12 · Pursuit in generated rooms
+
+Reuse the patrol grid for pursuit, with the target snapped to an open cell in the same room when the position falls inside a room. Replan from the next waypoint so the human finishes the current clear segment. Store the last position seen independently of the predicted lead. Once the scout disappears, route to that last position, pause to search, then route back to the patrol waypoint.
+
+Open `cottage_raid.tscn` and press **F6** to play. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to repeat the doorway chase and patrol recovery on maps `682-100` and `42-100`.
+
+### 2026-12-12 · Wrapping control hints on startup
+
+Set the width of a wrapping `Label` before reading its `get_minimum_size().y`. Assign that height before aligning the label to the bottom of the viewport. Measuring at the initial width can give the hint a height larger than the screen, even when subsequent wrapping fits.
