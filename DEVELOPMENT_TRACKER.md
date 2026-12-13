@@ -353,3 +353,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T07 / T08 / T17 | The human chases the Thornling between generated rooms. Sight is blocked by walls. During a sustained chase the human leads from observed movement, searches the last sighting after losing the Thornling, and rejoins his patrol route.
 - T04 | Fixed the right-side keyboard hints on the first frame and kept the footstep and pursuit captions from overlapping.
 - Verification | All four Godot smoke suites passed. The generated raid test covers pursuit across both kitchen door orientations, last-sighting search, patrol recovery, and loot extraction across all five maps. Physical-device testing, raised routes, and equipment in generated cottages are pending.
+
+## Godot household sound traps — December 13, 2026
+
+- T07 / T08 / T17 / T33 | Each generated room has a marked household object that clatters on contact. The human rests at a kitchen patrol stop until a nearby clatter sends him to its source. Sight takes priority once the human spots the scout. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid check covers deterministic placements and extraction across five maps, no footsteps during quiet rest, a single clatter per entry, hearing range, and pathing to the object and back to patrol through both kitchen door orientations. Physical phone and controller playtests are pending.

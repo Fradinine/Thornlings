@@ -2,6 +2,17 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Household clutter can wake the human
+
+- Every room in the five generated cottages has a marked spoon, stack of saucers, or tin lid. Go around the ring to pass quietly. Step inside and the object clatters once until you leave and step back in.
+- The human pauses on patrol and rests in the kitchen. A clatter within earshot wakes him. He walks to the object, checks the area, and returns to patrol if he finds nobody. While he stands still, his footstep cues stop.
+
+![The Thornling approaches a loose spoon while the human rests in cottage 682-100](docs/changelog/godot-cottage-clatter-resting.jpg)
+
+![The spoon clatters as the Thornling steps inside the ring, and the human begins investigating](docs/changelog/godot-cottage-clatter-investigating.jpg)
+
+All four Godot smoke suites passed. They cover both kitchen door orientations, trap placement and extraction on all five maps, quiet rest, and patrol recovery. These desktop captures use a staged encounter in the running raid. Physical phone and controller playtests are pending.
+
 ## December 12, 2026 — The human follows across rooms
 
 - In the generated cottage raid, the human can follow the Thornling through doorways. He moves slower than the Thornling and starts anticipating visible movement during a sustained chase.

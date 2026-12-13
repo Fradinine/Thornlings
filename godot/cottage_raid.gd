@@ -8,6 +8,14 @@ const LOOT_REACH := 0.24
 const GUARD_SIGHT_RANGE := 1.65
 const SEARCH_PAUSE := 1.05
 const ROUTE_REFRESH := 0.22
+const TRAP_NOTICE := 1.45
+const TRAP_RADIUS := 0.18
+const TRAP_PROPS := {
+	"main": ["Tin lid", "lid"],
+	"kitchen": ["Loose spoon", "spoon"],
+	"pantry": ["Stacked saucers", "plates"],
+	"bed": ["Tin lid", "lid"],
+}
 
 var scout: CharacterBody3D
 var controls: RaidControls
@@ -34,6 +42,12 @@ var _returning_to_patrol := false
 var _guard_route := PackedVector2Array()
 var _route_goal := Vector2.INF
 var _route_refresh := 0.0
+var _trap_props: KitchenSet
+var _on_traps := PackedByteArray()
+var _noise_notice := 0.0
+var _noise_caption := ""
+var _heard_at := Vector2.INF
+var _guard_resting := false
 
 
 func _ready() -> void:
@@ -96,6 +110,10 @@ func show_layout(index: int) -> void:
 	_guard_route.clear()
 	_route_goal = Vector2.INF
 	_route_refresh = 0.0
+	_heard_at = Vector2.INF
+	_guard_resting = false
+	_noise_notice = 0.0
+	_build_noise_traps()
 	scout.position = _ground(layout.exit)
 	scout.velocity = Vector3.ZERO
 	_heading = Vector2.UP
@@ -158,8 +176,10 @@ func step(delta: float, direction: Vector2) -> void:
 	var before := scout.position
 	if not escaped and not captured:
 		_age += delta
+		_noise_notice = maxf(0.0, _noise_notice - delta)
 		if not _hidden:
 			_move_scout(direction)
+		_check_noise_traps()
 		var guard_before := _guard.position
 		_update_guard(delta)
 		_senses.update_footsteps(guard_before.distance_to(_guard.position), _guard.position, delta)
@@ -179,6 +199,56 @@ func _move_scout(direction: Vector2) -> void:
 	scout.position.z = clampf(scout.position.z, 0.04, layout.depth - 0.04)
 
 
+func _build_noise_traps() -> void:
+	if is_instance_valid(_trap_props):
+		remove_child(_trap_props)
+		_trap_props.queue_free()
+	_trap_props = KitchenSet.new()
+	add_child(_trap_props)
+	var reserved := PackedVector2Array([Vector2(layout.exit[0], layout.exit[1])])
+	for item: Array in layout.items:
+		reserved.append(Vector2(item[0], item[1]))
+	for room: Dictionary in layout.rooms:
+		var area := Rect2(room.x, room.y, room.w, room.h)
+		var fraction := Vector2(0.68, 0.73)
+		if room.kind == "kitchen":
+			fraction.x = 0.72 if kitchen.mirrored else 0.28
+		var point := patrol.open_point_in(area.grow(-0.48), area.position + area.size * fraction, reserved)
+		if point == Vector2.INF:
+			continue
+		var prop: Array = TRAP_PROPS.get(room.kind, TRAP_PROPS.main)
+		_trap_props._noise_object(prop[0], Vector3(point.x, 0.018, point.y), TRAP_RADIUS, prop[1])
+	# The ring is the contact area. Keep these small props out of the walking grid.
+	for child in _trap_props.get_children():
+		if child is StaticBody3D:
+			child.collision_layer = 0
+	_on_traps.resize(_trap_props.noise_objects.size())
+	_on_traps.fill(0)
+
+
+func _check_noise_traps() -> void:
+	for index in _on_traps.size():
+		var trap := _trap_props.noise_objects[index]
+		var inside := not _hidden and _near(trap.point, trap.radius)
+		if inside and _on_traps[index] == 0:
+			_noise_caption = "%s clattered" % trap.label
+			_noise_notice = TRAP_NOTICE
+			_senses.clatter(trap.point)
+			_hear_trap(trap.point)
+		_on_traps[index] = int(inside)
+
+
+func _hear_trap(point: Vector3) -> void:
+	if _last_seen != Vector2.INF or _attack.kind != GuardAttack.Kind.NONE \
+			or _guard.position.distance_to(point) > KitchenRaid.TRAP_HEARING_RANGE:
+		return
+	_heard_at = Vector2(point.x, point.z)
+	_guard_resting = false
+	_patrol_pause = 0.0
+	_route_goal = Vector2.INF
+	_search_left = SEARCH_PAUSE
+
+
 func _update_guard(delta: float) -> void:
 	if patrol.points.is_empty():
 		return
@@ -186,6 +256,7 @@ func _update_guard(delta: float) -> void:
 	suspicion = clampf(suspicion + delta * (1.4 if seen else -0.44), 0.0, 1.0)
 	if seen and (suspicion >= KitchenRaid.SPOTTED_THRESHOLD or _last_seen != Vector2.INF):
 		_last_seen = Vector2(scout.position.x, scout.position.z)
+		_heard_at = Vector2.INF
 		var velocity := Vector2(scout.velocity.x, scout.velocity.z)
 		_seen_velocity = _seen_velocity.lerp(velocity, 1.0 - exp(-6.0 * delta))
 		_pursuit_age += delta
@@ -227,10 +298,22 @@ func _update_guard_route(delta: float, seen: bool) -> void:
 				_pursuit_age = 0.0
 				_returning_to_patrol = true
 				_route_goal = Vector2.INF
+	elif _heard_at != Vector2.INF:
+		if _walk_guard_route(_heard_at, PATROL_SPEED, delta):
+			_search_left -= delta
+			if _search_left <= 0.0:
+				_heard_at = Vector2.INF
+				_returning_to_patrol = true
+				_route_goal = Vector2.INF
 	elif _returning_to_patrol:
 		_returning_to_patrol = not _walk_guard_route(patrol.points[_patrol_index], PATROL_SPEED, delta)
+	elif _guard_resting:
+		_guard.pose(_guard_heading, &"look", _age, $Camera3D)
 	else:
+		var previous := _patrol_index
 		super._physics_process(delta)
+		_guard_resting = _patrol_index != previous and patrol.stops.has(previous) \
+			and kitchen.kitchen_area.has_point(patrol.points[previous])
 
 
 func _walk_guard_route(goal: Vector2, speed: float, delta: float) -> bool:
@@ -257,7 +340,7 @@ func _walk_guard_route(goal: Vector2, speed: float, delta: float) -> bool:
 
 
 func _guard_sees_scout() -> bool:
-	if _hidden or not _near(_guard.position, GUARD_SIGHT_RANGE):
+	if _hidden or _guard_resting or not _near(_guard.position, GUARD_SIGHT_RANGE):
 		return false
 	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
 	return (offset.length_squared() < 0.012 or _guard_heading.dot(offset.normalized()) >= 0.5) \
@@ -265,7 +348,7 @@ func _guard_sees_scout() -> bool:
 
 
 func _guard_can_grab() -> bool:
-	if _hidden or patrol.points.is_empty() or not _near(_guard.position, 0.45):
+	if _hidden or _guard_resting or patrol.points.is_empty() or not _near(_guard.position, 0.45):
 		return false
 	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
 	return (offset.length_squared() < 0.012 or _guard_heading.dot(offset.normalized()) >= 0.5) \
@@ -334,9 +417,16 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Caught by the human"
 	elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
 		message = "Grab incoming · move away"
+	elif _noise_notice > 0.0:
+		message = _noise_caption
 	var awareness := ""
-	if _guard.visible and _last_seen != Vector2.INF and not escaped:
-		awareness = "Spotted" if _guard_sees_scout() else "Searching"
+	if _guard.visible and not escaped:
+		if _last_seen != Vector2.INF:
+			awareness = "Spotted" if _guard_sees_scout() else "Searching"
+		elif _heard_at != Vector2.INF:
+			awareness = "Investigating"
+		elif _guard_resting:
+			awareness = "Resting"
 	controls.show_guard_awareness(camera.unproject_position(_guard.position + Vector3.UP * 0.38), awareness)
 	controls.show_raid(int(layout.seed), carried, carried, 0, suspicion, _actions(), message)
 	controls._status.text = "Cottage raid test  ·  %s\nLoot %d / %d" % [layout.code, carried, layout.items.size()]

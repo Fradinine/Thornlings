@@ -22,12 +22,16 @@ func _run() -> void:
 		raid.show_layout(index)
 		await physics_frame
 		await physics_frame
+		_check_trap_layout()
 		await _loot_and_extract()
 	await _hide_and_capture()
 	await _pursue_through_door(0)
 	await _pursue_through_door(3)
+	await _rest_until_noise()
+	await _investigate_through_door(0)
+	await _investigate_through_door(3)
 	if failures == 0:
-		print("Generated raids passed: five kitchen round trips, retry, reroll, hiding, capture, and pursuit through both kitchen orientations.")
+		print("Generated raids passed: five kitchen round trips, hiding, capture, both chase orientations, quiet rest, and sound investigation.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -56,9 +60,12 @@ func _loot_and_extract() -> void:
 	await physics_frame
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.escaped and not raid.captured, "Scout must extract in " + code)
+	var traps := raid._trap_props.noise_objects.duplicate()
 	raid.controls.retry_requested.emit()
 	_expect(raid.layout.code == code and raid.carried == 0 and raid.scout.position.is_equal_approx(exit),
 		"Retry restores the same cottage and loot.")
+	_expect(raid._trap_props.noise_objects == traps and raid._heard_at == Vector2.INF and not raid._guard_resting,
+		"Retry restores the same traps and clears the human's reaction.")
 	raid.controls.new_raid_requested.emit()
 	_expect(raid.layout.code != code and raid.carried == 0, "New Raid chooses a different cottage.")
 	print("Kitchen loot and retrace verified for ", code)
@@ -158,6 +165,106 @@ func _pursue_through_door(index: int) -> void:
 			break
 	_expect(searched and patrol_rejoined and not raid.captured,
 		"The human searches and rejoins patrol in " + code)
+
+
+func _check_trap_layout() -> void:
+	var props := raid._trap_props.noise_objects
+	_expect(props.size() == raid.layout.rooms.size(), "Each room has a sound trap in " + raid.layout.code)
+	for room: Dictionary in raid.layout.rooms:
+		var area := Rect2(room.x, room.y, room.w, room.h)
+		var count := 0
+		for trap in props:
+			if area.grow(-0.47).has_point(Vector2(trap.point.x, trap.point.z)):
+				count += 1
+		_expect(count == 1, "The trap has walking space around it in " + room.name)
+
+
+func _rest_until_noise() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	var basket: Dictionary = raid.layout.hidingSpots[0]
+	raid.scout.position = Vector3(basket.x + basket.width * 0.5 + 0.12, 0.018, basket.z)
+	raid._interact("hide")
+	if not _expect(raid._hidden, "The scout can wait quietly in a basket while the human patrols."):
+		return
+	for frame in 6000:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid._guard_resting:
+			break
+	if not _expect(raid._guard_resting, "The human naturally stops to rest in the kitchen."):
+		return
+	var resting_at := raid._guard.position
+	for frame in 120:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(raid._guard_resting and raid._guard.position == resting_at
+		and not raid._senses.footstep_notification(raid.scout.position, resting_at),
+		"Quiet rest holds still and produces no footstep cue.")
+
+
+func _investigate_through_door(index: int) -> void:
+	raid.show_layout(index)
+	await physics_frame
+	await physics_frame
+	var spoon := Vector3.INF
+	for trap in raid._trap_props.noise_objects:
+		if trap.label == "Loose spoon":
+			spoon = trap.point
+			break
+	if not _expect(spoon != Vector3.INF, "A spoon sits on the kitchen floor."):
+		return
+	var doorway := raid.kitchen.entrance
+	var inward := Vector3.LEFT if raid.kitchen.mirrored else Vector3.RIGHT
+	var at := doorway - inward * 0.54 + Vector3.UP * 0.018
+	raid._guard.position = at
+	raid._guard_resting = true
+	raid._guard_heading = Vector2(-inward.x, 0)
+	raid.scout.position = spoon + Vector3.BACK * 0.28
+	for frame in 10:
+		await physics_frame
+		raid.step(DT, Vector2.UP)
+	var heard := Vector2(spoon.x, spoon.z)
+	if not _expect(raid._heard_at == heard and not raid._guard_resting and raid._last_seen == Vector2.INF,
+			"A nearby spoon clatter wakes the human with only a sound location in " + raid.layout.code):
+		return
+	var notice := raid._noise_notice
+	for frame in 5:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(raid._noise_notice < notice and raid.controls._message.text == "Loose spoon clattered",
+		"Standing inside the ring does not repeat the sound.")
+	raid.scout.position = raid._ground(raid.layout.exit)
+	var crossed := false
+	var found_sound := false
+	var resumed := false
+	for frame in 1100:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if (raid._guard.position - doorway).dot(inward) > 0.04 and raid._heard_at == heard:
+			crossed = true
+		if raid._guard.position.distance_to(spoon) < 0.03 and raid._heard_at == heard:
+			found_sound = true
+		if found_sound and raid._heard_at == Vector2.INF and raid._last_seen == Vector2.INF \
+				and not raid._returning_to_patrol:
+			resumed = true
+			break
+	_expect(crossed and found_sound and resumed and not raid.captured,
+		"The human investigates across the kitchen door and rejoins patrol in " + raid.layout.code)
+
+	for point in raid.patrol.points:
+		var distant := Vector3(point.x, 0.018, point.y)
+		if distant.distance_to(spoon) > raid.KitchenRaid.TRAP_HEARING_RANGE + 0.5:
+			raid._guard.position = distant
+			break
+	raid._guard_resting = true
+	raid.scout.position = spoon + Vector3.BACK * 0.28
+	for frame in 10:
+		await physics_frame
+		raid.step(DT, Vector2.UP)
+	_expect(raid._guard_resting and raid._heard_at == Vector2.INF and raid._noise_notice > 1.2,
+		"The spoon clatters again on reentry but cannot wake a human outside hearing range.")
 
 
 func _expect(condition: bool, description: String) -> bool:

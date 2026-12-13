@@ -140,3 +140,9 @@ Open `cottage_raid.tscn` and press **F6** to play. Run `godot --headless --path 
 ### 2026-12-12 · Wrapping control hints on startup
 
 Set the width of a wrapping `Label` before reading its `get_minimum_size().y`. Assign that height before aligning the label to the bottom of the viewport. Measuring at the initial width can give the hint a height larger than the screen, even when subsequent wrapping fits.
+
+### 2026-12-13 · Sound sources in generated rooms
+
+Place the trap on an open cell inside room bounds, away from the exit and loot. This gives the human a reachable sound destination and leaves space to go around the warning ring. The generated raid reuses the kitchen prop meshes and clatter sound. Keep one contact flag per ring and clear the flags and pending sound when the map reloads.
+
+Track the sound position separately from the sight target. The human can navigate to a sound without seeing the scout. Sight takes priority during a chase. A stationary human sends zero travel to the footstep system, which clears its edge cue. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay quiet rest and the sound investigation.
