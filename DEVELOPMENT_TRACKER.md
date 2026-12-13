@@ -363,3 +363,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T08 / T12 / T25 | Ported the kitchen stomp animation, fixed-target warning ring, impact sound, and brief slow to the generated cottage raid. A close grab still ends the raid. Gameplay playbook P5–P7.
 - Verification | All four Godot smoke suites passed. The generated raid suite verifies windup, dodging, daze and movement speed, follow-up capture, Retry, and loot extraction on all five maps. Physical-device testing is pending.
+
+## Godot sleep powder in generated cottages — December 13, 2026
+
+- T08 / T16 / T26 | The generated raid starts with one charge. A close rear approach with a clear view reveals the contextual action. The human slumps, ignores clatters during the knockout, and recovers after 4.5 seconds. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid test checks range, facing, wall and height restrictions, competing loot actions, a queued action that becomes invalid, attack cancellation, the cloud and slump, recovery, and Retry. Physical-device testing and balance are pending.

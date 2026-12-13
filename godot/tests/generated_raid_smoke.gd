@@ -32,8 +32,9 @@ func _run() -> void:
 	await _investigate_through_door(3)
 	await _stomp_and_grab()
 	await _evade_stomp()
+	await _sleep_powder()
 	if failures == 0:
-		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp evasion, and grab capture.")
+		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp, grab capture, and sleep powder.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -339,6 +340,91 @@ func _evade_stomp() -> void:
 		raid.step(DT, Vector2.ZERO)
 	_expect(is_zero_approx(raid._scout_daze) and not raid.captured and not raid._warning.visible,
 		"Leaving the warning ring avoids the stomp.")
+
+
+func _sleep_powder() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	var powder := "sleep-powder"
+	raid._guard.position = Vector3(6.82, 0.018, 5.10)
+	raid.scout.position = Vector3(7.16, 0.018, 5.10)
+	raid._guard_heading = Vector2.LEFT
+	raid._heading = Vector2.LEFT
+	_expect(not raid._can_use_powder(), "A wall blocks sleep powder even on a rear approach.")
+
+	raid._guard.position = Vector3(3.72, 0.018, 3.57)
+	raid.scout.position = Vector3(3.34, 0.018, 3.57)
+	raid._patrol_pause = 8.0
+	raid._heading = Vector2.RIGHT
+	raid._guard_heading = Vector2.LEFT
+	_expect(not raid._can_use_powder(), "The powder action is unavailable from the front.")
+	raid._guard_heading = Vector2.UP
+	_expect(not raid._can_use_powder(), "The powder action is unavailable from the side.")
+	raid._guard_heading = Vector2.RIGHT
+	raid.scout.position.y += 0.45
+	_expect(not raid._can_use_powder(), "The powder action requires the same floor level.")
+	raid.scout.position.y -= 0.45
+	raid.scout.position.x -= 0.20
+	_expect(not raid._can_use_powder(), "The powder action is close-range.")
+	raid.scout.position.x += 0.20
+	raid._update_view(1.0, false, DT)
+	var button := raid.controls._action_ids.find(powder)
+	if not _expect(button >= 0 and raid.controls._action_ids.has("loot-0"),
+			"Sleep powder and nearby loot are separate actions on the right."):
+		return
+
+	raid.controls._action_buttons[button].pressed.emit()
+	await physics_frame
+	raid.step(DT, Vector2.LEFT)
+	_expect(raid._powder_charges == 1 and is_zero_approx(raid._guard_down)
+		and not raid.controls._action_ids.has(powder),
+		"Looking away cancels a queued powder use without spending it.")
+	raid._heading = Vector2.RIGHT
+	raid._attack.start(CottageRaid.GuardAttack.Kind.STOMP, raid.scout.position + Vector3.FORWARD * 0.6)
+	raid._warning.show()
+	raid._last_seen = Vector2(raid.scout.position.x, raid.scout.position.z - 0.6)
+	raid._update_view(1.0, false, DT)
+	button = raid.controls._action_ids.find(powder)
+	if not _expect(button >= 0, "A valid rear approach offers powder during the guard's windup."):
+		return
+	raid.controls._action_buttons[button].pressed.emit()
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._powder_charges == 0 and raid._guard_down == CottageRaid.KitchenRaid.POWDER_KNOCKOUT_TIME
+		and raid._attack.kind == CottageRaid.GuardAttack.Kind.NONE and not raid._warning.visible
+		and raid._last_seen == Vector2.INF and not raid._guard_sees_scout()
+		and not raid.controls._action_ids.has(powder), "Powder spends once and ends the human's pursuit and windup.")
+	var asleep_at := raid._guard.position
+	raid._hear_trap(asleep_at + Vector3.RIGHT)
+	for frame in 22:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	if not _expect(is_instance_valid(raid._guard._powder_cloud), "Powder creates the guard's cloud animation."):
+		return
+	_expect(raid._guard._powder_cloud.visible and raid._guard.sprite.frame > 0
+		and raid._heard_at == Vector2.INF and raid._guard.position == asleep_at
+		and not raid._senses.footstep_notification(raid.scout.position, asleep_at),
+		"The human slumps quietly and ignores sounds during the knockout.")
+	for frame in 39:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(not raid._guard._powder_cloud.visible and raid._guard.sprite.frame == 3 and raid._guard_down > 0.0,
+		"The cloud disperses while the human stays slumped.")
+
+	raid.scout.position = raid._ground(raid.layout.exit)
+	for frame in 270:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(is_zero_approx(raid._guard_down) and raid._guard.position.distance_to(asleep_at) > 0.2
+		and not raid.captured, "The human wakes and moves back toward his patrol.")
+	raid.scout.position = raid._guard.position - Vector3.RIGHT * 0.32
+	raid._heading = Vector2.RIGHT
+	raid._guard_heading = Vector2.RIGHT
+	_expect(not raid._can_use_powder(), "Spent powder stays unavailable after recovery.")
+	raid.controls.retry_requested.emit()
+	_expect(raid._powder_charges == 1 and is_zero_approx(raid._guard_down)
+		and not raid._guard._powder_cloud.visible, "Retry restores the charge and clears the knockout.")
 
 
 func _expect(condition: bool, description: String) -> bool:

@@ -33,6 +33,8 @@ var _hidden := false
 var _requested := ""
 var _attack := GuardAttack.new()
 var _scout_daze := 0.0
+var _powder_charges := 1
+var _guard_down := 0.0
 var _warning: MeshInstance3D
 var _appearance := 0
 var suspicion := 0.0
@@ -103,17 +105,13 @@ func show_layout(index: int) -> void:
 	_age = 0.0
 	_attack.clear()
 	_scout_daze = 0.0
+	_powder_charges = 1
+	_guard_down = 0.0
+	_guard.hide_powder_cloud()
 	_warning.hide()
-	suspicion = 0.0
-	_last_seen = Vector2.INF
-	_seen_velocity = Vector2.ZERO
-	_pursuit_age = 0.0
-	_search_left = 0.0
+	_clear_guard_alert()
 	_returning_to_patrol = false
 	_guard_route.clear()
-	_route_goal = Vector2.INF
-	_route_refresh = 0.0
-	_heard_at = Vector2.INF
 	_guard_resting = false
 	_noise_notice = 0.0
 	_build_noise_traps()
@@ -244,7 +242,7 @@ func _check_noise_traps() -> void:
 
 
 func _hear_trap(point: Vector3) -> void:
-	if _last_seen != Vector2.INF or _attack.kind != GuardAttack.Kind.NONE \
+	if _guard_down > 0.0 or _last_seen != Vector2.INF or _attack.kind != GuardAttack.Kind.NONE \
 			or _guard.position.distance_to(point) > KitchenRaid.TRAP_HEARING_RANGE:
 		return
 	_heard_at = Vector2(point.x, point.z)
@@ -254,9 +252,25 @@ func _hear_trap(point: Vector3) -> void:
 	_search_left = SEARCH_PAUSE
 
 
+func _clear_guard_alert() -> void:
+	suspicion = 0.0
+	_last_seen = Vector2.INF
+	_seen_velocity = Vector2.ZERO
+	_pursuit_age = 0.0
+	_search_left = 0.0
+	_route_goal = Vector2.INF
+	_route_refresh = 0.0
+	_heard_at = Vector2.INF
+
+
 func _update_guard(delta: float) -> void:
 	if patrol.points.is_empty():
 		return
+	if _guard_down > 0.0:
+		_guard_down = maxf(0.0, _guard_down - delta)
+		if _guard_down > 0.0:
+			return
+		_guard.hide_powder_cloud()
 	var seen := _guard_sees_scout()
 	suspicion = clampf(suspicion + delta * (1.4 if seen else -0.44), 0.0, 1.0)
 	if seen and (suspicion >= KitchenRaid.SPOTTED_THRESHOLD or _last_seen != Vector2.INF):
@@ -346,7 +360,7 @@ func _walk_guard_route(goal: Vector2, speed: float, delta: float) -> bool:
 
 
 func _guard_sees_scout() -> bool:
-	if _hidden or _guard_resting or not _near(_guard.position, GUARD_SIGHT_RANGE):
+	if _hidden or _guard_resting or _guard_down > 0.0 or not _near(_guard.position, GUARD_SIGHT_RANGE):
 		return false
 	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
 	return (offset.length_squared() < 0.012 or _guard_heading.dot(offset.normalized()) >= 0.5) \
@@ -383,6 +397,30 @@ func _guard_attack_clear() -> bool:
 	return _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06)
 
 
+func _can_use_powder() -> bool:
+	if _powder_charges <= 0 or _guard_down > 0.0 or patrol.points.is_empty() \
+			or not _near(_guard.position, KitchenRaid.POWDER_REACH) \
+			or absf(scout.position.y - _guard.position.y) > KitchenRaid.SURFACE_REACH:
+		return false
+	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
+	return offset.length_squared() >= 0.0081 and _guard_heading.dot(offset) <= -0.5 * offset.length() \
+		and _sees(_guard.position)
+
+
+func _use_powder() -> void:
+	_powder_charges -= 1
+	_guard_down = KitchenRaid.POWDER_KNOCKOUT_TIME
+	_returning_to_patrol = _returning_to_patrol or _last_seen != Vector2.INF or _heard_at != Vector2.INF
+	_clear_guard_alert()
+	_guard_resting = false
+	_patrol_pause = 0.0
+	if _guard_route.size() > 1:
+		_guard_route.resize(1)
+	_attack.clear()
+	_warning.hide()
+	_senses.silence_footsteps()
+
+
 func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
 	if escaped or captured:
@@ -392,11 +430,14 @@ func _actions() -> Array[Dictionary]:
 		return actions
 	if carried > 0 and _near(_ground(layout.exit), LOOT_REACH):
 		actions.append({"id": "exit", "label": "Extract loot"})
+	if _can_use_powder():
+		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
 	for index in _taken.size():
 		var point := _ground(layout.items[index])
 		if _taken[index] == 0 and _near(point, LOOT_REACH) and _sees(point):
 			actions.append({"id": "loot-%d" % index, "label": "Take loot", "index": index})
-	if _attack.kind == GuardAttack.Kind.NONE and not _near(_guard.position, 0.55) and not _guard_sees_scout():
+	if _guard_down > 0.0 or (_attack.kind == GuardAttack.Kind.NONE \
+			and not _near(_guard.position, 0.55) and not _guard_sees_scout()):
 		for basket: Dictionary in layout.hidingSpots:
 			var point := Vector3(basket.x, 0.018, basket.z)
 			if _near(point, 0.53) and _shares_room(point):
@@ -414,6 +455,8 @@ func _interact(requested: String) -> void:
 				escaped = true
 				controls.clear_touch()
 				_senses.silence_footsteps()
+			"sleep-powder":
+				_use_powder()
 			"hide", "leave-basket":
 				_hidden = action.id == "hide"
 				_scout_visual.visible = not _hidden
@@ -433,6 +476,11 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	_senses.orient_listener(camera.global_basis)
 	_senses.show_vision(scout.position, _heading, KitchenSet.SIGHT, not _hidden and not captured, not _hidden)
 	_guard.visible = not captured and _sees(_guard.position)
+	var powder_elapsed := KitchenRaid.POWDER_KNOCKOUT_TIME - _guard_down
+	if _guard_down > 0.0:
+		var slump := smoothstep(0.10, KitchenRaid.POWDER_SLUMP_TIME, powder_elapsed) \
+			* smoothstep(0.0, KitchenRaid.POWDER_RISE_TIME, _guard_down)
+		_guard.pose_powder_reaction(_guard_heading, camera, powder_elapsed, slump)
 	for index in _taken.size():
 		loot_markers[index].visible = _taken[index] == 0 and _sees(_ground(layout.items[index]))
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
@@ -451,15 +499,23 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = _noise_caption
 	var awareness := ""
 	if _guard.visible and not escaped:
-		if _last_seen != Vector2.INF:
+		if _guard_down > 0.0:
+			if powder_elapsed < KitchenRaid.POWDER_SLUMP_TIME:
+				awareness = "Drowsy"
+			elif _guard_down < 1.0:
+				awareness = "Waking up"
+			else:
+				awareness = "Knocked out"
+		elif _last_seen != Vector2.INF:
 			awareness = "Spotted" if _guard_sees_scout() else "Searching"
 		elif _heard_at != Vector2.INF:
 			awareness = "Investigating"
 		elif _guard_resting:
 			awareness = "Resting"
 	controls.show_guard_awareness(camera.unproject_position(_guard.position + Vector3.UP * 0.38), awareness)
-	controls.show_raid(int(layout.seed), carried, carried, 0, suspicion, _actions(), message)
-	controls._status.text = "Cottage raid test  ·  %s\nLoot %d / %d" % [layout.code, carried, layout.items.size()]
+	controls.show_raid(int(layout.seed), carried, carried, _powder_charges, suspicion, _actions(), message)
+	controls._status.text = "Cottage raid test  ·  %s\nLoot %d/%d  ·  Powder %d" \
+		% [layout.code, carried, layout.items.size(), _powder_charges]
 	controls._alert.visible = suspicion > 0.0 and not escaped and not captured
 
 

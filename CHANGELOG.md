@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Sleep powder in generated cottages
+
+Every raid starts with one charge. Get close behind the human and face him to reveal **Use sleep powder**. It appears beside any other available actions. The human slumps for 4.5 seconds, giving you a short chance to grab loot or get away before he wakes. Retry restores the charge.
+
+![Use sleep powder and Take loot appear as separate options when the Thornling approaches from behind](docs/changelog/godot-cottage-powder-action.jpg)
+
+![A purple cloud appears as the human grows drowsy and the powder count drops to zero](docs/changelog/godot-cottage-powder-cloud.jpg)
+
+![The human slumps after the cloud disperses and Take loot stays available](docs/changelog/godot-cottage-powder-slumped.jpg)
+
+All four Godot smoke suites passed. The generated raid check covers where powder can be used, queued inputs that become invalid, charge consumption, the guard's recovery, and extraction in all five cottages. The screenshots show a staged desktop encounter. Balance and physical phone and controller playtests are pending.
+
 ## December 13, 2026 — Dodge the human's stomp in generated cottages
 
 The human can stomp when he spots the Thornling just beyond grabbing distance. Step outside the warning ring before the foot lands. A stomp slows the Thornling for just under a second. The human can follow up with a grab, and getting caught ends the raid.

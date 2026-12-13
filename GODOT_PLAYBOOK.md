@@ -152,3 +152,9 @@ Track the sound position separately from the sight target. The human can navigat
 Use `GuardAttack` for the same windup, reach, radius, and sprite timing across both raids. Lock the target when the attack starts and check the scout against the original ring and wall collision at impact. The stomp temporarily scales movement speed. A grab ends the raid only if the scout is still inside its ring and within reach at contact.
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay a stomp hit, a dodge, and a follow-up grab in cottage `682-100`.
+
+### 2026-12-13 · Consumable knockout in generated rooms
+
+Use the same rear-angle, range, and sight checks for showing the action and spending its charge. Resolve queued input after the scout and human update. While the human is down, clear attack cues and hold position and sight. Keep the upcoming clear route segment when an interrupted pursuit or investigation needs to rejoin patrol.
+
+Feed elapsed and remaining knockout time into the shared `pose_powder_reaction`. Use the elapsed time for the cloud and slump and the remaining time for standing up. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay the powder action in cottage `682-100`.
