@@ -373,3 +373,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T16 / T26 / T33 | The generated kitchen fits a one-use quilt above a patrol waypoint and a brass pull loop on nearby open floor. The human topples and recovers after six seconds. Sleep powder remains available. Gameplay playbook P5 and P6.
 - Verification | All four Godot smoke suites passed. The generated raid suite validates placement and reachability for all five layouts and plays the drop, arrival, recovery, and Retry in both kitchen orientations. Physical-device testing and timing balance are pending.
+
+## Godot loot sprites in generated cottages — December 13, 2026
+
+- T09 / T16 / T28 | The generated raid now draws all five existing Sprite Rig loot assets in frames sized from their backpack footprints. Each visible pickup has its own label in the shared HUD.
+- Verification | The baked PNGs matched the browser prototype's assets byte for byte. Godot imported the textures and passed all four smoke suites, including five cottage round trips, shape checks, sight-gated rendering and pickup, and Retry. The Godot backpack grid and physical-device readability are pending.

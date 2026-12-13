@@ -24,6 +24,7 @@ func _run() -> void:
 		await physics_frame
 		_check_trap_layout()
 		_check_quilt_layout()
+		_check_loot_art()
 		await _loot_and_extract()
 	await _hide_and_capture()
 	await _pursue_through_door(0)
@@ -36,8 +37,9 @@ func _run() -> void:
 	await _sleep_powder()
 	await _quilt_trap(0)
 	await _quilt_trap(3)
+	await _visible_loot_pickup()
 	if failures == 0:
-		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp, grab capture, and both knockouts.")
+		print("Generated raids passed: five named loot round trips, hiding, pursuit, sound, capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -498,6 +500,49 @@ func _quilt_trap(index: int) -> void:
 	raid.controls.retry_requested.emit()
 	_expect(raid._quilt.hanging_quilt.visible and not raid._quilt.fallen_quilt.visible
 		and raid._quilt_pull == previous_pull, "Retry restores the same rig and pull position.")
+
+
+func _check_loot_art() -> void:
+	var names := ["apple", "spoon", "button", "cloth", "sugar"]
+	var footprints := [Vector2(2, 2), Vector2(1, 3), Vector2.ONE, Vector2(2, 1), Vector2.ONE]
+	for index in raid.layout.items.size():
+		var type := int(raid.layout.items[index][2])
+		var marker := raid.loot_markers[index]
+		if not _expect(marker.mesh is QuadMesh, "Every generated loot marker uses a sprite quad."):
+			continue
+		var filename := "res://art/loot/%s.png" % names[type]
+		var material := marker.material_override as StandardMaterial3D
+		_expect(material.albedo_texture.resource_path == filename,
+			"The item uses its baked Sprite Rig art in " + raid.layout.code)
+		_expect(marker.mesh.size.is_equal_approx(footprints[type] * CottageRaid.LOOT_CELL_SIZE),
+			"The item frame matches its backpack proportions in " + raid.layout.code)
+
+
+func _visible_loot_pickup() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid.scout.position = raid._ground(raid.layout.items[0]) + Vector3.BACK * 0.16
+	raid._heading = Vector2.DOWN
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0"),
+		"An item behind the scout has no visible sprite or pickup action.")
+	raid._heading = Vector2.UP
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	var button := raid.controls._action_ids.find("loot-0")
+	if not _expect(button >= 0 and raid.loot_markers[0].visible
+			and raid.controls._action_labels[button] == "Take apple", "A seen item offers its named action."):
+		return
+	raid.controls._action_buttons[button].pressed.emit()
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 1 and not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0"),
+		"Picking up the item removes its sprite and action once.")
+	raid.controls.retry_requested.emit()
+	_expect(raid.carried == 0 and raid.loot_markers[0].mesh is QuadMesh,
+		"Retry restores the item with the same art.")
 
 
 func _expect(condition: bool, description: String) -> bool:

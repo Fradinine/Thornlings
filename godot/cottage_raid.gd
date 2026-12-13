@@ -5,6 +5,15 @@ const RaidSenses := preload("res://raid_senses.gd")
 const GuardAttack := preload("res://guard_attack.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
 const LOOT_REACH := 0.24
+const LOOT_CELL_SIZE := 0.058
+# The fixtures use the same ordered type IDs as the browser cottage generator.
+const LOOT_ART := [
+	{"name": "apple", "cells": Vector2i(2, 2), "texture": preload("res://art/loot/apple.png")},
+	{"name": "spoon", "cells": Vector2i(1, 3), "texture": preload("res://art/loot/spoon.png")},
+	{"name": "button", "cells": Vector2i(1, 1), "texture": preload("res://art/loot/button.png")},
+	{"name": "cloth", "cells": Vector2i(2, 1), "texture": preload("res://art/loot/cloth.png")},
+	{"name": "sugar", "cells": Vector2i(1, 1), "texture": preload("res://art/loot/sugar.png")},
+]
 const GUARD_SIGHT_RANGE := 1.65
 const DAZED_WALK_MULTIPLIER := 0.36
 const SEARCH_PAUSE := 1.05
@@ -206,6 +215,32 @@ func _move_scout(direction: Vector2) -> void:
 	scout.move_and_slide()
 	scout.position.x = clampf(scout.position.x, 0.04, layout.width - 0.04)
 	scout.position.z = clampf(scout.position.z, 0.04, layout.depth - 0.04)
+
+
+func _loot_art(item: Array) -> Dictionary:
+	var type := int(item[2]) if item.size() > 2 else -1
+	return LOOT_ART[type] if type >= 0 and type < LOOT_ART.size() else {}
+
+
+func _add_loot_marker(item: Array) -> MeshInstance3D:
+	var art := _loot_art(item)
+	if art.is_empty():
+		return super._add_loot_marker(item)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(art.cells) * LOOT_CELL_SIZE
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = art.texture
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var marker := MeshInstance3D.new()
+	marker.mesh = quad
+	marker.material_override = material
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.position = _ground(item) + Vector3.UP * (quad.size.y * 0.4 + 0.004)
+	$Markers.add_child(marker)
+	return marker
 
 
 func _build_noise_traps() -> void:
@@ -511,9 +546,11 @@ func _actions() -> Array[Dictionary]:
 	if _can_use_powder():
 		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
 	for index in _taken.size():
-		var point := _ground(layout.items[index])
+		var item: Array = layout.items[index]
+		var point := _ground(item)
 		if _taken[index] == 0 and _near(point, LOOT_REACH) and _sees(point):
-			actions.append({"id": "loot-%d" % index, "label": "Take loot", "index": index})
+			var name: String = _loot_art(item).get("name", "loot")
+			actions.append({"id": "loot-%d" % index, "label": "Take " + name, "index": index})
 	if _guard_down > 0.0 or (_attack.kind == GuardAttack.Kind.NONE \
 			and not _near(_guard.position, 0.55) and not _guard_sees_scout()):
 		for basket: Dictionary in layout.hidingSpots:

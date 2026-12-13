@@ -166,3 +166,11 @@ Pick the quilt's drop point on the live patrol and its pull point on clear floor
 Transform the fallen guard sprite's bounds into world space and shift along the orthographic camera axis if the pose intersects the floor. This preserves its screen position during the fall. [Godot Transform3D documentation](https://docs.godotengine.org/en/stable/classes/class_transform3d.html)
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check all five quilt placements and the timed drop in cottages `682-100` and `42-100`.
+
+### 2026-12-13 · Sprite Rig loot in Godot
+
+The cottage JSON's item type follows the order in [the browser prototype](v062/core.js). Keep that order and the backpack cell proportions when rendering world loot. Bake a single-frame prop with `node tools/sprite-rig/bake.js tools/sprite-rig/specs/spoon.json <output-prefix>`. Copy the PNG into `godot/art/loot/` and let the Godot editor import it. The editable specs are in [Sprite Rig Studio](tools/sprite-rig/README.md).
+
+A camera-facing quad sized in backpack cells preserves a tall spoon or wide cloth frame. Use nearest filtering for the painted pixels and alpha scissor for the cutout. Use the floor anchor for sight and pickup checks so sprite size does not change reach. [Godot material documentation](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html)
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check all five fixtures, then inspect the items at raid camera zoom.

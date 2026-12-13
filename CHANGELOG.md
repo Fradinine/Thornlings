@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — See what you're stealing
+
+Apples, spoons, buttons, cloth, and sugar have their own Sprite Rig art in the generated Godot raid. Their frames follow the proportions of their backpack footprints. Look toward an item and get close to see its named pickup action.
+
+![The Thornling spots an apple and the right-side action reads Take apple](docs/changelog/godot-cottage-loot-apple.jpg)
+
+![The tall, narrow spoon keeps its shape and gives a separate Take spoon action](docs/changelog/godot-cottage-loot-spoon.jpg)
+
+![The short, wide folded cloth appears with Take cloth](docs/changelog/godot-cottage-loot-cloth.jpg)
+
+All four Godot smoke suites passed. They verify the art and proportions across all five maps and check that a sprite appears in view, disappears on pickup, and returns on Retry. The captures use staged pickups from the desktop build. Physical-device readability testing is pending.
+
 ## December 13, 2026 — Drop the quilt in generated kitchens
 
 Find the brass loop in the kitchen aisle. **Drop quilt** appears when the human passes beneath the quilt. Pull it to knock him out for six seconds and save your sleep powder for later. The quilt stays down after he wakes. Retry puts it back in the same place.
