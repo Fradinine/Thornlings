@@ -30,8 +30,10 @@ func _run() -> void:
 	await _rest_until_noise()
 	await _investigate_through_door(0)
 	await _investigate_through_door(3)
+	await _stomp_and_grab()
+	await _evade_stomp()
 	if failures == 0:
-		print("Generated raids passed: five kitchen round trips, hiding, capture, both chase orientations, quiet rest, and sound investigation.")
+		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp evasion, and grab capture.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -265,6 +267,78 @@ func _investigate_through_door(index: int) -> void:
 		raid.step(DT, Vector2.UP)
 	_expect(raid._guard_resting and raid._heard_at == Vector2.INF and raid._noise_notice > 1.2,
 		"The spoon clatters again on reentry but cannot wake a human outside hearing range.")
+
+
+func _start_stomp() -> bool:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard.position = Vector3(5.125, 0.018, 6.875)
+	raid.scout.position = raid._guard.position + Vector3.RIGHT * 0.625
+	raid._guard_heading = Vector2.RIGHT
+	raid._heading = Vector2.LEFT
+	raid._patrol_pause = 4.0
+	for frame in 56:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid._attack.kind != CottageRaid.GuardAttack.Kind.NONE:
+			break
+	return _expect(raid._attack.kind == CottageRaid.GuardAttack.Kind.STOMP and raid._warning.visible
+		and "Stomp incoming" in raid.controls._message.text and is_zero_approx(raid._scout_daze),
+		"The spotted scout gets a stomp warning at midrange before being dazed.")
+
+
+func _stomp_and_grab() -> void:
+	if not await _start_stomp():
+		return
+	for frame in 60:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid._scout_daze > 0.0:
+			break
+	if not _expect(raid._scout_daze > 0.9 and not raid.captured and not raid._warning.visible
+			and raid.controls._message.text == "Dazed", "The stomp briefly dazes the scout without ending the raid."):
+		return
+	var before := raid.scout.position
+	await physics_frame
+	raid.step(DT, Vector2.RIGHT)
+	_expect(is_equal_approx(raid.scout.position.x - before.x,
+		CottageRaid.KitchenRaid.WALK_SPEED * CottageRaid.DAZED_WALK_MULTIPLIER * DT),
+		"A dazed scout walks more slowly.")
+	await physics_frame
+	raid.step(DT, Vector2.LEFT)
+	for frame in 45:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid._attack.kind == CottageRaid.GuardAttack.Kind.GRAB:
+			break
+	_expect(raid._attack.kind == CottageRaid.GuardAttack.Kind.GRAB and not raid.captured,
+		"The human can follow with a grab if the scout stays within reach.")
+	for frame in 55:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid.captured:
+			break
+	_expect(raid.captured, "Capture occurs at grab contact.")
+	raid.controls.retry_requested.emit()
+	_expect(not raid.captured and is_zero_approx(raid._scout_daze) and not raid._warning.visible,
+		"Retry clears capture, daze, and the attack warning.")
+
+
+func _evade_stomp() -> void:
+	if not await _start_stomp():
+		return
+	var target := raid._attack.target
+	for frame in 32:
+		await physics_frame
+		raid.step(DT, Vector2.RIGHT)
+	_expect(raid._attack.target == target and not raid._near(target, CottageRaid.GuardAttack.STOMP_RADIUS),
+		"The warning stays at its original position while the scout moves out.")
+	for frame in 26:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(is_zero_approx(raid._scout_daze) and not raid.captured and not raid._warning.visible,
+		"Leaving the warning ring avoids the stomp.")
 
 
 func _expect(condition: bool, description: String) -> bool:

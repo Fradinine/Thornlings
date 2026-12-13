@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Dodge the human's stomp in generated cottages
+
+The human can stomp when he spots the Thornling just beyond grabbing distance. Step outside the warning ring before the foot lands. A stomp slows the Thornling for just under a second. The human can follow up with a grab, and getting caught ends the raid.
+
+![The human winds up a stomp and the warning ring marks where it will land](docs/changelog/godot-cottage-stomp-warning.jpg)
+
+![The Thornling is dazed after staying in the ring and can still move](docs/changelog/godot-cottage-stomp-dazed.jpg)
+
+All four Godot smoke suites passed, including stepping out of the ring, slowing on impact, follow-up grab capture, and extraction in all five cottages. The screenshots come from a staged encounter in the running desktop raid. Physical phone and controller playtests are pending.
+
 ## December 13, 2026 — Household clutter can wake the human
 
 - Every room in the five generated cottages has a marked spoon, stack of saucers, or tin lid. Go around the ring to pass quietly. Step inside and the object clatters once until you leave and step back in.

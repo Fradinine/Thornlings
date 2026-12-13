@@ -146,3 +146,9 @@ Set the width of a wrapping `Label` before reading its `get_minimum_size().y`. A
 Place the trap on an open cell inside room bounds, away from the exit and loot. This gives the human a reachable sound destination and leaves space to go around the warning ring. The generated raid reuses the kitchen prop meshes and clatter sound. Keep one contact flag per ring and clear the flags and pending sound when the map reloads.
 
 Track the sound position separately from the sight target. The human can navigate to a sound without seeing the scout. Sight takes priority during a chase. A stationary human sends zero travel to the footstep system, which clears its edge cue. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay quiet rest and the sound investigation.
+
+### 2026-12-13 · Stomp and grab in generated rooms
+
+Use `GuardAttack` for the same windup, reach, radius, and sprite timing across both raids. Lock the target when the attack starts and check the scout against the original ring and wall collision at impact. The stomp temporarily scales movement speed. A grab ends the raid only if the scout is still inside its ring and within reach at contact.
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay a stomp hit, a dodge, and a follow-up grab in cottage `682-100`.

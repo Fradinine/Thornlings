@@ -6,6 +6,7 @@ const GuardAttack := preload("res://guard_attack.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
 const LOOT_REACH := 0.24
 const GUARD_SIGHT_RANGE := 1.65
+const DAZED_WALK_MULTIPLIER := 0.36
 const SEARCH_PAUSE := 1.05
 const ROUTE_REFRESH := 0.22
 const TRAP_NOTICE := 1.45
@@ -31,6 +32,7 @@ var _taken := PackedByteArray()
 var _hidden := false
 var _requested := ""
 var _attack := GuardAttack.new()
+var _scout_daze := 0.0
 var _warning: MeshInstance3D
 var _appearance := 0
 var suspicion := 0.0
@@ -100,6 +102,7 @@ func show_layout(index: int) -> void:
 	_requested = ""
 	_age = 0.0
 	_attack.clear()
+	_scout_daze = 0.0
 	_warning.hide()
 	suspicion = 0.0
 	_last_seen = Vector2.INF
@@ -176,6 +179,7 @@ func step(delta: float, direction: Vector2) -> void:
 	var before := scout.position
 	if not escaped and not captured:
 		_age += delta
+		_scout_daze = maxf(0.0, _scout_daze - delta)
 		_noise_notice = maxf(0.0, _noise_notice - delta)
 		if not _hidden:
 			_move_scout(direction)
@@ -193,7 +197,8 @@ func _move_scout(direction: Vector2) -> void:
 	direction = direction.limit_length()
 	if direction.length_squared() > 0.01:
 		_heading = direction.normalized()
-	scout.velocity = Vector3(direction.x, 0, direction.y) * KitchenRaid.WALK_SPEED
+	var speed := KitchenRaid.WALK_SPEED * (DAZED_WALK_MULTIPLIER if _scout_daze > 0.0 else 1.0)
+	scout.velocity = Vector3(direction.x, 0, direction.y) * speed
 	scout.move_and_slide()
 	scout.position.x = clampf(scout.position.x, 0.04, layout.width - 0.04)
 	scout.position.z = clampf(scout.position.z, 0.04, layout.depth - 0.04)
@@ -264,15 +269,16 @@ func _update_guard(delta: float) -> void:
 		_returning_to_patrol = false
 	if _attack.kind == GuardAttack.Kind.NONE:
 		_update_guard_route(delta, seen)
-		if _guard_can_grab():
-			_attack.start(GuardAttack.Kind.GRAB, scout.position)
-			_warning.position = scout.position + Vector3.UP * 0.012
-			_warning.show()
+		_begin_guard_attack()
 		return
 	if _attack.advance(delta):
 		_warning.hide()
-		if not _hidden and _near(_attack.target, _attack.radius()) and _near(_guard.position, GuardAttack.GRAB_REACH) \
-				and _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06):
+		var in_ring := not _hidden and _near(_attack.target, _attack.radius()) and _guard_attack_clear()
+		if _attack.kind == GuardAttack.Kind.STOMP:
+			_senses.stomp(_attack.target)
+			if in_ring:
+				_scout_daze = GuardAttack.DAZE_DURATION
+		elif in_ring and _near(_guard.position, GuardAttack.GRAB_REACH):
 			captured = true
 			controls.clear_touch()
 	_guard.pose(_guard_heading, _attack.animation(), _attack.time, $Camera3D, _attack.frame())
@@ -347,12 +353,34 @@ func _guard_sees_scout() -> bool:
 		and _clear_sight(_guard.position + Vector3.UP * 0.78, scout.position + Vector3.UP * 0.065)
 
 
-func _guard_can_grab() -> bool:
-	if _hidden or _guard_resting or patrol.points.is_empty() or not _near(_guard.position, 0.45):
-		return false
+func _begin_guard_attack() -> void:
+	if _hidden or _guard_resting or not _near(_guard.position, GuardAttack.STOMP_REACH):
+		return
 	var offset := Vector2(scout.position.x - _guard.position.x, scout.position.z - _guard.position.z)
-	return (offset.length_squared() < 0.012 or _guard_heading.dot(offset.normalized()) >= 0.5) \
-		and _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06)
+	if offset.length_squared() >= 0.012 and _guard_heading.dot(offset.normalized()) < 0.5:
+		return
+	if not _guard_attack_clear():
+		return
+	var reach := GuardAttack.GRAB_REACH if _scout_daze > 0.0 else 0.45
+	var kind := GuardAttack.Kind.NONE
+	if offset.length_squared() <= reach * reach:
+		kind = GuardAttack.Kind.GRAB
+	elif _scout_daze <= 0.0 and _last_seen != Vector2.INF and _guard_sees_scout():
+		kind = GuardAttack.Kind.STOMP
+	if kind == GuardAttack.Kind.NONE:
+		return
+	if not offset.is_zero_approx():
+		_guard_heading = offset.normalized()
+	_attack.start(kind, scout.position)
+	_warning.position = _attack.target + Vector3.UP * 0.012
+	var scale_to_radius := _attack.radius() / GuardAttack.GRAB_RADIUS
+	_warning.scale.x = scale_to_radius
+	_warning.scale.z = scale_to_radius
+	_warning.show()
+
+
+func _guard_attack_clear() -> bool:
+	return _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06)
 
 
 func _actions() -> Array[Dictionary]:
@@ -416,7 +444,9 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	elif captured:
 		message = "Caught by the human"
 	elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
-		message = "Grab incoming · move away"
+		message = "Stomp incoming · step out of the ring" if _attack.kind == GuardAttack.Kind.STOMP else "Grab incoming · move away"
+	elif _scout_daze > 0.0:
+		message = "Dazed"
 	elif _noise_notice > 0.0:
 		message = _noise_caption
 	var awareness := ""

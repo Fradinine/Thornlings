@@ -358,3 +358,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T07 / T08 / T17 / T33 | Each generated room has a marked household object that clatters on contact. The human rests at a kitchen patrol stop until a nearby clatter sends him to its source. Sight takes priority once the human spots the scout. Gameplay playbook P5 and P6.
 - Verification | All four Godot smoke suites passed. The generated raid check covers deterministic placements and extraction across five maps, no footsteps during quiet rest, a single clatter per entry, hearing range, and pathing to the object and back to patrol through both kitchen door orientations. Physical phone and controller playtests are pending.
+
+## Godot stomp in generated cottages — December 13, 2026
+
+- T08 / T12 / T25 | Ported the kitchen stomp animation, fixed-target warning ring, impact sound, and brief slow to the generated cottage raid. A close grab still ends the raid. Gameplay playbook P5–P7.
+- Verification | All four Godot smoke suites passed. The generated raid suite verifies windup, dodging, daze and movement speed, follow-up capture, Retry, and loot extraction on all five maps. Physical-device testing is pending.
