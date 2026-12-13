@@ -23,6 +23,7 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		_check_trap_layout()
+		_check_quilt_layout()
 		await _loot_and_extract()
 	await _hide_and_capture()
 	await _pursue_through_door(0)
@@ -33,8 +34,10 @@ func _run() -> void:
 	await _stomp_and_grab()
 	await _evade_stomp()
 	await _sleep_powder()
+	await _quilt_trap(0)
+	await _quilt_trap(3)
 	if failures == 0:
-		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp, grab capture, and sleep powder.")
+		print("Generated raids passed: five kitchen round trips, hiding, chase, sound investigation, stomp, grab capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -425,6 +428,76 @@ func _sleep_powder() -> void:
 	raid.controls.retry_requested.emit()
 	_expect(raid._powder_charges == 1 and is_zero_approx(raid._guard_down)
 		and not raid._guard._powder_cloud.visible, "Retry restores the charge and clears the knockout.")
+
+
+func _check_quilt_layout() -> void:
+	var code: String = raid.layout.code
+	if not _expect(is_instance_valid(raid._quilt), "A fitted quilt exists in " + code):
+		return
+	var drop := Vector2(raid._quilt_drop.x, raid._quilt_drop.z)
+	var pull := Vector2(raid._quilt_pull.x, raid._quilt_pull.z)
+	var exit := Vector2(raid.layout.exit[0], raid.layout.exit[1])
+	_expect(raid.patrol.points.has(drop) and not raid.patrol.route_between(exit, pull).is_empty(),
+		"The human crosses the marked spot and the scout can reach the pull ring in " + code)
+	_expect(raid._clear_sight(raid._quilt_pull + Vector3.UP * 0.083, raid._quilt_drop + Vector3.UP * 0.10),
+		"The scout has a clear view of the human beneath the quilt in " + code)
+	_expect(raid._quilt.to_global(raid.KitchenSet.QUILT_PULL).is_equal_approx(raid._quilt_pull),
+		"The fitted pull ring coincides with its interaction point in " + code)
+
+
+func _quilt_trap(index: int) -> void:
+	raid.show_layout(index)
+	await physics_frame
+	await physics_frame
+	var id := "drop-quilt"
+	var drop := Vector2(raid._quilt_drop.x, raid._quilt_drop.z)
+	var waypoint := raid.patrol.points.find(drop)
+	if not _expect(waypoint > 0, "The selected quilt has an approach along the patrol."):
+		return
+	raid.scout.position = raid._quilt_pull
+	raid._heading = Vector2(drop.x - raid.scout.position.x, drop.y - raid.scout.position.z).normalized()
+	var start_index := maxi(0, waypoint - 3)
+	var start := raid.patrol.points[start_index]
+	raid._guard.position = Vector3(start.x, 0.018, start.y)
+	raid._patrol_index = start_index + 1
+	raid._patrol_pause = 0.0
+	raid._update_view(1.0, false, DT)
+	_expect(not raid.controls._action_ids.has(id), "The player waits until the human approaches the drop zone.")
+	for frame in 140:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid.controls._action_ids.has(id):
+			break
+	var button := raid.controls._action_ids.find(id)
+	if not _expect(button >= 0, "A passing human makes Drop quilt appear in " + raid.layout.code):
+		return
+	raid.controls._action_buttons[button].pressed.emit()
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	if not _expect(raid._knockout == raid.KitchenRaid.Knockout.QUILT and raid._powder_charges == 1,
+			"The quilt knocks out the human without spending sleep powder."):
+		return
+	_expect(not raid._quilt.hanging_quilt.visible and raid._quilt.fallen_quilt.visible
+		and not raid.controls._action_ids.has(id), "The quilt falls and its contextual action clears.")
+	var high := raid._quilt.fallen_quilt.position.y
+	for frame in 58:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(raid._guard_down > 0.0 and high - raid._quilt.fallen_quilt.position.y > 0.8
+		and is_equal_approx(raid._quilt.fallen_quilt.rotation.x, -PI * 0.5),
+		"The quilt lands flat while the human stays knocked out.")
+	raid.scout.position = raid._ground(raid.layout.exit)
+	var asleep_at := raid._guard.position
+	for frame in 364:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+	_expect(raid._knockout == raid.KitchenRaid.Knockout.NONE and raid._guard.position.distance_to(asleep_at) > 0.15
+		and not raid._quilt.hanging_quilt.visible and not raid.captured,
+		"The human recovers and the quilt remains spent.")
+	var previous_pull := raid._quilt_pull
+	raid.controls.retry_requested.emit()
+	_expect(raid._quilt.hanging_quilt.visible and not raid._quilt.fallen_quilt.visible
+		and raid._quilt_pull == previous_pull, "Retry restores the same rig and pull position.")
 
 
 func _expect(condition: bool, description: String) -> bool:

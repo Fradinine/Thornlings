@@ -35,6 +35,10 @@ var _attack := GuardAttack.new()
 var _scout_daze := 0.0
 var _powder_charges := 1
 var _guard_down := 0.0
+var _knockout := KitchenRaid.Knockout.NONE
+var _quilt: KitchenSet
+var _quilt_pull := Vector3.ZERO
+var _quilt_drop := Vector3.ZERO
 var _warning: MeshInstance3D
 var _appearance := 0
 var suspicion := 0.0
@@ -107,6 +111,7 @@ func show_layout(index: int) -> void:
 	_scout_daze = 0.0
 	_powder_charges = 1
 	_guard_down = 0.0
+	_knockout = KitchenRaid.Knockout.NONE
 	_guard.hide_powder_cloud()
 	_warning.hide()
 	_clear_guard_alert()
@@ -125,6 +130,7 @@ func show_layout(index: int) -> void:
 	for part in $Geometry.get_children() + kitchen.find_children("*", "MeshInstance3D", true, false):
 		if part is MeshInstance3D and part.position.y > 0.07:
 			_occlusion._camera_occluders.append(KitchenSet.CameraOccluder.new(part))
+	_build_quilt_trap()
 	$Camera3D.size = 1.22
 	_update_view(1.0, false, 1.0)
 
@@ -229,6 +235,61 @@ func _build_noise_traps() -> void:
 	_on_traps.fill(0)
 
 
+func _build_quilt_trap() -> void:
+	_quilt = null
+	var kitchen_floor := kitchen.kitchen_area.grow(-0.40)
+	var preferred := kitchen.fitted_point(KitchenSet.QUILT_DROP)
+	var center := Vector2(preferred.x, preferred.z)
+	var rest := Vector2.INF
+	for index in patrol.stops:
+		if kitchen.kitchen_area.has_point(patrol.points[index]):
+			rest = patrol.points[index]
+			break
+	var inward := -0.5 if kitchen.mirrored else 0.5
+	var pull_offsets := [Vector2(-inward, 0.5), Vector2(-inward, -0.5),
+		Vector2(inward, 0.5), Vector2(inward, -0.5)]
+	var drop := Vector2.INF
+	var pull := Vector2.INF
+	var nearest := INF
+	for point in patrol.points:
+		var distance := point.distance_squared_to(center)
+		if distance >= nearest or not kitchen_floor.has_point(point) or point.distance_to(rest) < 0.50:
+			continue
+		for offset: Vector2 in pull_offsets:
+			var candidate := point + offset
+			if not kitchen_floor.has_point(candidate) or not patrol.is_open_point(candidate):
+				continue
+			var clear := true
+			for trap in _trap_props.noise_objects:
+				var trap_floor := Vector2(trap.point.x, trap.point.z)
+				if candidate.distance_to(trap_floor) < 0.31 or point.distance_to(trap_floor) < 0.31:
+					clear = false
+					break
+			if clear:
+				drop = point
+				pull = candidate
+				nearest = distance
+				break
+	if drop == Vector2.INF:
+		return
+	_quilt_drop = Vector3(drop.x, 0.018, drop.y)
+	_quilt_pull = Vector3(pull.x, 0.018, pull.y)
+	_quilt = KitchenSet.new()
+	kitchen.add_child(_quilt)
+	# Map the authored rig onto both selected aisle points while preserving its height.
+	var source := KitchenSet.QUILT_PULL - KitchenSet.QUILT_DROP
+	var offset := _quilt_pull - _quilt_drop
+	_quilt.basis = Basis.from_scale(Vector3(offset.x / source.x, 1.0, offset.z / source.z))
+	_quilt.position = _quilt_drop - _quilt.basis * KitchenSet.QUILT_DROP
+	_quilt._build_quilt()
+	for mesh in _quilt.hanging_quilt.get_children():
+		_occlusion._camera_occluders.append(KitchenSet.CameraOccluder.new(mesh))
+	for mesh in _quilt.fallen_quilt.get_children():
+		var occluder := KitchenSet.CameraOccluder.new(mesh)
+		_quilt._falling_quilt_occluders.append(occluder)
+		_occlusion._camera_occluders.append(occluder)
+
+
 func _check_noise_traps() -> void:
 	for index in _on_traps.size():
 		var trap := _trap_props.noise_objects[index]
@@ -267,9 +328,16 @@ func _update_guard(delta: float) -> void:
 	if patrol.points.is_empty():
 		return
 	if _guard_down > 0.0:
+		var before := _guard_down
 		_guard_down = maxf(0.0, _guard_down - delta)
+		if _knockout == KitchenRaid.Knockout.QUILT and before > KitchenRaid.QUILT_KNOCKOUT_TIME - KitchenRaid.QUILT_LAND_TIME:
+			var elapsed := KitchenRaid.QUILT_KNOCKOUT_TIME - _guard_down
+			_quilt.pose_quilt_drop(_quilt.to_local(_guard.position),
+				smoothstep(0.0, KitchenRaid.QUILT_CONTACT_TIME, elapsed),
+				smoothstep(KitchenRaid.QUILT_CONTACT_TIME, KitchenRaid.QUILT_LAND_TIME, elapsed))
 		if _guard_down > 0.0:
 			return
+		_knockout = KitchenRaid.Knockout.NONE
 		_guard.hide_powder_cloud()
 	var seen := _guard_sees_scout()
 	suspicion = clampf(suspicion + delta * (1.4 if seen else -0.44), 0.0, 1.0)
@@ -407,9 +475,17 @@ func _can_use_powder() -> bool:
 		and _sees(_guard.position)
 
 
-func _use_powder() -> void:
-	_powder_charges -= 1
-	_guard_down = KitchenRaid.POWDER_KNOCKOUT_TIME
+func _can_drop_quilt() -> bool:
+	return is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and _guard_down <= 0.0 \
+		and absf(scout.position.y - _quilt_pull.y) <= KitchenRaid.SURFACE_REACH \
+		and _near(_quilt_pull, KitchenRaid.QUILT_PULL_REACH) and not _near(_quilt_drop, KitchenRaid.QUILT_DROP_RADIUS) \
+		and _guard.position.distance_to(_quilt_drop) <= KitchenRaid.QUILT_DROP_RADIUS \
+		and _sees(_guard.position) and _clear_sight(scout.position + Vector3.UP * 0.083, _quilt_pull + Vector3.UP * 0.07)
+
+
+func _knock_out_guard(cause: KitchenRaid.Knockout, duration: float) -> void:
+	_knockout = cause
+	_guard_down = duration
 	_returning_to_patrol = _returning_to_patrol or _last_seen != Vector2.INF or _heard_at != Vector2.INF
 	_clear_guard_alert()
 	_guard_resting = false
@@ -430,6 +506,8 @@ func _actions() -> Array[Dictionary]:
 		return actions
 	if carried > 0 and _near(_ground(layout.exit), LOOT_REACH):
 		actions.append({"id": "exit", "label": "Extract loot"})
+	if _can_drop_quilt():
+		actions.append({"id": "drop-quilt", "label": "Drop quilt"})
 	if _can_use_powder():
 		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
 	for index in _taken.size():
@@ -455,8 +533,14 @@ func _interact(requested: String) -> void:
 				escaped = true
 				controls.clear_touch()
 				_senses.silence_footsteps()
+			"drop-quilt":
+				_knock_out_guard(KitchenRaid.Knockout.QUILT, KitchenRaid.QUILT_KNOCKOUT_TIME)
+				_quilt.hanging_quilt.hide()
+				_quilt.pose_quilt_drop(_quilt.to_local(_guard.position), 0.0, 0.0)
+				_quilt.fallen_quilt.show()
 			"sleep-powder":
-				_use_powder()
+				_powder_charges -= 1
+				_knock_out_guard(KitchenRaid.Knockout.POWDER, KitchenRaid.POWDER_KNOCKOUT_TIME)
 			"hide", "leave-basket":
 				_hidden = action.id == "hide"
 				_scout_visual.visible = not _hidden
@@ -476,11 +560,27 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	_senses.orient_listener(camera.global_basis)
 	_senses.show_vision(scout.position, _heading, KitchenSet.SIGHT, not _hidden and not captured, not _hidden)
 	_guard.visible = not captured and _sees(_guard.position)
-	var powder_elapsed := KitchenRaid.POWDER_KNOCKOUT_TIME - _guard_down
-	if _guard_down > 0.0:
-		var slump := smoothstep(0.10, KitchenRaid.POWDER_SLUMP_TIME, powder_elapsed) \
+	var knockout_caption := ""
+	if _knockout == KitchenRaid.Knockout.POWDER:
+		var elapsed := KitchenRaid.POWDER_KNOCKOUT_TIME - _guard_down
+		var slump := smoothstep(0.10, KitchenRaid.POWDER_SLUMP_TIME, elapsed) \
 			* smoothstep(0.0, KitchenRaid.POWDER_RISE_TIME, _guard_down)
-		_guard.pose_powder_reaction(_guard_heading, camera, powder_elapsed, slump)
+		_guard.pose_powder_reaction(_guard_heading, camera, elapsed, slump)
+		knockout_caption = "Drowsy" if elapsed < KitchenRaid.POWDER_SLUMP_TIME else "Knocked out"
+	elif _knockout == KitchenRaid.Knockout.QUILT:
+		var elapsed := KitchenRaid.QUILT_KNOCKOUT_TIME - _guard_down
+		var rise := 1.0 - clampf(_guard_down / KitchenRaid.QUILT_RISE_TIME, 0.0, 1.0)
+		var topple := smoothstep(KitchenRaid.QUILT_CONTACT_TIME, KitchenRaid.QUILT_LAND_TIME, elapsed) \
+			* smoothstep(0.0, KitchenRaid.QUILT_RISE_TIME, _guard_down)
+		_guard.pose_quilt_reaction(_guard_heading, camera, topple, elapsed - KitchenRaid.QUILT_CONTACT_TIME, rise)
+		if topple > 0.0:
+			# Shift along the orthographic view axis to keep the painted pose above the floor.
+			var sprite := _guard.sprite
+			var bounds := sprite.global_transform * sprite.get_aabb()
+			var clearance := maxf(0.0, _quilt_drop.y + 0.05 - bounds.position.y)
+			sprite.global_position += camera.global_basis.z * (clearance / camera.global_basis.z.y)
+		if elapsed >= KitchenRaid.QUILT_LAND_TIME:
+			knockout_caption = "Knocked out"
 	for index in _taken.size():
 		loot_markers[index].visible = _taken[index] == 0 and _sees(_ground(layout.items[index]))
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
@@ -497,15 +597,13 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Dazed"
 	elif _noise_notice > 0.0:
 		message = _noise_caption
+	elif is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and not _hidden \
+			and _near(_quilt_pull, KitchenRaid.QUILT_PULL_REACH) and not _can_drop_quilt():
+		message = "Wait for the human under the quilt"
 	var awareness := ""
 	if _guard.visible and not escaped:
 		if _guard_down > 0.0:
-			if powder_elapsed < KitchenRaid.POWDER_SLUMP_TIME:
-				awareness = "Drowsy"
-			elif _guard_down < 1.0:
-				awareness = "Waking up"
-			else:
-				awareness = "Knocked out"
+			awareness = "Waking up" if _guard_down < 1.0 else knockout_caption
 		elif _last_seen != Vector2.INF:
 			awareness = "Spotted" if _guard_sees_scout() else "Searching"
 		elif _heard_at != Vector2.INF:

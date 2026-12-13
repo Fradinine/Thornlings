@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Drop the quilt in generated kitchens
+
+Find the brass loop in the kitchen aisle. **Drop quilt** appears when the human passes beneath the quilt. Pull it to knock him out for six seconds and save your sleep powder for later. The quilt stays down after he wakes. Retry puts it back in the same place.
+
+![The Thornling reaches the brass loop and Drop quilt appears as the human passes below](docs/changelog/godot-cottage-quilt-action.jpg)
+
+![The patchwork quilt lies on the floor and the human is marked Knocked out](docs/changelog/godot-cottage-quilt-down.jpg)
+
+All four Godot smoke suites passed. The generated raid check covers placement and reachability in all five layouts, the timed action in both kitchen orientations, and recovery and Retry. The screenshots show a staged desktop encounter. Timing balance and physical phone and controller playtests are pending.
+
 ## December 13, 2026 — Sleep powder in generated cottages
 
 Every raid starts with one charge. Get close behind the human and face him to reveal **Use sleep powder**. It appears beside any other available actions. The human slumps for 4.5 seconds, giving you a short chance to grab loot or get away before he wakes. Retry restores the charge.

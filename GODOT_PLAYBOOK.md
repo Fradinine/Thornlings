@@ -158,3 +158,11 @@ Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated
 Use the same rear-angle, range, and sight checks for showing the action and spending its charge. Resolve queued input after the scout and human update. While the human is down, clear attack cues and hold position and sight. Keep the upcoming clear route segment when an interrupted pursuit or investigation needs to rejoin patrol.
 
 Feed elapsed and remaining knockout time into the shared `pose_powder_reaction`. Use the elapsed time for the cloud and slump and the remaining time for standing up. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to replay the powder action in cottage `682-100`.
+
+### 2026-12-13 · Fitting a moving trap to a generated room
+
+Pick the quilt's drop point on the live patrol and its pull point on clear floor outside that radius. Keep the drop away from the human's rest stop so the action depends on timing. Fit the authored rig's two anchors with a horizontal transform. Feed the guard's world position through `to_local()` before passing it to the existing quilt animation.
+
+Transform the fallen guard sprite's bounds into world space and shift along the orthographic camera axis if the pose intersects the floor. This preserves its screen position during the fall. [Godot Transform3D documentation](https://docs.godotengine.org/en/stable/classes/class_transform3d.html)
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check all five quilt placements and the timed drop in cottages `682-100` and `42-100`.

@@ -76,6 +76,11 @@ func route_between(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return _grid.get_point_path(start, goal)
 
 
+func is_open_point(point: Vector2) -> bool:
+	var cell := Vector2i((point / CELL_SIZE).floor())
+	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell)
+
+
 func open_point_in(area: Rect2, preferred: Vector2, avoid: PackedVector2Array) -> Vector2:
 	var closest := Vector2.INF
 	var best_distance := INF

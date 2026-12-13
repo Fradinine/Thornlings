@@ -368,3 +368,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T08 / T16 / T26 | The generated raid starts with one charge. A close rear approach with a clear view reveals the contextual action. The human slumps, ignores clatters during the knockout, and recovers after 4.5 seconds. Gameplay playbook P5 and P6.
 - Verification | All four Godot smoke suites passed. The generated raid test checks range, facing, wall and height restrictions, competing loot actions, a queued action that becomes invalid, attack cancellation, the cloud and slump, recovery, and Retry. Physical-device testing and balance are pending.
+
+## Godot quilt in generated cottages — December 13, 2026
+
+- T16 / T26 / T33 | The generated kitchen fits a one-use quilt above a patrol waypoint and a brass pull loop on nearby open floor. The human topples and recovers after six seconds. Sleep powder remains available. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid suite validates placement and reachability for all five layouts and plays the drop, arrival, recovery, and Retry in both kitchen orientations. Physical-device testing and timing balance are pending.
