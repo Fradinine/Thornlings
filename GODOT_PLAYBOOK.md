@@ -226,3 +226,7 @@ Move the world marker and its live pickup position together when setting a start
 ### 2026-12-14 · Standalone Windows export
 
 Use the matching Windows release template and the **Windows x86_64** preset. The preset explicitly includes `fixtures/*.json` because the cottage scripts open those files with `FileAccess`. Validate from the exported EXE and PCK in their own directory so source files cannot hide missing content. See the [build commands and Steam checklist](docs/steam-release.md).
+
+### 2026-12-14 · Pause and quit inside the raid
+
+Set the pause overlay to always process and pause the scene tree so the scout, AI, and raid timers freeze together. Cancel an active pointer drag and clear held touch movement when opening. Give Resume and Cancel focus when their screens open. Keep the production quit signal connected to the scene tree, and test menu input through the viewport. The generated raid smoke suite also exercises simulated controller and touch. Run the packaged scene to check the actual release menu and its exit signal.

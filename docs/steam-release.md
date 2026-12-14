@@ -19,7 +19,7 @@ The local release smoke check launched the x64 EXE with the desktop renderer and
 
 ## Before the first Steam upload
 
-- Finish the in-game quit path and verify that the complete raid can be played and exited using keyboard and controller.
+- Run a complete raid and use the in-game quit menu with a physical controller and keyboard on a fresh Windows install. The menu opens from **Pause**, **Escape**, or the controller's **Menu/Start** button.
 - Test window resizing and fullscreen, controller reconnection, and legibility at 1280×800. Check Steam Deck under Proton before making any Deck support claims. [Steam hardware compatibility](https://partner.steamgames.com/doc/steamhardware/compat)
 - Use Godot's `user://` for settings and saves. Verify restart and update behavior before configuring cloud sync.
 - Include Godot and bundled-library notices and verify the rights and credits for the shipped game assets. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)

@@ -1,6 +1,7 @@
 extends "res://cottage.gd"
 
 const RaidControls := preload("res://raid_controls.gd")
+const RaidPauseMenu := preload("res://raid_pause_menu.gd")
 const RaidBackpack := preload("res://raid_backpack.gd")
 const BackpackPanel := preload("res://raid_backpack_panel.gd")
 const RaidSenses := preload("res://raid_senses.gd")
@@ -72,6 +73,7 @@ class CottageControls extends RaidControls:
 
 var scout: CharacterBody3D
 var controls: CottageControls
+var _pause_menu: RaidPauseMenu
 var carried: int:
 	get:
 		return _backpack.placements.size()
@@ -154,7 +156,17 @@ func _ready() -> void:
 	_backpack_panel.hide()
 	controls = CottageControls.new()
 	controls.backpack_panel = _backpack_panel
+	controls.allow_pause = true
 	canvas.add_child(controls)
+	_pause_menu = RaidPauseMenu.new()
+	canvas.add_child(_pause_menu)
+	controls.pause_requested.connect(_pause_menu.open)
+	_pause_menu.quit_requested.connect(get_tree().quit)
+	_pause_menu.opened.connect(func() -> void:
+		controls.clear_touch()
+		_backpack_panel.cancel_pointer_drag()
+		_requested = ""
+		_released_pickup = -1)
 	controls.retry_requested.connect(func() -> void: show_layout(_map_picker.selected))
 	controls.new_raid_requested.connect(_roll_layout)
 	controls.interact_requested.connect(func(id: String) -> void: _requested = id)

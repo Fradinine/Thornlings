@@ -1,0 +1,128 @@
+extends Control
+
+signal opened
+signal quit_requested
+
+var _heading: Label
+var _detail: Label
+var _resume: Button
+var _quit: Button
+var _previous_focus: Control
+var _confirming := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.07, 0.05, 0.68)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 310
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#20271e")
+	style.border_color = Color("#828c65")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 12)
+	panel.add_child(rows)
+	_heading = Label.new()
+	_heading.add_theme_font_size_override("font_size", 25)
+	rows.add_child(_heading)
+	_detail = Label.new()
+	_detail.add_theme_font_size_override("font_size", 16)
+	rows.add_child(_detail)
+	_resume = _add_button(rows, _back)
+	_quit = _add_button(rows, _confirm_quit)
+	hide()
+
+
+func _add_button(parent: VBoxContainer, action: Callable) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size.y = 48
+	button.add_theme_font_size_override("font_size", 19)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+func open() -> void:
+	if visible:
+		return
+	_previous_focus = get_viewport().gui_get_focus_owner()
+	opened.emit()
+	get_tree().paused = true
+	show()
+	_show_confirmation(false)
+
+
+func _back() -> void:
+	if _confirming:
+		_show_confirmation(false)
+		return
+	hide()
+	get_tree().paused = false
+	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
+		_previous_focus.grab_focus()
+	_previous_focus = null
+
+
+func _confirm_quit() -> void:
+	if _confirming:
+		quit_requested.emit()
+	else:
+		_show_confirmation(true)
+
+
+func _show_confirmation(confirming: bool) -> void:
+	_confirming = confirming
+	_heading.text = "Quit the game?" if confirming else "Raid paused"
+	_detail.text = "Progress in this raid will be lost." if confirming else ""
+	_detail.visible = confirming
+	_resume.text = "Cancel" if confirming else "Resume"
+	_quit.text = "Quit to desktop"
+	_resume.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
+			and (event.physical_keycode == KEY_ESCAPE or event.keycode == KEY_ESCAPE):
+		if visible:
+			_back()
+		else:
+			open()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_START and not visible:
+			open()
+		elif visible:
+			match event.button_index:
+				JOY_BUTTON_START, JOY_BUTTON_B:
+					_back()
+				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
+					var other := _quit if _resume.has_focus() else _resume
+					other.grab_focus()
+				JOY_BUTTON_A:
+					var focused := _quit if _quit.has_focus() else _resume
+					focused.pressed.emit()
+				_:
+					return
+		else:
+			return
+		get_viewport().set_input_as_handled()
+	elif visible and event is InputEventScreenTouch and event.pressed and not event.canceled:
+		for button in [_resume, _quit]:
+			if button.get_global_rect().has_point(event.position):
+				button.pressed.emit()
+				break
+		get_viewport().set_input_as_handled()

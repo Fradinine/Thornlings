@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Pause or quit from a raid
+
+Use **Pause**, **Escape**, or the controller's **Menu/Start** button to pause the cottage raid. **Resume** picks up where you left off. **Quit to desktop** asks for confirmation before closing the game.
+
+![The pause menu over the frozen raid with Resume focused](docs/changelog/godot-windows-pause.jpg)
+
+![The quit confirmation explains that the current raid will be lost and focuses Cancel](docs/changelog/godot-windows-quit.jpg)
+
+All four Godot smoke suites passed. Keyboard, controller, and touch inputs were simulated. The rebuilt Windows executable launched successfully, and the menu screenshots and confirmed exit came from the exported game data. Physical-controller and Steam installation tests are pending.
+
 ## December 14, 2026 — Standalone Windows preview
 
 The Windows build opens directly into the generated cottage raid. The executable and its game data run together from a standalone folder. Desktop launch and the packaged cottage layouts passed local checks. Testing through Steam is pending.

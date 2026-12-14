@@ -47,8 +47,9 @@ func _run() -> void:
 	await _repeat_exit_unload()
 	for index in raid._map_picker.item_count:
 		await _raised_kitchen_route(index)
+	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, and capture.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, and the pause menu.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1095,6 +1096,84 @@ func _climb_fitted_link(index: int, reverse: bool) -> bool:
 		if not raid._climb.active:
 			return raid.scout.position.is_equal_approx(target)
 	return false
+
+
+func _pause_and_quit() -> void:
+	raid.show_layout(0)
+	var menu := raid._pause_menu
+	raid.set_physics_process(true)
+	var age := raid._age
+	_pause_key()
+	_expect(paused and menu.visible and menu._resume.has_focus(), "Escape opens a focused pause menu.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
+	_menu_key(KEY_ENTER)
+	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
+	_pause_key()
+	_expect(not menu._confirming and paused, "Escape backs out of confirmation.")
+	_pause_key()
+	await physics_frame
+	await physics_frame
+	_expect(not paused and not menu.visible and raid._age > age, "Escape resumes the same raid.")
+	raid.set_physics_process(false)
+
+	_pause_pad(JOY_BUTTON_START)
+	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(menu._quit.has_focus(), "A controller can select Quit to desktop.")
+	_pause_pad(JOY_BUTTON_A)
+	_expect(paused and menu._confirming and menu._resume.has_focus(), "Quit asks for confirmation and focuses Cancel.")
+	_pause_pad(JOY_BUTTON_B)
+	_expect(paused and not menu._confirming, "Controller B cancels the quit confirmation.")
+	_pause_pad(JOY_BUTTON_B)
+	_expect(not paused, "Controller B resumes from the pause menu.")
+
+	var viewport := Rect2(Vector2.ZERO, raid.controls.size)
+	var touch_button := raid.controls._pause.get_global_rect()
+	_expect(viewport.encloses(touch_button), "The Pause button fits on screen.")
+	_pack_touch(7, touch_button.get_center(), true)
+	_pack_touch(7, touch_button.get_center(), false)
+	_expect(paused and menu.visible, "The visible Pause button opens the menu on touch.")
+	var tap := menu._resume.get_global_rect().get_center()
+	_pack_touch(7, tap, true)
+	_pack_touch(7, tap, false)
+	_expect(not paused, "A touch on Resume closes the pause menu.")
+
+	var requested: Array[bool] = []
+	menu.quit_requested.disconnect(quit)
+	menu.quit_requested.connect(func() -> void: requested.append(true))
+	_pause_pad(JOY_BUTTON_START)
+	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	_pause_pad(JOY_BUTTON_A)
+	_expect(requested.is_empty(), "Selecting Quit once keeps the executable running.")
+	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	_pause_pad(JOY_BUTTON_A)
+	_expect(requested == [true], "The confirmed Quit button requests a clean process exit.")
+	_pause_pad(JOY_BUTTON_B)
+	_pause_pad(JOY_BUTTON_B)
+
+
+func _pause_key() -> void:
+	_menu_key(KEY_ESCAPE)
+
+
+func _menu_key(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = true
+	root.push_input(event, true)
+	event.pressed = false
+	root.push_input(event, true)
+
+
+func _pause_pad(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event, true)
 
 
 func _expect(condition: bool, description: String) -> bool:

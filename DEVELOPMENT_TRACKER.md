@@ -434,4 +434,5 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 ## Steam readiness — December 14, 2026
 
 - Verified a Windows x86-64 Godot release export that launches the generated cottage raid. The packaged data contains all five layouts and their art. All four Godot smoke suites passed.
-- Next work covers in-game quit, controller-only navigation, display settings, and reliable save locations. Steam installation and Steam Deck testing are pending. See the [Windows build and Steam checklist](docs/steam-release.md).
+- The pause menu now freezes the raid, resumes in place, and offers a confirmed quit to desktop. Simulated keyboard, controller, and touch passed, including live pause/resume and quit cancellation. The Windows executable relaunched and the exported game data completed the confirmed quit path.
+- Next work covers controller-only navigation, display settings, and reliable save locations. Physical-device, Steam installation, and Steam Deck testing are pending. See the [Windows build and Steam checklist](docs/steam-release.md).
