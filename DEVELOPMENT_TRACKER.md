@@ -383,3 +383,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T28 / T41 | Added the browser's 4×3 backpack with shape-based automatic placement and Sprite Rig images stretched to their occupied rectangles. Inspect it through the shared actions while the raid continues.
 - Verification | All four Godot smoke suites passed. Tests check exact placement, duplicate prevention, an item that cannot fit, continued scout and guard movement, keyboard and controller actions, Retry, and extraction in all five cottages. The desktop capture also uses simulated touch. Manual placement, dropped-item noise, and physical-device testing are pending.
+
+## Godot dropped loot in generated cottages — December 13, 2026
+
+- T09 / T28 / T36 | The backpack highlights the selected object and offers a named drop action. Dropping releases its cells, brings the same sprite back at the scout, and uses the household clatter response. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated test checks selection, the exact landing position, stale action handling, recollection, a human waking and investigating through a doorway, and Retry. Manual placement, sound balance, and physical-device testing are pending.

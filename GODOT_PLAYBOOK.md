@@ -180,3 +180,9 @@ Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated
 Store one `Rect2i` per packed item, keyed by its stable fixture index. Try grid positions row by row and add the item only after finding room for the entire footprint. Use the placements for the carried count and world visibility so a rejected pickup stays collectible.
 
 Use one texture draw rectangle per item at the same aspect ratio as its occupied cells. Keep the centered backpack panel non-modal so the shared mouse, keyboard, controller, and touch actions still work. Redraw it after a successful pickup and on resize. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check that a spoon stays out of a pack with four empty cells in a row and that movement continues while the panel is open.
+
+### 2026-12-13 · Loot can return to the floor
+
+Keep live floor positions separate from the seeded layout. On a drop, erase the item's pack rectangle, move its existing marker to the scout's floor position, and send that point to the same clatter handler as a household object. Key the drop action by item index so a queued action cannot affect a different selection.
+
+The generated raid smoke suite stages a spoon drop across a kitchen doorway, checks that the human follows the sound, and retries to restore the original item position.

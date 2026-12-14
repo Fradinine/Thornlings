@@ -9,6 +9,7 @@ const PARCHMENT := Color("#f3e5c9")
 
 var _backpack: Backpack
 var _icons: Array[Texture2D]
+var selected_item := -1
 var _backdrop := StyleBoxFlat.new()
 
 
@@ -51,3 +52,5 @@ func _draw() -> void:
 		if _icons[id] != null:
 			var picture := Rect2(bounds.position + bounds.size * 0.05, bounds.size * 0.90)
 			draw_texture_rect(_icons[id], picture, false)
+		if id == selected_item:
+			draw_rect(bounds.grow(-1.0), EDGE, false, 2.0)

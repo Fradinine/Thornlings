@@ -41,6 +41,7 @@ var _senses: RaidSenses
 var _occlusion := KitchenSet.new()
 var _heading := Vector2.UP
 var _age := 0.0
+var _loot_positions := PackedVector3Array()
 var _backpack := RaidBackpack.new()
 var _backpack_panel: BackpackPanel
 var _pack_notice := 0.0
@@ -118,9 +119,12 @@ func show_layout(index: int) -> void:
 	if _map_picker.selected != index or layout.is_empty():
 		return
 	_backpack.placements.clear()
+	_loot_positions.clear()
 	var icons: Array[Texture2D] = []
 	for item: Array in layout.items:
+		_loot_positions.append(_ground(item))
 		icons.append(_loot_art(item).get("texture"))
+	_backpack_panel.selected_item = -1
 	_backpack_panel.show_contents(_backpack, icons)
 	_backpack_panel.hide()
 	_pack_notice = 0.0
@@ -344,14 +348,18 @@ func _check_noise_traps() -> void:
 		var trap := _trap_props.noise_objects[index]
 		var inside := not _hidden and _near(trap.point, trap.radius)
 		if inside and _on_traps[index] == 0:
-			_noise_caption = "%s clattered" % trap.label
-			_noise_notice = TRAP_NOTICE
-			_senses.clatter(trap.point)
-			_hear_trap(trap.point)
+			_clatter(trap.point, trap.label)
 		_on_traps[index] = int(inside)
 
 
-func _hear_trap(point: Vector3) -> void:
+func _clatter(point: Vector3, label: String) -> void:
+	_noise_caption = "%s clattered" % label
+	_noise_notice = TRAP_NOTICE
+	_senses.clatter(point)
+	_hear_clatter(point)
+
+
+func _hear_clatter(point: Vector3) -> void:
 	if _guard_down > 0.0 or _last_seen != Vector2.INF or _attack.kind != GuardAttack.Kind.NONE \
 			or _guard.position.distance_to(point) > KitchenRaid.TRAP_HEARING_RANGE:
 		return
@@ -564,7 +572,7 @@ func _actions() -> Array[Dictionary]:
 		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
 	for index in layout.items.size():
 		var item: Array = layout.items[index]
-		var point := _ground(item)
+		var point := _loot_positions[index]
 		if not _backpack.placements.has(index) and _near(point, LOOT_REACH) and _sees(point):
 			var name: String = _loot_art(item).get("name", "loot")
 			actions.append({"id": "loot-%d" % index, "label": "Take " + name, "index": index})
@@ -576,14 +584,43 @@ func _actions() -> Array[Dictionary]:
 				actions.append({"id": "hide", "label": "Hide in basket"})
 				break
 	actions.append(pack_action)
+	var selected := _backpack_panel.selected_item
+	if _backpack_panel.visible and _backpack.placements.has(selected):
+		if carried > 1:
+			actions.append({"id": "next-packed-item", "label": "Next item"})
+		var name: String = _loot_art(layout.items[selected]).get("name", "loot")
+		actions.append({"id": "drop-packed-%d" % selected, "kind": "drop-packed-item",
+			"label": "Drop " + name, "index": selected})
 	return actions
+
+
+func _select_next_packed_item() -> void:
+	var items := _backpack.placements.keys()
+	if items.is_empty():
+		_backpack_panel.selected_item = -1
+	else:
+		var next_index := (items.find(_backpack_panel.selected_item) + 1) % items.size()
+		_backpack_panel.selected_item = items[next_index]
+	_backpack_panel.queue_redraw()
+
+
+func _drop_packed_item(index: int) -> void:
+	if not _backpack.placements.erase(index):
+		return
+	var point := Vector3(scout.position.x, _loot_positions[index].y, scout.position.z)
+	loot_markers[index].position += point - _loot_positions[index]
+	_loot_positions[index] = point
+	_pack_notice = 0.0
+	_select_next_packed_item()
+	var name: String = _loot_art(layout.items[index]).get("name", "Loot")
+	_clatter(point, name.capitalize())
 
 
 func _interact(requested: String) -> void:
 	for action in _actions():
 		if not requested.is_empty() and requested != action.id:
 			continue
-		match action.id:
+		match action.get("kind", action.id):
 			"exit":
 				escaped = true
 				controls.clear_touch()
@@ -601,10 +638,19 @@ func _interact(requested: String) -> void:
 				_scout_visual.visible = not _hidden
 			"backpack":
 				_backpack_panel.visible = not _backpack_panel.visible
+				if _backpack_panel.visible and _backpack_panel.selected_item == -1:
+					_select_next_packed_item()
+			"next-packed-item":
+				_select_next_packed_item()
+			"drop-packed-item":
+				_drop_packed_item(action.index)
 			_:
 				var footprint: Vector2i = _loot_art(layout.items[action.index]).get("cells", Vector2i.ONE)
 				if _backpack.add_item(action.index, footprint):
-					_backpack_panel.queue_redraw()
+					if _backpack_panel.visible and _backpack_panel.selected_item == -1:
+						_select_next_packed_item()
+					else:
+						_backpack_panel.queue_redraw()
 					_pack_notice = 0.0
 				else:
 					_pack_notice = 1.6
@@ -643,7 +689,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		if elapsed >= KitchenRaid.QUILT_LAND_TIME:
 			knockout_caption = "Knocked out"
 	for index in layout.items.size():
-		loot_markers[index].visible = not _backpack.placements.has(index) and _sees(_ground(layout.items[index]))
+		loot_markers[index].visible = not _backpack.placements.has(index) and _sees(_loot_positions[index])
 	if escaped or captured:
 		_backpack_panel.hide()
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),

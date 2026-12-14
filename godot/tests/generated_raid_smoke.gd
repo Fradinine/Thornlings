@@ -39,8 +39,9 @@ func _run() -> void:
 	await _quilt_trap(3)
 	await _visible_loot_pickup()
 	await _backpack_capacity()
+	await _dropped_loot()
 	if failures == 0:
-		print("Generated raids passed: shaped backpack, five loot round trips, hiding, pursuit, sound, capture, and both knockouts.")
+		print("Generated raids passed: shaped backpack, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -402,7 +403,7 @@ func _sleep_powder() -> void:
 		and raid._last_seen == Vector2.INF and not raid._guard_sees_scout()
 		and not raid.controls._action_ids.has(powder), "Powder spends once and ends the human's pursuit and windup.")
 	var asleep_at := raid._guard.position
-	raid._hear_trap(asleep_at + Vector3.RIGHT)
+	raid._hear_clatter(asleep_at + Vector3.RIGHT)
 	for frame in 22:
 		await physics_frame
 		raid.step(DT, Vector2.ZERO)
@@ -605,12 +606,66 @@ func _try_pickup(index: int) -> void:
 	raid.scout.position = raid._ground(raid.layout.items[index]) + Vector3.BACK * 0.16
 	raid._heading = Vector2.UP
 	raid._update_view(1.0, false, DT)
-	var button := raid.controls._action_ids.find("loot-%d" % index)
-	if not _expect(button >= 0, "The staged loot can be selected from the shared HUD."):
+	await _press_action("loot-%d" % index)
+
+
+func _press_action(id: String) -> void:
+	var button := raid.controls._action_ids.find(id)
+	if not _expect(button >= 0, "The shared HUD offers " + id):
 		return
 	raid.controls._action_buttons[button].pressed.emit()
 	await physics_frame
 	raid.step(DT, Vector2.ZERO)
+
+
+func _dropped_loot() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	await _try_pickup(0)
+	await _try_pickup(1)
+	var original := raid._loot_positions[1]
+	var door := raid.kitchen.entrance
+	raid.scout.position = door + Vector3(-0.62, 0.018, 0)
+	raid._heading = Vector2.RIGHT
+	raid._guard.position = door + Vector3(0.40, 0.018, 0)
+	raid._guard_heading = Vector2.RIGHT
+	await _press_action("backpack")
+	await _press_action("next-packed-item")
+	var drop_action := raid.controls._action_ids.find("drop-packed-1")
+	if not _expect(drop_action >= 0 and raid.controls._action_labels[drop_action] == "Drop spoon",
+			"The highlighted backpack item has its own named drop action."):
+		return
+	var drop_at := raid.scout.position
+	await _press_action("drop-packed-1")
+	var sound := Vector2(drop_at.x, drop_at.z)
+	_expect(raid.carried == 1 and raid._backpack.used_cells() == 4 and raid._loot_positions[1] == drop_at
+		and raid.loot_markers[1].visible and raid.controls._message.text == "Spoon clattered",
+		"Dropping a spoon frees its cells and returns the same item at the scout's feet.")
+	_expect(raid._heard_at == sound and not raid._guard_resting,
+		"The human wakes and targets the dropped item's sound.")
+	raid.controls.interact_requested.emit("drop-packed-1")
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 1 and raid._backpack.placements.has(0),
+		"A stale drop action cannot drop another item.")
+	await _press_action("loot-1")
+	_expect(raid.carried == 2 and raid._backpack.used_cells() == 7 and not raid.loot_markers[1].visible,
+		"The dropped item can be collected again exactly once.")
+
+	raid.scout.position = raid._ground(raid.layout.exit)
+	var crossed := false
+	for frame in 145:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if raid._guard.position.x < door.x - 0.04 and raid._heard_at == sound:
+			crossed = true
+			break
+	_expect(crossed and not raid.captured, "The human follows the clatter through the kitchen doorway.")
+	raid.controls.retry_requested.emit()
+	_expect(raid.carried == 0 and raid._loot_positions[1] == original and raid._heard_at == Vector2.INF,
+		"Retry puts the item back at its seeded location and clears the sound.")
 
 
 func _expect(condition: bool, description: String) -> bool:

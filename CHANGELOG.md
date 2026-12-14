@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Dropping loot makes noise
+
+Open **Backpack**, use **Next item** to highlight what you want to leave behind, and select its **Drop** action. It frees those slots and puts the item where the Thornling is standing. A nearby human can wake and investigate the clatter. You can pick the item up again if you have room.
+
+![The spoon is highlighted in the backpack while the human rests across the doorway](docs/changelog/godot-cottage-drop-selection.jpg)
+
+![The dropped spoon can be picked up again as the human investigates the clatter](docs/changelog/godot-cottage-drop-clatter.jpg)
+
+All four Godot smoke suites passed. The new check verifies selection, drop, recollection, sound investigation through a doorway, and Retry. The screenshots show a staged desktop encounter. Manual placement and physical-device testing are pending.
+
 ## December 13, 2026 — Shaped loot fills a real backpack
 
 The generated Godot raid uses the browser prototype's 4×3 backpack. Taking loot fills the first group of cells that fits. The apple fills a 2×2 square, the spoon needs a three-cell column, and folded cloth takes a two-cell row. Select **Backpack** to see the layout while the raid continues. An item stays on the floor if its shape cannot fit.
