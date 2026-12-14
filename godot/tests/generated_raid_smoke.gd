@@ -2,6 +2,7 @@ extends SceneTree
 
 const CottageRaid := preload("res://cottage_raid.gd")
 const DT := 1.0 / 60.0
+const SUGAR_INDEX := 4
 
 var raid: CottageRaid
 var failures := 0
@@ -47,7 +48,7 @@ func _run() -> void:
 	for index in raid._map_picker.item_count:
 		await _raised_kitchen_route(index)
 	if failures == 0:
-		print("Generated raids passed: mirrored climbs, repeat unloading, five extractions, loot handling, pursuit, and capture.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, and capture.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -55,14 +56,14 @@ func _loot_and_extract() -> void:
 	var code: String = raid.layout.code
 	var exit := raid._ground(raid.layout.exit)
 	var item_index := -1
-	for index in raid.layout.items.size():
-		var item: Array = raid.layout.items[index]
-		if raid.kitchen.kitchen_area.has_point(Vector2(item[0], item[1])):
+	for index in raid._loot_positions.size():
+		var point := raid._loot_positions[index]
+		if is_equal_approx(point.y, exit.y) and raid.kitchen.kitchen_area.has_point(Vector2(point.x, point.z)):
 			item_index = index
 			break
-	if not _expect(item_index >= 0, "Expected a kitchen pickup in " + code):
+	if not _expect(item_index >= 0, "Expected a floor-level kitchen pickup in " + code):
 		return
-	var item := raid._ground(raid.layout.items[item_index])
+	var item := raid._loot_positions[item_index]
 	if not _expect(await _follow_path(item), "Scout must reach the kitchen pickup with the human active in " + code):
 		return
 	raid.controls.interact_requested.emit("loot-%d" % item_index)
@@ -612,9 +613,7 @@ func _backpack_capacity() -> void:
 
 
 func _try_pickup(index: int) -> void:
-	raid.scout.position = raid._ground(raid.layout.items[index]) + Vector3.BACK * 0.16
-	raid._heading = Vector2.UP
-	raid._update_view(1.0, false, DT)
+	_focus_loot(index)
 	await _press_action("loot-%d" % index)
 
 
@@ -842,8 +841,12 @@ func _pack_touch_drag(index: int, position: Vector2) -> void:
 	root.push_input(event, true)
 
 
-func _focus_floor_loot(index: int) -> void:
-	raid.scout.position = raid._loot_positions[index] + Vector3.BACK * 0.16
+func _focus_loot(index: int) -> void:
+	var point := raid._loot_positions[index]
+	var approach := point + Vector3.BACK * 0.16
+	if raid.kitchen.supports_raised(point) and not raid.kitchen.supports_raised(approach):
+		approach = point
+	raid.scout.position = approach
 	raid._heading = Vector2.UP
 	raid._update_view(1.0, false, DT)
 
@@ -853,7 +856,7 @@ func _drag_from_pickup() -> void:
 	await physics_frame
 	await physics_frame
 	raid._guard_resting = true
-	_focus_floor_loot(0)
+	_focus_loot(0)
 	var pack := raid._backpack_panel
 	var grid := pack._grid_area()
 	var cell := grid.size.x / CottageRaid.RaidBackpack.SIZE.x
@@ -871,7 +874,7 @@ func _drag_from_pickup() -> void:
 	_expect(raid._backpack.placements.get(0) == Rect2i(2, 0, 2, 2) and not pack.visible,
 		"A valid mouse release packs the apple into the chosen slot.")
 
-	_focus_floor_loot(2)
+	_focus_loot(2)
 	source = raid.controls._pickup_button_rect(2)
 	_pack_touch(4, source.get_center(), true)
 	_pack_touch(4, source.get_center(), false)
@@ -880,7 +883,7 @@ func _drag_from_pickup() -> void:
 	_expect(raid._backpack.placements.get(2) == Rect2i(0, 0, 1, 1),
 		"A tap still auto-packs without opening the grid.")
 
-	_focus_floor_loot(3)
+	_focus_loot(3)
 	source = raid.controls._pickup_button_rect(3)
 	var cloth_aim := grid.position + Vector2(3, 0.5) * cell
 	_mouse_pack_button(source.get_center(), true)
@@ -898,7 +901,7 @@ func _drag_from_pickup() -> void:
 	await physics_frame
 	await physics_frame
 	raid._guard_resting = true
-	_focus_floor_loot(1)
+	_focus_loot(1)
 	var original := raid._loot_positions[1]
 	var left := Vector2(48, grid.end.y + 35)
 	_pack_touch(2, left, true)
@@ -924,7 +927,7 @@ func _drag_from_pickup() -> void:
 		"A valid touch release packs the spoon and leaves the joystick active.")
 	_pack_touch(2, left, false)
 
-	_focus_floor_loot(0)
+	_focus_loot(0)
 	original = raid._loot_positions[0]
 	source = raid.controls._pickup_button_rect(0)
 	_mouse_pack_button(source.get_center(), true)
@@ -961,7 +964,7 @@ func _repeat_exit_unload() -> void:
 	_expect(raid._age > time and is_zero_approx(raid._noise_notice) and not raid.escaped
 		and raid.controls._action_ids.has("exit"), "Unloading stays quiet and the player can keep scouting.")
 
-	_focus_floor_loot(0)
+	_focus_loot(0)
 	_expect(not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0")
 		and not raid.controls._action_ids.has("exit"), "Previously unloaded loot stays gone, and ending needs the exit.")
 	await _try_pickup(1)
@@ -989,7 +992,15 @@ func _raised_kitchen_route(index: int) -> void:
 	raid._guard.position = Vector3(-5, 0.018, -5)
 	await _try_pickup(0)
 	var kitchen := raid.kitchen
+	var sugar := raid._loot_positions[SUGAR_INDEX]
+	var sugar_on_table := kitchen.fitted_area(CottageRaid.KitchenSet.TABLE).has_point(Vector2(sugar.x, sugar.z))
 	var chair := kitchen.climbs[0]
+	_expect(is_equal_approx(sugar.y, CottageRaid.KitchenSet.WORKTOP) and kitchen.supports_raised(sugar),
+		"The sugar starts on a supported worktop in " + raid.layout.code)
+	raid.scout.position = Vector3(sugar.x, chair.from.y, sugar.z)
+	raid._update_view(1.0, false, DT)
+	_expect(not raid.controls._action_ids.has("loot-%d" % SUGAR_INDEX),
+		"The floor directly below the sugar offers no pickup action.")
 	raid.scout.position = chair.from
 	raid._update_view(1.0, false, DT)
 	_expect(raid.controls._message.text == "Move toward the climb", "The rungs have a climb hint.")
@@ -997,20 +1008,27 @@ func _raised_kitchen_route(index: int) -> void:
 		return
 	if not _expect(await _climb_fitted_link(1, false), "Climb along the fitted cloth in " + raid.layout.code):
 		return
+	if sugar_on_table:
+		await _take_raised_sugar(sugar)
 	for x in [9.65, 10.28, 11.09, 11.33]:
 		var point := kitchen.fitted_point(Vector3(x, CottageRaid.KitchenSet.WORKTOP, 5.47))
 		if not _expect(await _walk_to(point), "Stay supported across the worktop seams in " + raid.layout.code):
 			return
 	var counter := raid.scout.position
+	if not sugar_on_table:
+		await _take_raised_sugar(sugar)
+		if not _expect(await _walk_to(counter), "Walk back from the sugar to the central counter."):
+			return
+	counter = raid.scout.position
 	raid._guard.position = Vector3(counter.x, 0.018, counter.z + 0.31)
 	_expect(not raid._guard_attack_clear(), "Floor attacks cannot reach the raised scout.")
 	raid._guard.position = Vector3(-5, 0.018, -5)
 	await _press_action("backpack")
 	await _press_action("drop-packed-0")
-	_expect(raid._loot_positions[0].is_equal_approx(counter) and raid.carried == 0,
+	_expect(raid._loot_positions[0].is_equal_approx(counter) and not raid._backpack.placements.has(0),
 		"Dropped loot stays on the counter at the scout's height.")
 	await _press_action("loot-0")
-	_expect(raid.carried == 1, "The scout can recover loot at the same height.")
+	_expect(raid._backpack.placements.has(0), "The scout can recover loot at the same height.")
 
 	var outward := Vector2.LEFT if kitchen.mirrored else Vector2.RIGHT
 	for frame in 30:
@@ -1024,6 +1042,13 @@ func _raised_kitchen_route(index: int) -> void:
 	if not _expect(await _climb_fitted_link(2, true), "Descend the counter towel in " + raid.layout.code):
 		return
 	_expect(raid.scout.position.is_equal_approx(towel.from), "The towel returns to the generated floor height.")
+	if index == 0:
+		var aisle := kitchen.fitted_point(Vector3(11.33, towel.from.y, 7.05))
+		var exit := raid._ground(raid.layout.exit)
+		if _expect(await _walk_to(aisle) and await _follow_path(exit), "Carry the sugar to the exit on foot."):
+			await _press_action("unload")
+			_expect(raid._secured_loot.has(SUGAR_INDEX) and raid.carried == 0 and not raid.escaped,
+				"The raised sugar is secured by unloading at the exit.")
 	for link in [2, 1, 0]:
 		raid.scout.position = kitchen.climbs[link].from if link == 2 else kitchen.climbs[link].to
 		_expect(await _climb_fitted_link(link, link != 2),
@@ -1038,6 +1063,17 @@ func _raised_kitchen_route(index: int) -> void:
 	raid.controls.retry_requested.emit()
 	_expect(not raid._climb.active and raid.scout.position.is_equal_approx(raid._ground(raid.layout.exit)),
 		"Retry clears an active climb and places the scout at the exit.")
+	_expect(raid._loot_positions[SUGAR_INDEX].is_equal_approx(sugar) and raid._loot_in_world(SUGAR_INDEX),
+		"Retry restores the sugar to the same worktop.")
+
+
+func _take_raised_sugar(target: Vector3) -> void:
+	if not _expect(await _walk_to(target), "Reach the seeded sugar on foot in " + raid.layout.code):
+		return
+	_expect(raid.loot_markers[SUGAR_INDEX].visible, "The sugar becomes visible on the worktop.")
+	await _press_action("loot-%d" % SUGAR_INDEX)
+	_expect(raid._backpack.placements.has(SUGAR_INDEX) and not raid.loot_markers[SUGAR_INDEX].visible,
+		"The raised sugar fills a backpack slot and leaves the worktop.")
 
 
 func _climb_fitted_link(index: int, reverse: bool) -> bool:

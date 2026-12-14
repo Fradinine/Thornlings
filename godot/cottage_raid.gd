@@ -9,6 +9,7 @@ const RaidClimb := preload("res://raid_climb.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
 const LOOT_REACH := 0.24
 const LOOT_CELL_SIZE := 0.058
+const SUGAR_TYPE := 4
 # The fixtures use the same ordered type IDs as the browser cottage generator.
 const LOOT_ART := [
 	{"name": "apple", "cells": Vector2i(2, 2), "texture": preload("res://art/loot/apple.png")},
@@ -174,8 +175,12 @@ func show_layout(index: int) -> void:
 	_loot_positions.clear()
 	var icons: Array[Texture2D] = []
 	var footprints: Array[Vector2i] = []
-	for item: Array in layout.items:
+	var sugar_spot := posmod(int(layout.seed), KitchenSet.SUGAR_SPOTS.size())
+	for item_index in layout.items.size():
+		var item: Array = layout.items[item_index]
 		_loot_positions.append(_ground(item))
+		if item.size() > 2 and int(item[2]) == SUGAR_TYPE:
+			_move_world_loot(item_index, kitchen.fitted_point(KitchenSet.SUGAR_SPOTS[sugar_spot]))
 		var art := _loot_art(item)
 		icons.append(art.get("texture"))
 		footprints.append(art.get("cells", Vector2i.ONE))
@@ -702,12 +707,12 @@ func _select_next_packed_item() -> void:
 	_backpack_panel.queue_redraw()
 
 
-func _loot_on_floor(index: int) -> bool:
+func _loot_in_world(index: int) -> bool:
 	return not _backpack.placements.has(index) and not _secured_loot.has(index)
 
 
 func _can_pick_up(index: int) -> bool:
-	if escaped or captured or _hidden or _climb.active or not _loot_on_floor(index):
+	if escaped or captured or _hidden or _climb.active or not _loot_in_world(index):
 		return false
 	var point := _loot_positions[index]
 	return RaidClimb.near_on_surface(scout.position, point, LOOT_REACH) and _sees(point)
@@ -731,13 +736,16 @@ func _drop_packed_item(index: int) -> void:
 	_select_next_packed_item()
 
 
-func _drop_loot_at_scout(index: int) -> void:
-	var point := scout.position
+func _move_world_loot(index: int, point: Vector3) -> void:
 	loot_markers[index].position += point - _loot_positions[index]
 	_loot_positions[index] = point
+
+
+func _drop_loot_at_scout(index: int) -> void:
+	_move_world_loot(index, scout.position)
 	_pack_notice = 0.0
 	var name: String = _loot_art(layout.items[index]).get("name", "Loot")
-	_clatter(point, name.capitalize())
+	_clatter(scout.position, name.capitalize())
 
 
 func _at_exit() -> bool:
@@ -847,7 +855,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		if elapsed >= KitchenRaid.QUILT_LAND_TIME:
 			knockout_caption = "Knocked out"
 	for index in layout.items.size():
-		loot_markers[index].visible = _loot_on_floor(index) and _sees(_loot_positions[index])
+		loot_markers[index].visible = _loot_in_world(index) and _sees(_loot_positions[index])
 	if escaped or captured:
 		if not _pack_move_options.is_empty():
 			_cancel_pack_move()

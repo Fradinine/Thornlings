@@ -16,6 +16,11 @@ const COUNTER := Rect2(10.92, 4.72, 0.79, 1.61)
 const BOARD := Rect2(10.28, 5.30, 0.77, 0.35)
 const WORKTOP := 0.74
 const SEAT := 0.43
+const SUGAR_SPOTS: Array[Vector3] = [
+	Vector3(9.85, WORKTOP, 5.67),
+	Vector3(11.49, WORKTOP, 6.17),
+	Vector3(11.48, WORKTOP, 4.86),
+]
 const MUG := Vector3(11.25, WORKTOP, 5.04)
 const BASKET := Vector3(12.54, 0, 7.48)
 const QUILT_DROP := Vector3(9.24, 0, 6.66)

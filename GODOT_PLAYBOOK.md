@@ -216,3 +216,9 @@ Generate **Unload pack** or **End raid** from the current exit distance, carried
 Keep the chair, tablecloth, and towel links in the same template as the furniture. Fit the start, crest, and landing points to each generated kitchen. Derive the heading from the fitted endpoints so it mirrors with the furniture. Use the template's support rectangles for the seat and connected worktops, with a small overlap under the breadboard seams.
 
 Share the movement hold and swept collision check across both Godot raids. Return the scout to the starting position when a link is obstructed. Check height when resolving floor attacks, traps, and loot reach. Place dropped loot at the scout's current height. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to test both directions, the bridge, elevated drops, and Retry across the five layouts.
+
+### 2026-12-14 · Seeded loot on fitted worktops
+
+Keep candidate worktop positions in the furniture template. Select one with the cottage seed and fit it with the same transform used by the furniture and climb links. Preserve the loot's fixture index so the backpack, HUD, and deposit still track the same item.
+
+Move the world marker and its live pickup position together when setting a starting height or dropping loot. Keep the sight and same-surface checks in the shared pickup path. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to reach each raised placement, attempt pickup from below, unload at the exit, and verify Retry.

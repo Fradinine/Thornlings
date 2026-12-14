@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Find sugar on the kitchen worktop
+
+Climb up to collect the sugar. The cottage seed puts it on the tabletop or in one of two spots on the counter, and Retry brings it back to the same place. Pick it up when you're on the worktop, then bring it down to the green exit. The other four items are still available from the floor.
+
+![Sugar on the tabletop in cottage 42-100, with the Take sugar action visible](docs/changelog/godot-cottage-sugar-table.jpg)
+
+![Sugar beside the counter towel in cottage 682-100](docs/changelog/godot-cottage-sugar-counter.jpg)
+
+All four Godot smoke suites passed. The generated raid test collects the sugar in all five cottages, rejects a pickup from below, and carries sugar down to unload in 682-100. The screenshots show staged desktop play. Physical-device playtests are pending.
+
 ## December 14, 2026 — Climb above the kitchen floor
 
 In a generated cottage, move toward the chair rungs to climb. Follow the tablecloth to the tabletop, cross the breadboard to the counter, and take the towel back down. Each climb works in both directions. The human can still see the Thornling up high, but his floor-level attacks cannot reach the raised route.

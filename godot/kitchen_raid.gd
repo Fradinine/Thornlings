@@ -287,10 +287,7 @@ func _place_loot() -> void:
 		Vector3(7.68, 0, 4.79), Vector3(9.54, 0, 5.32), Vector3(12.15, 0, 7.35),
 		Vector3(10.49, 0, 3.65),
 	], "Take crumb", 1, Color("#e2bc71"))
-	_add_loot(rng, [
-		Vector3(9.85, KitchenSet.WORKTOP, 5.67), Vector3(11.49, KitchenSet.WORKTOP, 6.17),
-		Vector3(11.48, KitchenSet.WORKTOP, 4.86),
-	], "Take amber sugar", 3, Color("#f6ad54"))
+	_add_loot(rng, KitchenSet.SUGAR_SPOTS, "Take amber sugar", 3, Color("#f6ad54"))
 	_add_loot(rng, [
 		Vector3(9.70, KitchenSet.WORKTOP, 5.05), Vector3(11.58, KitchenSet.WORKTOP, 5.93),
 	], "Take hidden keepsake", 5, Color("#83d3b8"), true)

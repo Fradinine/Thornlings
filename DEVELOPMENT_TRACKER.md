@@ -425,3 +425,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T32 / T33 | Each generated kitchen supports climbing the chair, tablecloth, and counter towel in both directions. The tabletop and counter connect across the breadboard. Floor attacks and traps stay within floor reach, and loot dropped on a raised surface stays there.
 - Verification | All four Godot smoke suites passed. The generated raid test traverses the route across every layout, checks mirrored movement, verifies both breadboard seams and the counter edge, drops and recollects loot at counter height, and retries mid-climb. Physical-device testing and loot placement on the raised route are pending.
+
+## Godot raised sugar in generated kitchens — December 14, 2026
+
+- T09 / T16 / T32 / T33 | Moved the existing Sprite Rig sugar to one of three worktop positions from the kitchen prototype. The cottage seed selects its position. Use the raised route to take it, then unload it with the rest of the loot.
+- Verification | All four Godot smoke suites passed. The generated raid suite checks same-height pickup in all five cottages, floor pickup rejection, Retry restoring the same spot, continued floor extraction, and an on-foot raised sugar trip back to the exit in 682-100. Physical-device testing is pending.
