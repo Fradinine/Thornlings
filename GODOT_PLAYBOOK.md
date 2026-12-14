@@ -210,3 +210,9 @@ Queue the item's release for the next physics step. Recheck visibility and reach
 Keep a raid-local set of secured fixture IDs. Clear only the grid when unloading. Use both the grid and the secured IDs to decide which items remain on the floor, so a later trip cannot collect the same loot again. Clear both when rebuilding the seeded raid on Retry or New Raid.
 
 Generate **Unload pack** or **End raid** from the current exit distance, carried items, and secured total. Give each action a distinct ID and recheck the current action list when consuming a queued input. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to verify five exits, repeated deposits, and stale unload requests. For the desktop HUD, open `res://cottage_raid.tscn` and run it with **F6**.
+
+### 2026-12-14 · Climbing in a mirrored kitchen
+
+Keep the chair, tablecloth, and towel links in the same template as the furniture. Fit the start, crest, and landing points to each generated kitchen. Derive the heading from the fitted endpoints so it mirrors with the furniture. Use the template's support rectangles for the seat and connected worktops, with a small overlap under the breadboard seams.
+
+Share the movement hold and swept collision check across both Godot raids. Return the scout to the starting position when a link is obstructed. Check height when resolving floor attacks, traps, and loot reach. Place dropped loot at the scout's current height. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to test both directions, the bridge, elevated drops, and Retry across the five layouts.

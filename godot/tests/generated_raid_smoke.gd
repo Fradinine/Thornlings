@@ -44,8 +44,10 @@ func _run() -> void:
 	await _pointer_repack()
 	await _drag_from_pickup()
 	await _repeat_exit_unload()
+	for index in raid._map_picker.item_count:
+		await _raised_kitchen_route(index)
 	if failures == 0:
-		print("Generated raids passed: repeat unloading, five extractions, direct loot drags, noisy drops, pursuit, and capture.")
+		print("Generated raids passed: mirrored climbs, repeat unloading, five extractions, loot handling, pursuit, and capture.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -977,6 +979,86 @@ func _repeat_exit_unload() -> void:
 		"The end of the raid reports the total from both trips.")
 	raid.controls.new_raid_requested.emit()
 	_expect(raid._secured_loot.is_empty() and not raid.escaped, "New raid resets the deposit and outcome.")
+
+
+func _raised_kitchen_route(index: int) -> void:
+	raid.show_layout(index)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	raid._guard.position = Vector3(-5, 0.018, -5)
+	await _try_pickup(0)
+	var kitchen := raid.kitchen
+	var chair := kitchen.climbs[0]
+	raid.scout.position = chair.from
+	raid._update_view(1.0, false, DT)
+	_expect(raid.controls._message.text == "Move toward the climb", "The rungs have a climb hint.")
+	if not _expect(await _climb_fitted_link(0, false), "Climb to the fitted chair in " + raid.layout.code):
+		return
+	if not _expect(await _climb_fitted_link(1, false), "Climb along the fitted cloth in " + raid.layout.code):
+		return
+	for x in [9.65, 10.28, 11.09, 11.33]:
+		var point := kitchen.fitted_point(Vector3(x, CottageRaid.KitchenSet.WORKTOP, 5.47))
+		if not _expect(await _walk_to(point), "Stay supported across the worktop seams in " + raid.layout.code):
+			return
+	var counter := raid.scout.position
+	raid._guard.position = Vector3(counter.x, 0.018, counter.z + 0.31)
+	_expect(not raid._guard_attack_clear(), "Floor attacks cannot reach the raised scout.")
+	raid._guard.position = Vector3(-5, 0.018, -5)
+	await _press_action("backpack")
+	await _press_action("drop-packed-0")
+	_expect(raid._loot_positions[0].is_equal_approx(counter) and raid.carried == 0,
+		"Dropped loot stays on the counter at the scout's height.")
+	await _press_action("loot-0")
+	_expect(raid.carried == 1, "The scout can recover loot at the same height.")
+
+	var outward := Vector2.LEFT if kitchen.mirrored else Vector2.RIGHT
+	for frame in 30:
+		await physics_frame
+		raid.step(DT, outward)
+	_expect(kitchen.supports_raised(raid.scout.position), "Walking against an edge stays on the counter.")
+	var towel := kitchen.climbs[2]
+	if not _expect(await _walk_to(kitchen.fitted_point(Vector3(11.33, CottageRaid.KitchenSet.WORKTOP, 5.47))),
+			"Return to the center of the counter."):
+		return
+	if not _expect(await _climb_fitted_link(2, true), "Descend the counter towel in " + raid.layout.code):
+		return
+	_expect(raid.scout.position.is_equal_approx(towel.from), "The towel returns to the generated floor height.")
+	for link in [2, 1, 0]:
+		raid.scout.position = kitchen.climbs[link].from if link == 2 else kitchen.climbs[link].to
+		_expect(await _climb_fitted_link(link, link != 2),
+			"Reverse direction works for climb %d in %s." % [link, raid.layout.code])
+	raid.scout.position = chair.from
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	for frame in 8:
+		await physics_frame
+		raid.step(DT, chair.direction)
+	_expect(raid._climb.active, "The final climb starts before Retry.")
+	raid.controls.retry_requested.emit()
+	_expect(not raid._climb.active and raid.scout.position.is_equal_approx(raid._ground(raid.layout.exit)),
+		"Retry clears an active climb and places the scout at the exit.")
+
+
+func _climb_fitted_link(index: int, reverse: bool) -> bool:
+	var link := raid.kitchen.climbs[index]
+	var direction: Vector2 = -link.direction if reverse else link.direction
+	var target: Vector3 = link.from if reverse else link.to
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	for frame in 56:
+		await physics_frame
+		raid.step(DT, direction)
+		if raid._climb.active:
+			break
+	if not raid._climb.active:
+		return false
+	for frame in 100:
+		await physics_frame
+		raid.step(DT, Vector2.ZERO)
+		if not raid._climb.active:
+			return raid.scout.position.is_equal_approx(target)
+	return false
 
 
 func _expect(condition: bool, description: String) -> bool:

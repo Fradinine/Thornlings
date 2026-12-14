@@ -5,6 +5,7 @@ const RaidBackpack := preload("res://raid_backpack.gd")
 const BackpackPanel := preload("res://raid_backpack_panel.gd")
 const RaidSenses := preload("res://raid_senses.gd")
 const GuardAttack := preload("res://guard_attack.gd")
+const RaidClimb := preload("res://raid_climb.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
 const LOOT_REACH := 0.24
 const LOOT_CELL_SIZE := 0.058
@@ -83,6 +84,7 @@ var _age := 0.0
 var _loot_positions := PackedVector3Array()
 var _secured_loot: Dictionary[int, bool] = {}
 var _backpack := RaidBackpack.new()
+var _climb := RaidClimb.new()
 var _backpack_panel: BackpackPanel
 var _pack_move_options: Array[Rect2i] = []
 var _pack_notice := 0.0
@@ -168,6 +170,7 @@ func show_layout(index: int) -> void:
 		return
 	_backpack.placements.clear()
 	_secured_loot.clear()
+	_climb.reset()
 	_loot_positions.clear()
 	var icons: Array[Texture2D] = []
 	var footprints: Array[Vector2i] = []
@@ -267,7 +270,7 @@ func step(delta: float, direction: Vector2) -> void:
 		_noise_notice = maxf(0.0, _noise_notice - delta)
 		_pack_notice = maxf(0.0, _pack_notice - delta)
 		if not _hidden:
-			_move_scout(direction)
+			_move_scout(delta, direction)
 		_check_noise_traps()
 		var guard_before := _guard.position
 		_update_guard(delta)
@@ -281,13 +284,24 @@ func step(delta: float, direction: Vector2) -> void:
 	_update_view(1.0 - exp(-10.0 * delta), scout.position.distance_squared_to(before) > 0.000001, delta)
 
 
-func _move_scout(direction: Vector2) -> void:
+func _move_scout(delta: float, direction: Vector2) -> void:
+	if _climb.active:
+		_climb.advance(scout, delta)
+		return
 	direction = direction.limit_length()
+	if _climb.try_start(scout, kitchen.climbs, direction, delta):
+		if _climb.active:
+			_heading = _climb.heading
+		return
 	if direction.length_squared() > 0.01:
 		_heading = direction.normalized()
 	var speed := KitchenRaid.WALK_SPEED * (DAZED_WALK_MULTIPLIER if _scout_daze > 0.0 else 1.0)
+	var before := scout.position
 	scout.velocity = Vector3(direction.x, 0, direction.y) * speed
 	scout.move_and_slide()
+	if before.y > CottageKitchen.FLOOR_HEIGHT and not kitchen.supports_raised(scout.position):
+		scout.position = before
+		scout.velocity = Vector3.ZERO
 	scout.position.x = clampf(scout.position.x, 0.04, layout.width - 0.04)
 	scout.position.z = clampf(scout.position.z, 0.04, layout.depth - 0.04)
 
@@ -403,7 +417,8 @@ func _build_quilt_trap() -> void:
 func _check_noise_traps() -> void:
 	for index in _on_traps.size():
 		var trap := _trap_props.noise_objects[index]
-		var inside := not _hidden and _near(trap.point, trap.radius)
+		var inside := not _hidden and not _climb.active \
+			and RaidClimb.near_on_surface(scout.position, trap.point, trap.radius)
 		if inside and _on_traps[index] == 0:
 			_clatter(trap.point, trap.label)
 		_on_traps[index] = int(inside)
@@ -576,7 +591,8 @@ func _begin_guard_attack() -> void:
 
 
 func _guard_attack_clear() -> bool:
-	return _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06)
+	return scout.position.y - _guard.position.y <= KitchenRaid.ATTACK_FLOOR_HEIGHT \
+		and _clear_sight(_guard.position + Vector3.UP * 0.15, scout.position + Vector3.UP * 0.06)
 
 
 func _can_use_powder() -> bool:
@@ -613,7 +629,7 @@ func _knock_out_guard(cause: KitchenRaid.Knockout, duration: float) -> void:
 
 func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
-	if escaped or captured or (_backpack_panel.pointer_active() and _backpack_panel.pickup_index < 0):
+	if escaped or captured or _climb.active or (_backpack_panel.pointer_active() and _backpack_panel.pickup_index < 0):
 		return actions
 	if not _pack_move_options.is_empty():
 		var id := _backpack_panel.selected_item
@@ -647,7 +663,7 @@ func _actions() -> Array[Dictionary]:
 			and not _near(_guard.position, 0.55) and not _guard_sees_scout()):
 		for basket: Dictionary in layout.hidingSpots:
 			var point := Vector3(basket.x, 0.018, basket.z)
-			if _near(point, 0.53) and _shares_room(point):
+			if RaidClimb.near_on_surface(scout.position, point, 0.53) and _shares_room(point):
 				actions.append({"id": "hide", "label": "Hide in basket"})
 				break
 	_append_backpack_actions(actions)
@@ -691,10 +707,10 @@ func _loot_on_floor(index: int) -> bool:
 
 
 func _can_pick_up(index: int) -> bool:
-	if escaped or captured or _hidden or not _loot_on_floor(index):
+	if escaped or captured or _hidden or _climb.active or not _loot_on_floor(index):
 		return false
 	var point := _loot_positions[index]
-	return _near(point, LOOT_REACH) and _sees(point)
+	return RaidClimb.near_on_surface(scout.position, point, LOOT_REACH) and _sees(point)
 
 
 func _resolve_dragged_pickup(index: int, slot: Rect2i) -> void:
@@ -705,18 +721,18 @@ func _resolve_dragged_pickup(index: int, slot: Rect2i) -> void:
 	elif _backpack.add_at(index, slot):
 		_finish_packing()
 	else:
-		_return_loot_to_floor(index)
+		_drop_loot_at_scout(index)
 
 
 func _drop_packed_item(index: int) -> void:
 	if not _backpack.placements.erase(index):
 		return
-	_return_loot_to_floor(index)
+	_drop_loot_at_scout(index)
 	_select_next_packed_item()
 
 
-func _return_loot_to_floor(index: int) -> void:
-	var point := Vector3(scout.position.x, _loot_positions[index].y, scout.position.z)
+func _drop_loot_at_scout(index: int) -> void:
+	var point := scout.position
 	loot_markers[index].position += point - _loot_positions[index]
 	_loot_positions[index] = point
 	_pack_notice = 0.0
@@ -725,7 +741,7 @@ func _return_loot_to_floor(index: int) -> void:
 
 
 func _at_exit() -> bool:
-	return not _hidden and _near(_ground(layout.exit), LOOT_REACH)
+	return not _hidden and RaidClimb.near_on_surface(scout.position, _ground(layout.exit), LOOT_REACH)
 
 
 func _unload_backpack() -> void:
@@ -801,7 +817,10 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	var focus := scout.position + Vector3(_heading.x * 0.19, 0.13, _heading.y * 0.19)
 	camera.position = camera.position.lerp(focus + KitchenRaid.CAMERA_OFFSET, weight)
 	camera.look_at(camera.position - KitchenRaid.CAMERA_OFFSET)
-	_scout_visual.pose(_heading, &"walk" if walking else &"idle", _age, camera)
+	var pose := &"walk" if walking else &"idle"
+	if _climb.active and not captured:
+		pose = &"climb"
+	_scout_visual.pose(_heading, pose, _age, camera)
 	_occlusion.update_camera_occlusion(camera, scout.position, _scout_visual.model_height, not _hidden, delta)
 	_senses.orient_listener(camera.global_basis)
 	_senses.show_vision(scout.position, _heading, KitchenSet.SIGHT, not _hidden and not captured, not _hidden)
@@ -847,6 +866,8 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Stomp incoming · step out of the ring" if _attack.kind == GuardAttack.Kind.STOMP else "Grab incoming · move away"
 	elif _scout_daze > 0.0:
 		message = "Dazed"
+	elif _climb.active:
+		message = "Climbing"
 	elif _noise_notice > 0.0:
 		message = _noise_caption
 	elif _backpack_panel.pointer_active():
@@ -860,6 +881,12 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	elif is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and not _hidden \
 			and _near(_quilt_pull, KitchenRaid.QUILT_PULL_REACH) and not _can_drop_quilt():
 		message = "Wait for the human under the quilt"
+	elif not _hidden:
+		for link in kitchen.climbs:
+			if RaidClimb.near_on_surface(scout.position, link.from, 0.21) \
+					or RaidClimb.near_on_surface(scout.position, link.to, 0.20):
+				message = "Move toward the climb"
+				break
 	var awareness := ""
 	if _guard.visible and not escaped:
 		if _guard_down > 0.0:
@@ -878,7 +905,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 
 
 func _ground(point: Array) -> Vector3:
-	return Vector3(point[0], 0.018, point[1])
+	return Vector3(point[0], CottageKitchen.FLOOR_HEIGHT, point[1])
 
 
 func _near(at: Vector3, radius: float) -> bool:

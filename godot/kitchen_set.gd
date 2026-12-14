@@ -143,6 +143,11 @@ func supports(point: Vector3) -> bool:
 		var in_kitchen := kitchen_area.grow(-0.035).has_point(horizontal)
 		var in_entry := absf(point.z - entrance.z) < 0.40 and point.x > floor_area.position.x
 		return floor_area.has_point(horizontal) and (in_kitchen or in_entry)
+	return supports_raised(point)
+
+
+static func supports_raised(point: Vector3) -> bool:
+	var horizontal := Vector2(point.x, point.z)
 	if is_equal_approx(point.y, SEAT):
 		return CHAIR.grow(-0.018).has_point(horizontal)
 	if is_equal_approx(point.y, WORKTOP):

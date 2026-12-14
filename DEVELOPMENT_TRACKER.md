@@ -420,3 +420,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T12 / T42 | **Unload pack** moves carried items into the raid's secured total, closes the cleared grid, and keeps the scout and human active. Return for more loot or choose **End raid** at the green exit after unloading. Retry and New Raid reset the deposit.
 - Verification | All four Godot smoke suites passed. The generated raid test covers an unload and extraction in all five cottages, repeated deposits, distant and duplicate unloads, and secured items staying hidden on later trips. Physical-device testing is pending.
+
+## Godot raised kitchen routes in generated cottages — December 14, 2026
+
+- T32 / T33 | Each generated kitchen supports climbing the chair, tablecloth, and counter towel in both directions. The tabletop and counter connect across the breadboard. Floor attacks and traps stay within floor reach, and loot dropped on a raised surface stays there.
+- Verification | All four Godot smoke suites passed. The generated raid test traverses the route across every layout, checks mirrored movement, verifies both breadboard seams and the counter edge, drops and recollects loot at counter height, and retries mid-climb. Physical-device testing and loot placement on the raised route are pending.

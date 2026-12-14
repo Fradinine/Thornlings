@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Climb above the kitchen floor
+
+In a generated cottage, move toward the chair rungs to climb. Follow the tablecloth to the tabletop, cross the breadboard to the counter, and take the towel back down. Each climb works in both directions. The human can still see the Thornling up high, but his floor-level attacks cannot reach the raised route.
+
+![The Thornling climbs the cloth from the chair seat to the tabletop](docs/changelog/godot-cottage-climb-cloth.jpg)
+
+![The Thornling crosses the breadboard toward the counter](docs/changelog/godot-cottage-climb-breadboard.jpg)
+
+All four Godot smoke suites passed. The generated raid test traverses the route in all five layouts, including mirrored kitchens, checks floor attack reach and raised loot drops, and retries during a climb. The screenshots show staged desktop play. Physical-device playtests are pending.
+
 ## December 14, 2026 — Unload loot and make another trip
 
 Bring loot to the green exit and choose **Unload pack**. It empties and closes the backpack, adds the items to the **Secured** total, and keeps the raid running. Head back inside for more loot or choose **End raid** at the exit once the backpack is empty. The final message counts everything you unloaded during that raid.
