@@ -68,6 +68,8 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ☐ Stun threshold (proposed) — Hits build stun, which recovers slowly. Human attacks fill the threshold quickly, allowing the human to pick up a stunned Thornling.
 
+☐ Noise on hit — A Thornling makes a sound when struck. Nearby humans hear it and investigate where the hit happened.
+
 ### Phase 3 — Review, art and expansion
 
 ☐ T13 | Architecture review — Claude
