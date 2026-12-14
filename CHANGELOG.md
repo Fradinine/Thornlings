@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Remember the desktop display mode
+
+The Windows build remembers the last windowed or fullscreen choice from the pause menu. It restores the choice on the next launch, even if you move the build to another folder. New profiles start windowed.
+
+All four Godot smoke suites passed. The exported data restored fullscreen across separate launches, saved the switch back to windowed, and opened windowed with an invalid preference. The rebuilt standalone executable launched cleanly. Steam installation and Steam Deck testing are pending.
+
 ## December 14, 2026 — Switch between windowed and fullscreen play
 
 Pause the Windows build and choose **Enter fullscreen**. Choose **Return to windowed** to restore the window, then resume the same raid. The display choice applies to the current session.

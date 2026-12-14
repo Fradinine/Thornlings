@@ -3,6 +3,8 @@ extends Control
 signal opened
 signal quit_requested
 
+const DISPLAY_PREFERENCES := "user://display.cfg"
+
 var _heading: Label
 var _detail: Label
 var _resume: Button
@@ -46,6 +48,7 @@ func _ready() -> void:
 	if OS.has_feature("pc"):
 		_display_mode = _add_button(rows, _toggle_fullscreen)
 		get_window().size_changed.connect(_update_display_label)
+		_restore_display_preference()
 	_quit = _add_button(rows, _confirm_quit)
 	hide()
 
@@ -105,13 +108,44 @@ func _fullscreen() -> bool:
 
 
 func _toggle_fullscreen() -> void:
+	_set_fullscreen(not _fullscreen())
+	_save_display_preference()
+
+
+func _set_fullscreen(enabled: bool) -> void:
 	var window := get_window()
-	if _fullscreen():
-		window.mode = _previous_window_mode
-	else:
+	if enabled:
 		_previous_window_mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
 		window.mode = Window.MODE_FULLSCREEN
+	else:
+		window.mode = _previous_window_mode
 	_update_display_label()
+
+
+func _restore_display_preference() -> void:
+	if DisplayServer.get_name() == "headless" or _fullscreen():
+		return
+	var config := ConfigFile.new()
+	if config.load(DISPLAY_PREFERENCES) != OK:
+		return
+	var fullscreen: Variant = config.get_value("display", "fullscreen", false)
+	if fullscreen is bool and fullscreen:
+		_set_fullscreen(true)
+
+
+func _save_display_preference() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	config.set_value("display", "fullscreen", _fullscreen())
+	var destination := ProjectSettings.globalize_path(DISPLAY_PREFERENCES)
+	var temporary := "%s.%d.tmp" % [destination, OS.get_process_id()]
+	var error := config.save(temporary)
+	if error == OK:
+		error = DirAccess.rename_absolute(temporary, destination)
+	if error != OK:
+		DirAccess.remove_absolute(temporary)
+		push_warning("Could not save the display preference: %s" % error_string(error))
 
 
 func _update_display_label() -> void:

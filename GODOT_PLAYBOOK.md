@@ -235,4 +235,10 @@ Set the pause overlay to always process and pause the scene tree so the scout, A
 
 Apply display mode to the main Godot window. Keep the pause overlay processing during the switch, read the window mode for the action label, and use the visible button list for controller navigation so the quit confirmation skips the hidden display choice. The fullscreen option uses Godot's borderless, non-exclusive mode. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html)
 
-Test both modes from the exported pack with a desktop renderer. Verify focus, the paused raid clock, and the restored window size. The current build keeps the setting for the active session.
+Test both modes from the exported pack with a desktop renderer. Verify focus, the paused raid clock, and the restored window size.
+
+### 2026-12-14 · Remember the display choice
+
+Store the fullscreen boolean in `user://display.cfg`, so the preference follows the Windows user across install folders. Write to a process-specific temporary file in the same directory and replace the previous preference after the write succeeds. Use the normal windowed startup when the value is absent or invalid. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
+
+For a release check, toggle fullscreen, quit, and relaunch from a second folder containing the exported build. Switch back to windowed and relaunch again. To isolate automated checks, set the custom user directory in an `override.cfg` beside a scratch copy of the pack before the renderer starts. Verify that the scratch profile is active before writing preferences. [Godot project settings overrides](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html)
