@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Switch between windowed and fullscreen play
+
+Pause the Windows build and choose **Enter fullscreen**. Choose **Return to windowed** to restore the window, then resume the same raid. The display choice applies to the current session.
+
+![The keyboard and controller can focus Enter fullscreen in the pause menu](docs/changelog/godot-display-windowed.jpg)
+
+![The pause menu stays open in fullscreen and offers Return to windowed](docs/changelog/godot-display-fullscreen.jpg)
+
+All four Godot smoke suites passed. A test using the exported game data switched to fullscreen with simulated controller input, restored a 1280×800 window with the keyboard, and resumed the raid. The rebuilt Windows executable launched successfully. Physical-controller and Steam Deck testing are pending.
+
 ## December 14, 2026 — Pause or quit from a raid
 
 Use **Pause**, **Escape**, or the controller's **Menu/Start** button to pause the cottage raid. **Resume** picks up where you left off. **Quit to desktop** asks for confirmation before closing the game.

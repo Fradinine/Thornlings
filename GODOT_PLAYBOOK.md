@@ -230,3 +230,9 @@ Use the matching Windows release template and the **Windows x86_64** preset. The
 ### 2026-12-14 · Pause and quit inside the raid
 
 Set the pause overlay to always process and pause the scene tree so the scout, AI, and raid timers freeze together. Cancel an active pointer drag and clear held touch movement when opening. Give Resume and Cancel focus when their screens open. Keep the production quit signal connected to the scene tree, and test menu input through the viewport. The generated raid smoke suite also exercises simulated controller and touch. Run the packaged scene to check the actual release menu and its exit signal.
+
+### 2026-12-14 · Desktop display switching while paused
+
+Apply display mode to the main Godot window. Keep the pause overlay processing during the switch, read the window mode for the action label, and use the visible button list for controller navigation so the quit confirmation skips the hidden display choice. The fullscreen option uses Godot's borderless, non-exclusive mode. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html)
+
+Test both modes from the exported pack with a desktop renderer. Verify focus, the paused raid clock, and the restored window size. The current build keeps the setting for the active session.

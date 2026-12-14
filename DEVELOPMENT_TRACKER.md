@@ -435,4 +435,5 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - Verified a Windows x86-64 Godot release export that launches the generated cottage raid. The packaged data contains all five layouts and their art. All four Godot smoke suites passed.
 - The pause menu now freezes the raid, resumes in place, and offers a confirmed quit to desktop. Simulated keyboard, controller, and touch passed, including live pause/resume and quit cancellation. The Windows executable relaunched and the exported game data completed the confirmed quit path.
-- Next work covers controller-only navigation, display settings, and reliable save locations. Physical-device, Steam installation, and Steam Deck testing are pending. See the [Windows build and Steam checklist](docs/steam-release.md).
+- The desktop pause menu now switches between fullscreen and the previous windowed mode for the current session. All four smoke suites passed. The exported game data retained focus and pause through both display changes and restored a 1280×800 window.
+- Next work covers controller-only raid navigation and durable settings and saves. Physical-device, Steam installation, and Steam Deck testing are pending. See the [Windows build and Steam checklist](docs/steam-release.md).

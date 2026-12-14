@@ -6,9 +6,11 @@ signal quit_requested
 var _heading: Label
 var _detail: Label
 var _resume: Button
+var _display_mode: Button
 var _quit: Button
 var _previous_focus: Control
 var _confirming := false
+var _previous_window_mode := Window.MODE_WINDOWED
 
 
 func _ready() -> void:
@@ -41,6 +43,9 @@ func _ready() -> void:
 	_detail.add_theme_font_size_override("font_size", 16)
 	rows.add_child(_detail)
 	_resume = _add_button(rows, _back)
+	if OS.has_feature("pc"):
+		_display_mode = _add_button(rows, _toggle_fullscreen)
+		get_window().size_changed.connect(_update_display_label)
 	_quit = _add_button(rows, _confirm_quit)
 	hide()
 
@@ -89,7 +94,36 @@ func _show_confirmation(confirming: bool) -> void:
 	_detail.visible = confirming
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Quit to desktop"
+	if _display_mode != null:
+		_display_mode.visible = not confirming
+		_update_display_label()
 	_resume.grab_focus()
+
+
+func _fullscreen() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func _toggle_fullscreen() -> void:
+	var window := get_window()
+	if _fullscreen():
+		window.mode = _previous_window_mode
+	else:
+		_previous_window_mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
+		window.mode = Window.MODE_FULLSCREEN
+	_update_display_label()
+
+
+func _update_display_label() -> void:
+	_display_mode.text = "Return to windowed" if _fullscreen() else "Enter fullscreen"
+
+
+func _menu_buttons() -> Array[Button]:
+	var buttons: Array[Button] = [_resume]
+	if _display_mode != null and _display_mode.visible:
+		buttons.append(_display_mode)
+	buttons.append(_quit)
+	return buttons
 
 
 func _input(event: InputEvent) -> void:
@@ -110,18 +144,22 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_START, JOY_BUTTON_B:
 					_back()
 				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
-					var other := _quit if _resume.has_focus() else _resume
-					other.grab_focus()
+					var buttons := _menu_buttons()
+					var focused := buttons.find(get_viewport().gui_get_focus_owner())
+					var move := 1 if event.button_index == JOY_BUTTON_DPAD_DOWN else -1
+					var next := posmod(focused + move, buttons.size()) if focused >= 0 else 0
+					buttons[next].grab_focus()
 				JOY_BUTTON_A:
-					var focused := _quit if _quit.has_focus() else _resume
-					focused.pressed.emit()
+					var buttons := _menu_buttons()
+					var focused := buttons.find(get_viewport().gui_get_focus_owner())
+					buttons[maxi(0, focused)].pressed.emit()
 				_:
 					return
 		else:
 			return
 		get_viewport().set_input_as_handled()
 	elif visible and event is InputEventScreenTouch and event.pressed and not event.canceled:
-		for button in [_resume, _quit]:
+		for button in _menu_buttons():
 			if button.get_global_rect().has_point(event.position):
 				button.pressed.emit()
 				break

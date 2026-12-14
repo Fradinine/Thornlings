@@ -20,7 +20,7 @@ The local release smoke check launched the x64 EXE with the desktop renderer and
 ## Before the first Steam upload
 
 - Run a complete raid and use the in-game quit menu with a physical controller and keyboard on a fresh Windows install. The menu opens from **Pause**, **Escape**, or the controller's **Menu/Start** button.
-- Test window resizing and fullscreen, controller reconnection, and legibility at 1280×800. Check Steam Deck under Proton before making any Deck support claims. [Steam hardware compatibility](https://partner.steamgames.com/doc/steamhardware/compat)
+- The desktop pause menu switches between windowed and fullscreen for the active session. The packaged Windows data passed a fullscreen round trip back to a 1280×800 window. Check controller reconnection and legibility through Steam and on Steam Deck under Proton. [Steam hardware compatibility](https://partner.steamgames.com/doc/steamhardware/compat)
 - Use Godot's `user://` for settings and saves. Verify restart and update behavior before configuring cloud sync.
 - Include Godot and bundled-library notices and verify the rights and credits for the shipped game assets. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
 - After a Steamworks App ID and Windows depot exist, stage the EXE and PCK at the depot root and set the Windows launch option to `Thornlings.exe`. Install an internal test build through Steam and run a complete raid on a clean Windows machine. [SteamPipe upload instructions](https://partner.steamgames.com/doc/sdk/uploading)

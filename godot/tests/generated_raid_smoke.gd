@@ -1109,6 +1109,9 @@ func _pause_and_quit() -> void:
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
 	_menu_key(KEY_DOWN)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus(), "The down arrow reaches the display setting.")
+		_menu_key(KEY_DOWN)
 	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
 	_menu_key(KEY_ENTER)
 	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
@@ -1122,9 +1125,14 @@ func _pause_and_quit() -> void:
 
 	_pause_pad(JOY_BUTTON_START)
 	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus() and not menu._display_mode.text.is_empty(),
+			"Controller focus reaches the desktop display setting.")
+		_pause_pad(JOY_BUTTON_DPAD_DOWN)
 	_expect(menu._quit.has_focus(), "A controller can select Quit to desktop.")
 	_pause_pad(JOY_BUTTON_A)
 	_expect(paused and menu._confirming and menu._resume.has_focus(), "Quit asks for confirmation and focuses Cancel.")
+	_expect(menu._display_mode == null or not menu._display_mode.visible, "The quit confirmation only offers Cancel and Quit.")
 	_pause_pad(JOY_BUTTON_B)
 	_expect(paused and not menu._confirming, "Controller B cancels the quit confirmation.")
 	_pause_pad(JOY_BUTTON_B)
@@ -1145,7 +1153,7 @@ func _pause_and_quit() -> void:
 	menu.quit_requested.disconnect(quit)
 	menu.quit_requested.connect(func() -> void: requested.append(true))
 	_pause_pad(JOY_BUTTON_START)
-	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	_pause_pad(JOY_BUTTON_DPAD_UP)
 	_pause_pad(JOY_BUTTON_A)
 	_expect(requested.is_empty(), "Selecting Quit once keeps the executable running.")
 	_pause_pad(JOY_BUTTON_DPAD_DOWN)
