@@ -56,9 +56,17 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ◐ T11 | Three-stage prototype exists; replace fixed victory with escalating settlement progression
 
-◐ T12 | Godot raid extraction succeeds and getting caught ends the raid; squad run-end rules are pending
+◐ T12 | Godot raid extraction succeeds and getting caught ends the raid. Squad run-end rules are pending.
 
 ◐ T12 | Victory, defeat and restart — victory and capture logic tests passed; full run and restart validation pending
+
+**Deferred enemy and combat design**
+
+☐ Human variants — Add the man's wife, children, and a baby. Give each human variant distinct strengths and weaknesses. Humans are difficult to fight head-on.
+
+☐ Thornling-sized enemies — Add insects and small animals that must be fought head-on if alerted.
+
+☐ Stun threshold (proposed) — Hits build stun, which recovers slowly. Human attacks fill the threshold quickly, allowing the human to pick up a stunned Thornling.
 
 ### Phase 3 — Review, art and expansion
 
@@ -130,7 +138,7 @@ Camera: isometric. Art: whimsical woodland. Tone: cozy and mischievous. Platform
 
 Camp loop: scout and choose villages; each day deploy individual Thornlings to different villages or group them in one. Rescue imprisoned Thornlings to grow the camp. Completing villages unlocks richer settlements as higher difficulty runs with greater risk and rewards. Exact day scheduling remains open. Switch between Thornlings while other squad members follow AI orders. A run fails when every Thornling is captured.
 
-Combat: tiny Thornlings rely on stealth, carried tools, and environmental opportunities. In the Godot raid, a stomp temporarily dazes and slows the scout. Getting caught by the human is the raid's only failure condition. Captured Thornlings can reappear as prisoners in future runs.
+Combat: tiny Thornlings rely on stealth, carried tools, and environmental opportunities against humans. Combat uses no health or hit points. In the Godot raid, a stomp temporarily dazes and slows the scout. Getting caught by a human ends the individual raid. Captured Thornlings can reappear as prisoners in future runs.
 
 Technical direction: Three.js browser development first, eventual Godot migration. Use modular JavaScript, separate simulation from rendering/input, versioned JSON for rooms, items, characters and saves, and portable assets such as glTF or sprites. Godot requires a port, not direct code import. Orthographic 3D camera is a proposed implementation. Validate mobile performance before committing to art complexity.
 
@@ -160,7 +168,7 @@ Expanded checklist — new scope
 
 ◐ T32 | Seeded cottage scene and collision checks running in Godot; playable raid pending — team
 
-Next milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
+Earlier browser milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
 
 Approved squad, inventory and persistence decisions — December 7, 2026
 
