@@ -48,6 +48,8 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ◐ T08 | Vision, hearing, suspicion and chase — implemented; fairness and occlusion audit pending
 
+☐ T07/T08 follow-up | Guard bedtime in Godot — Walk to a bed in a generated bedroom, sleep quietly, and wake to investigate nearby noise.
+
 ◐ T09 | Loot and inventory — automatic pickup and count implemented; inventory system pending
 
 ◐ T10 | Hiding and escape — woven baskets implemented in the cottage playtest; physical phone test pending
