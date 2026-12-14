@@ -2,6 +2,10 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Standalone Windows preview
+
+The Windows build opens directly into the generated cottage raid. The executable and its game data run together from a standalone folder. Desktop launch and the packaged cottage layouts passed local checks. Testing through Steam is pending.
+
 ## December 14, 2026 — Find sugar on the kitchen worktop
 
 Climb up to collect the sugar. The cottage seed puts it on the tabletop or in one of two spots on the counter, and Retry brings it back to the same place. Pick it up when you're on the worktop, then bring it down to the green exit. The other four items are still available from the floor.

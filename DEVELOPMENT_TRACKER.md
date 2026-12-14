@@ -430,3 +430,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T16 / T32 / T33 | Moved the existing Sprite Rig sugar to one of three worktop positions from the kitchen prototype. The cottage seed selects its position. Use the raised route to take it, then unload it with the rest of the loot.
 - Verification | All four Godot smoke suites passed. The generated raid suite checks same-height pickup in all five cottages, floor pickup rejection, Retry restoring the same spot, continued floor extraction, and an on-foot raised sugar trip back to the exit in 682-100. Physical-device testing is pending.
+
+## Steam readiness — December 14, 2026
+
+- Verified a Windows x86-64 Godot release export that launches the generated cottage raid. The packaged data contains all five layouts and their art. All four Godot smoke suites passed.
+- Next work covers in-game quit, controller-only navigation, display settings, and reliable save locations. Steam installation and Steam Deck testing are pending. See the [Windows build and Steam checklist](docs/steam-release.md).

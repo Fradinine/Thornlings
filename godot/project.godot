@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Thornlings Godot Prototype"
-run/main_scene="res://kitchen_raid.tscn"
+config/name="Thornlings"
+run/main_scene="res://cottage_raid.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]

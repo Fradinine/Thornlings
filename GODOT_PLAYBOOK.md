@@ -222,3 +222,7 @@ Share the movement hold and swept collision check across both Godot raids. Retur
 Keep candidate worktop positions in the furniture template. Select one with the cottage seed and fit it with the same transform used by the furniture and climb links. Preserve the loot's fixture index so the backpack, HUD, and deposit still track the same item.
 
 Move the world marker and its live pickup position together when setting a starting height or dropping loot. Keep the sight and same-surface checks in the shared pickup path. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to reach each raised placement, attempt pickup from below, unload at the exit, and verify Retry.
+
+### 2026-12-14 · Standalone Windows export
+
+Use the matching Windows release template and the **Windows x86_64** preset. The preset explicitly includes `fixtures/*.json` because the cottage scripts open those files with `FileAccess`. Validate from the exported EXE and PCK in their own directory so source files cannot hide missing content. See the [build commands and Steam checklist](docs/steam-release.md).
