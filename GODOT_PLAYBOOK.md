@@ -242,3 +242,9 @@ Test both modes from the exported pack with a desktop renderer. Verify focus, th
 Store the fullscreen boolean in `user://display.cfg`, so the preference follows the Windows user across install folders. Write to a process-specific temporary file in the same directory and replace the previous preference after the write succeeds. Use the normal windowed startup when the value is absent or invalid. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
 
 For a release check, toggle fullscreen, quit, and relaunch from a second folder containing the exported build. Switch back to windowed and relaunch again. To isolate automated checks, set the custom user directory in an `override.cfg` beside a scratch copy of the pack before the renderer starts. Verify that the scratch profile is active before writing preferences. [Godot project settings overrides](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html)
+
+### 2026-12-14 · Controller extraction through the shared HUD
+
+The contextual action list keeps focus by action ID when a choice remains available. When it disappears, leave the selection empty. The next controller confirm gives the first button focus, so replacing Unload pack with End raid requires a new visible selection.
+
+The generated raid smoke suite sends left-stick axes through the input map and D-pad and A presses through the viewport. It runs the 682-100 kitchen round trip through normal physics, opens and closes the backpack, unloads, and verifies the selected End raid action before confirming it. Run the same case against the Windows pack with the desktop renderer for a release check.

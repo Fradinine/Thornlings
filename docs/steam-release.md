@@ -19,7 +19,7 @@ The local release smoke check launched the x64 EXE with the desktop renderer and
 
 ## Before the first Steam upload
 
-- Run a complete raid and use the in-game quit menu with a physical controller and keyboard on a fresh Windows install. The menu opens from **Pause**, **Escape**, or the controller's **Menu/Start** button.
+- A simulated controller completed a raid in the Windows pack through movement, backpack use, unloading, and extraction. Repeat it with a physical controller and repeat the quit check with a controller and keyboard on a fresh Windows install. Open the menu with **Pause**, **Escape**, or **Menu/Start**.
 - The desktop pause menu switches between windowed and fullscreen. The packaged Windows data passed a fullscreen round trip back to a 1280×800 window. Check controller reconnection and legibility through Steam and on Steam Deck under Proton. [Steam hardware compatibility](https://partner.steamgames.com/doc/steamhardware/compat)
 - The display preference lives in `user://display.cfg` and was verified across relaunches from different build folders. Use `user://` for future raid saves. Verify save restart and update behavior before configuring cloud sync. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
 - Include Godot and bundled-library notices and verify the rights and credits for the shipped game assets. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)

@@ -345,8 +345,9 @@ func _gamepad_action(index: JoyButton) -> void:
 		JOY_BUTTON_A:
 			if current >= 0:
 				buttons[current].pressed.emit()
-			elif not _action_buttons.is_empty():
-				_action_buttons[0].pressed.emit()
+			else:
+				# A new action can appear where the selected one just disappeared.
+				buttons[0].grab_focus()
 		_:
 			return
 	get_viewport().set_input_as_handled()

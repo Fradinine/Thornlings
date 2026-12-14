@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Confirm the highlighted controller action
+
+Use the D-pad to choose an action and **A / Cross** to confirm it. When no action is highlighted, **A / Cross** highlights the first choice. After unloading loot, this gives you a chance to see **End raid** before confirming it. You can still return for more loot.
+
+![One item is secured and the controller has highlighted End raid while the raid stays active](docs/changelog/godot-controller-end-raid.jpg)
+
+All four Godot smoke suites passed. A simulated controller completed a full loot pickup and extraction from cottage 682-100 using the exported game data. The rebuilt Windows executable launched cleanly. Physical-controller, Steam installation, and Steam Deck tests are pending.
+
 ## December 14, 2026 — Remember the desktop display mode
 
 The Windows build remembers the last windowed or fullscreen choice from the pause menu. It restores the choice on the next launch, even if you move the build to another folder. New profiles start windowed.

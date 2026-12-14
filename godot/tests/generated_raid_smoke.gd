@@ -47,9 +47,10 @@ func _run() -> void:
 	await _repeat_exit_unload()
 	for index in raid._map_picker.item_count:
 		await _raised_kitchen_route(index)
+	await _controller_round_trip()
 	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, and the pause menu.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction, and the pause menu.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -92,7 +93,7 @@ func _loot_and_extract() -> void:
 	print("Kitchen loot and retrace verified for ", code)
 
 
-func _follow_path(target: Vector3) -> bool:
+func _follow_path(target: Vector3, controller := false) -> bool:
 	var start := Vector2(raid.scout.position.x, raid.scout.position.z)
 	var finish := Vector2(target.x, target.z)
 	var points := raid.patrol._grid.get_point_path(
@@ -100,20 +101,32 @@ func _follow_path(target: Vector3) -> bool:
 	if points.is_empty():
 		return false
 	for point in points:
-		if not await _walk_to(Vector3(point.x, target.y, point.y)):
+		if not await _walk_to(Vector3(point.x, target.y, point.y), controller):
 			return false
-	return await _walk_to(target)
+	return await _walk_to(target, controller)
 
 
-func _walk_to(target: Vector3) -> bool:
+func _walk_to(target: Vector3, controller := false) -> bool:
 	for frame in 72:
 		var offset := target - raid.scout.position
 		if offset.length() < 0.028:
+			if controller:
+				_set_raid_stick(Vector2.ZERO)
 			return true
 		if raid.captured:
 			break
 		await physics_frame
-		raid.step(DT, Vector2(offset.x, offset.z).normalized())
+		var heading := Vector2(offset.x, offset.z).normalized()
+		if controller:
+			var camera := raid.get_node("Camera3D") as Camera3D
+			var right := Vector2(camera.basis.x.x, camera.basis.x.z).normalized()
+			var down := Vector2(camera.basis.z.x, camera.basis.z.z).normalized()
+			_set_raid_stick(Vector2(heading.dot(right), heading.dot(down)))
+			raid._physics_process(DT)
+		else:
+			raid.step(DT, heading)
+	if controller:
+		_set_raid_stick(Vector2.ZERO)
 	print("Walk target ", target, " missed from ", raid.scout.position, ", caught ", raid.captured)
 	return false
 
@@ -1098,6 +1111,64 @@ func _climb_fitted_link(index: int, reverse: bool) -> bool:
 	return false
 
 
+func _controller_round_trip() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	var exit := raid._ground(raid.layout.exit)
+	if not _expect(await _follow_path(raid._loot_positions[1], true), "The left stick reaches the kitchen spoon."):
+		return
+	if not _expect(await _press_with_controller("loot-1") and raid.carried == 1, "The controller picks up the spoon."):
+		return
+	_expect(await _press_with_controller("backpack") and raid._backpack_panel.visible, "The controller opens the backpack.")
+	_expect(await _press_with_controller("backpack") and not raid._backpack_panel.visible, "The controller closes the backpack.")
+	if not _expect(await _follow_path(exit, true), "The left stick returns to the green exit."):
+		return
+	if not _expect(await _press_with_controller("unload") and raid._secured_loot.has(1) and raid.carried == 0,
+			"The controller unloads the spoon."):
+		return
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	var exit_index := raid.controls._action_ids.find("exit")
+	if not _expect(not raid.escaped and exit_index >= 0, "A fresh A press after unloading does not end the raid."):
+		return
+	_expect(raid.controls._action_buttons[exit_index].has_focus(), "A highlights End raid before activating it.")
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	_expect(raid.escaped and raid._secured_loot.has(1), "The next deliberate A press completes the raid.")
+
+
+func _set_raid_stick(direction: Vector2) -> void:
+	var axis_x := InputEventJoypadMotion.new()
+	axis_x.axis = JOY_AXIS_LEFT_X
+	axis_x.axis_value = direction.x
+	Input.parse_input_event(axis_x)
+	var axis_y := InputEventJoypadMotion.new()
+	axis_y.axis = JOY_AXIS_LEFT_Y
+	axis_y.axis_value = direction.y
+	Input.parse_input_event(axis_y)
+	Input.flush_buffered_events()
+
+
+func _press_with_controller(id: String) -> bool:
+	var index := raid.controls._action_ids.find(id)
+	if index < 0:
+		return false
+	var target := raid.controls._action_buttons[index]
+	for attempt in raid.controls._controls_in_order().size():
+		if target.has_focus():
+			break
+		_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	if not target.has_focus():
+		return false
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	return true
+
+
 func _pause_and_quit() -> void:
 	raid.show_layout(0)
 	var menu := raid._pause_menu
@@ -1123,19 +1194,19 @@ func _pause_and_quit() -> void:
 	_expect(not paused and not menu.visible and raid._age > age, "Escape resumes the same raid.")
 	raid.set_physics_process(false)
 
-	_pause_pad(JOY_BUTTON_START)
-	_pause_pad(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_START)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
 	if menu._display_mode != null:
 		_expect(menu._display_mode.has_focus() and not menu._display_mode.text.is_empty(),
 			"Controller focus reaches the desktop display setting.")
-		_pause_pad(JOY_BUTTON_DPAD_DOWN)
+		_send_pad_button(JOY_BUTTON_DPAD_DOWN)
 	_expect(menu._quit.has_focus(), "A controller can select Quit to desktop.")
-	_pause_pad(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_A)
 	_expect(paused and menu._confirming and menu._resume.has_focus(), "Quit asks for confirmation and focuses Cancel.")
 	_expect(menu._display_mode == null or not menu._display_mode.visible, "The quit confirmation only offers Cancel and Quit.")
-	_pause_pad(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
 	_expect(paused and not menu._confirming, "Controller B cancels the quit confirmation.")
-	_pause_pad(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
 	_expect(not paused, "Controller B resumes from the pause menu.")
 
 	var viewport := Rect2(Vector2.ZERO, raid.controls.size)
@@ -1152,15 +1223,15 @@ func _pause_and_quit() -> void:
 	var requested: Array[bool] = []
 	menu.quit_requested.disconnect(quit)
 	menu.quit_requested.connect(func() -> void: requested.append(true))
-	_pause_pad(JOY_BUTTON_START)
-	_pause_pad(JOY_BUTTON_DPAD_UP)
-	_pause_pad(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_START)
+	_send_pad_button(JOY_BUTTON_DPAD_UP)
+	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested.is_empty(), "Selecting Quit once keeps the executable running.")
-	_pause_pad(JOY_BUTTON_DPAD_DOWN)
-	_pause_pad(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested == [true], "The confirmed Quit button requests a clean process exit.")
-	_pause_pad(JOY_BUTTON_B)
-	_pause_pad(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
 
 
 func _pause_key() -> void:
@@ -1177,7 +1248,7 @@ func _menu_key(key: Key) -> void:
 	root.push_input(event, true)
 
 
-func _pause_pad(button: JoyButton) -> void:
+func _send_pad_button(button: JoyButton) -> void:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = true
