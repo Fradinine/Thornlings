@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Drag packed loot with mouse or touch
+
+Drag an item inside the open backpack to preview a new spot. Release over a valid rectangle to place it. A blocked slot or interrupted drag leaves it where it was. On touch, one finger can move the Thornling with the left joystick while another rearranges the pack.
+
+![The cloth previews a new slot while the left joystick stays active](docs/changelog/godot-cottage-drag-touch.jpg)
+
+![The cloth has moved and the spoon fills the cleared column](docs/changelog/godot-cottage-drag-fits.jpg)
+
+All four Godot smoke suites passed. The screenshots are from staged desktop play with simulated touch. Dragging items from the pickup button and physical-device playtests are pending.
+
 ## December 13, 2026 — Rearrange loot in the backpack
 
 Choose **Next item** and then **Move** for the highlighted loot. **Next slot** cycles through valid places for its shape, and **Place** confirms your choice. You can cancel quietly. The human keeps moving while you reorganize. Moving a folded cloth can open the full column a spoon needs.

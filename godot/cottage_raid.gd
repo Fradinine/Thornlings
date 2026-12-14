@@ -29,8 +29,19 @@ const TRAP_PROPS := {
 	"bed": ["Tin lid", "lid"],
 }
 
+class CottageControls extends RaidControls:
+	var backpack_panel: BackpackPanel
+
+	func _input(event: InputEvent) -> void:
+		if backpack_panel != null and backpack_panel.handle_pointer(event):
+			var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
+			_set_input_mode(InputMode.TOUCH if touch else InputMode.KEYBOARD_MOUSE)
+			get_viewport().set_input_as_handled()
+			return
+		super._input(event)
+
 var scout: CharacterBody3D
-var controls: RaidControls
+var controls: CottageControls
 var carried: int:
 	get:
 		return _backpack.placements.size()
@@ -102,8 +113,10 @@ func _ready() -> void:
 	add_child(canvas)
 	_backpack_panel = BackpackPanel.new()
 	canvas.add_child(_backpack_panel)
+	_backpack_panel.item_repositioned.connect(func() -> void: _pack_notice = 0.0)
 	_backpack_panel.hide()
-	controls = RaidControls.new()
+	controls = CottageControls.new()
+	controls.backpack_panel = _backpack_panel
 	canvas.add_child(controls)
 	controls.retry_requested.connect(func() -> void: show_layout(_map_picker.selected))
 	controls.new_raid_requested.connect(_roll_layout)
@@ -558,7 +571,7 @@ func _knock_out_guard(cause: KitchenRaid.Knockout, duration: float) -> void:
 
 func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
-	if escaped or captured:
+	if escaped or captured or _backpack_panel.pointer_active():
 		return actions
 	if not _pack_move_options.is_empty():
 		var id := _backpack_panel.selected_item
@@ -745,6 +758,8 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Dazed"
 	elif _noise_notice > 0.0:
 		message = _noise_caption
+	elif _backpack_panel.pointer_active():
+		message = _backpack_panel.placement_hint()
 	elif _pack_notice > 0.0:
 		message = "No space for that shape"
 	elif is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and not _hidden \

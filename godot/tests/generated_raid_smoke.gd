@@ -41,8 +41,9 @@ func _run() -> void:
 	await _backpack_capacity()
 	await _dropped_loot()
 	await _move_packed_loot()
+	await _pointer_repack()
 	if failures == 0:
-		print("Generated raids passed: backpack placement, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
+		print("Generated raids passed: mouse and touch packing, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -741,6 +742,97 @@ func _move_packed_loot() -> void:
 	raid.controls.retry_requested.emit()
 	_expect(raid.carried == 0 and not raid._backpack_panel.move_preview.has_area()
 		and raid._pack_move_options.is_empty(), "Retry clears an in-progress placement.")
+
+
+func _pointer_repack() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	for index in [0, 2, 3]:
+		await _try_pickup(index)
+	await _press_action("backpack")
+	var pack := raid._backpack_panel
+	var grid := pack._grid_area()
+	var cell := grid.size.x / CottageRaid.RaidBackpack.SIZE.x
+	var original := raid._backpack.placements[3]
+	var start := grid.position + (Vector2(original.position) + Vector2.ONE * 0.5) * cell
+	var blocked := grid.position + Vector2.ONE * cell * 0.5
+	_mouse_pack_button(start, true)
+	_mouse_pack_motion(blocked)
+	raid._update_view(0.0, false, DT)
+	_expect(raid.controls._message.text == "That slot is blocked", "Blocked cells explain why the item cannot fit.")
+	_mouse_pack_button(blocked, false)
+	_expect(raid._backpack.placements[3] == original and not pack.pointer_active(),
+		"A mouse release over occupied cells leaves the original item in place.")
+	var clear := grid.position + Vector2(0.5, 2.5) * cell
+	_mouse_pack_button(start, true)
+	_mouse_pack_motion(clear)
+	_expect(pack._pointer_preview == Rect2i(0, 2, 2, 1) and raid._backpack.placements[3] == original,
+		"The mouse preview identifies the new spot before it commits.")
+	_mouse_pack_button(clear, false)
+	_expect(raid._backpack.placements[3] == Rect2i(0, 2, 2, 1) and is_zero_approx(raid._noise_notice),
+		"A valid mouse release relocates the cloth quietly.")
+
+	var origin := Vector2(45, grid.end.y + 40)
+	_pack_touch(2, origin, true)
+	_pack_touch_drag(2, origin + Vector2(40, 0))
+	var button := raid._backpack.placements[2]
+	var touch_start := grid.position + (Vector2(button.position) + Vector2.ONE * 0.5) * cell
+	_pack_touch(3, touch_start, true)
+	var touch_target := grid.position + Vector2(3.55, 2.55) * cell
+	_pack_touch_drag(3, touch_target)
+	_expect(pack._pointer_preview == Rect2i(2, 1, 1, 1) and raid.controls.stick_finger == 2
+		and raid.controls.movement.length() > 0.5, "A second finger previews a slot beside the active joystick.")
+	var scout_at := raid.scout.position
+	for frame in 6:
+		await physics_frame
+		raid.step(DT, raid.controls.movement)
+	_expect(raid.scout.position.distance_to(scout_at) > 0.05 and pack.pointer_active(),
+		"The scout moves while the second finger holds loot.")
+	_pack_touch(3, touch_target, false)
+	_expect(raid._backpack.placements[2] == Rect2i(2, 1, 1, 1) and raid.controls.stick_finger == 2,
+		"Touch release commits only the item drag and keeps the joystick active.")
+	_pack_touch(2, origin, false)
+
+	var moved := grid.position + Vector2(0.5, 2.5) * cell
+	_mouse_pack_button(moved, true)
+	_mouse_pack_motion(grid.position + Vector2(1.5, 2.5) * cell)
+	pack.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_expect(not pack.pointer_active() and raid._backpack.placements[3] == Rect2i(0, 2, 2, 1),
+		"Focus loss cancels an active drag without moving the item.")
+	raid.controls.retry_requested.emit()
+	_expect(raid.carried == 0 and not pack.pointer_active(), "Retry clears the pack and drag state.")
+
+
+func _mouse_pack_button(position: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = position
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+func _mouse_pack_motion(position: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = position
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(event, true)
+
+
+func _pack_touch(index: int, position: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = position
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+func _pack_touch_drag(index: int, position: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = position
+	root.push_input(event, true)
 
 
 func _expect(condition: bool, description: String) -> bool:

@@ -192,3 +192,9 @@ The generated raid smoke suite stages a spoon drop across a kitchen doorway, che
 Find alternate rectangles with the same occupancy check as auto-pack, skipping the selected item when testing overlap. Keep the current placement until confirmation and validate the chosen rectangle again before changing it. Key the confirmation action by item and destination so a queued input for one preview cannot commit another.
 
 The generated raid smoke suite packs an apple, button, and cloth, then frees a column for the spoon. It uses the shared action buttons and checks that touch cancel and controller confirm leave the scout and human simulation running.
+
+### 2026-12-14 · Pointer input for packed loot
+
+Use the same grid rectangle to draw and hit-test the slots. The generated raid HUD sends a pointer event to the backpack first and lets the existing HUD handle events the pack leaves unused. Track one drag pointer and let the joystick keep its own touch ID. Draw the preview above and opposite the player's thumb so its destination remains visible.
+
+Cancel the preview on focus loss, resize, or closing the panel. Release into the same placement check used by the controller buttons. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to exercise mouse placement and simultaneous movement and touch placement.

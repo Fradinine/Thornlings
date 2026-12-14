@@ -24,9 +24,13 @@ func move_options(id: int) -> Array[Rect2i]:
 	return slots
 
 
+func can_move_item(id: int, destination: Rect2i) -> bool:
+	return placements.has(id) and destination.size == placements[id].size \
+		and Rect2i(Vector2i.ZERO, SIZE).encloses(destination) and _is_free(destination, id)
+
+
 func move_item(id: int, destination: Rect2i) -> bool:
-	if not placements.has(id) or destination.size != placements[id].size \
-			or not Rect2i(Vector2i.ZERO, SIZE).encloses(destination) or not _is_free(destination, id):
+	if not can_move_item(id, destination):
 		return false
 	placements[id] = destination
 	return true

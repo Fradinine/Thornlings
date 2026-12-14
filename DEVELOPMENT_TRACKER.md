@@ -393,3 +393,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T28 / T41 | The shared action list can move packed loot into another valid slot. The backpack shows a preview without changing the stored position until confirmation. A move or cancellation stays quiet and the raid continues. Gameplay playbook P5 and P6.
 - Verification | All four Godot smoke suites passed. Checks include overlap, grid bounds, stale confirmation, touch cancel, controller confirm, live movement, opening a column for the spoon, and Retry. Drag placement and physical-device testing are pending.
+
+## Godot mouse and touch backpack rearrangement — December 14, 2026
+
+- T09 / T28 / T41 | Packed loot can be dragged to another slot. The grid previews valid or blocked placement. The original slot is retained until a valid release, and a second touch can manage loot while the first moves the scout.
+- Verification | All four Godot smoke suites passed. The test covers a blocked mouse drop, a valid mouse move, two-finger movement and placement, focus loss, and Retry. Dragging from world pickup actions and physical-device testing are pending.
