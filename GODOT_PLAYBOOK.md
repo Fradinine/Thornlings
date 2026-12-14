@@ -174,3 +174,9 @@ The cottage JSON's item type follows the order in [the browser prototype](v062/c
 A camera-facing quad sized in backpack cells preserves a tall spoon or wide cloth frame. Use nearest filtering for the painted pixels and alpha scissor for the cutout. Use the floor anchor for sight and pickup checks so sprite size does not change reach. [Godot material documentation](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html)
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check all five fixtures, then inspect the items at raid camera zoom.
+
+### 2026-12-13 · Backpack slots and raid input
+
+Store one `Rect2i` per packed item, keyed by its stable fixture index. Try grid positions row by row and add the item only after finding room for the entire footprint. Use the placements for the carried count and world visibility so a rejected pickup stays collectible.
+
+Use one texture draw rectangle per item at the same aspect ratio as its occupied cells. Keep the centered backpack panel non-modal so the shared mouse, keyboard, controller, and touch actions still work. Redraw it after a successful pickup and on resize. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to check that a spoon stays out of a pack with four empty cells in a row and that movement continues while the panel is open.

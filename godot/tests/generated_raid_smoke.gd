@@ -38,8 +38,9 @@ func _run() -> void:
 	await _quilt_trap(0)
 	await _quilt_trap(3)
 	await _visible_loot_pickup()
+	await _backpack_capacity()
 	if failures == 0:
-		print("Generated raids passed: five named loot round trips, hiding, pursuit, sound, capture, and both knockouts.")
+		print("Generated raids passed: shaped backpack, five loot round trips, hiding, pursuit, sound, capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -543,6 +544,73 @@ func _visible_loot_pickup() -> void:
 	raid.controls.retry_requested.emit()
 	_expect(raid.carried == 0 and raid.loot_markers[0].mesh is QuadMesh,
 		"Retry restores the item with the same art.")
+
+
+func _backpack_capacity() -> void:
+	var model := CottageRaid.RaidBackpack.new()
+	_expect(model.add_item(0, Vector2i(2, 2)) and model.add_item(1, Vector2i(1, 3))
+		and model.placements[0] == Rect2i(0, 0, 2, 2) and model.placements[1] == Rect2i(2, 0, 1, 3)
+		and not model.add_item(1, Vector2i.ONE) and model.used_cells() == 7,
+		"An apple and a spoon occupy distinct rectangles and cannot be added twice.")
+
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	for index in [0, 2, 3, 4]:
+		await _try_pickup(index)
+	_expect(raid.carried == 4 and raid._backpack.used_cells() == 8,
+		"The backpack stores four loot items in eight occupied cells.")
+	await _try_pickup(1)
+	_expect(raid.carried == 4 and raid._backpack.used_cells() == 8 and raid.loot_markers[1].visible
+		and raid.controls._message.text == "No space for that shape",
+		"The spoon stays in the cottage if the free cells cannot hold its shape.")
+
+	var backpack_button := raid.controls._action_ids.find("backpack")
+	if not _expect(backpack_button >= 0, "The backpack is available through the common controls."):
+		return
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_1 + backpack_button
+	key.pressed = true
+	root.push_input(key, true)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack_panel.visible, "A numbered keyboard action opens the backpack.")
+	raid._guard_resting = false
+	raid._patrol_pause = 0.0
+	var scout_at := raid.scout.position
+	var guard_at := raid._guard.position
+	for frame in 10:
+		await physics_frame
+		raid.step(DT, Vector2.DOWN)
+	_expect(raid._backpack_panel.visible and raid.scout.position.distance_to(scout_at) > 0.1
+		and raid._guard.position.distance_to(guard_at) > 0.03,
+		"The scout and human keep moving with the backpack open.")
+	backpack_button = raid.controls._action_ids.find("backpack")
+	raid.controls._action_buttons[backpack_button].grab_focus()
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	confirm.pressed = true
+	root.push_input(confirm, true)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(not raid._backpack_panel.visible, "Controller confirm closes the backpack.")
+
+	raid.controls.retry_requested.emit()
+	_expect(raid.carried == 0 and raid._backpack.used_cells() == 0 and not raid._backpack_panel.visible,
+		"Retry empties and closes the backpack.")
+
+
+func _try_pickup(index: int) -> void:
+	raid.scout.position = raid._ground(raid.layout.items[index]) + Vector3.BACK * 0.16
+	raid._heading = Vector2.UP
+	raid._update_view(1.0, false, DT)
+	var button := raid.controls._action_ids.find("loot-%d" % index)
+	if not _expect(button >= 0, "The staged loot can be selected from the shared HUD."):
+		return
+	raid.controls._action_buttons[button].pressed.emit()
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
 
 
 func _expect(condition: bool, description: String) -> bool:

@@ -1,6 +1,8 @@
 extends "res://cottage.gd"
 
 const RaidControls := preload("res://raid_controls.gd")
+const RaidBackpack := preload("res://raid_backpack.gd")
+const BackpackPanel := preload("res://raid_backpack_panel.gd")
 const RaidSenses := preload("res://raid_senses.gd")
 const GuardAttack := preload("res://guard_attack.gd")
 const KitchenRaid := preload("res://kitchen_raid.gd")
@@ -29,7 +31,9 @@ const TRAP_PROPS := {
 
 var scout: CharacterBody3D
 var controls: RaidControls
-var carried := 0
+var carried: int:
+	get:
+		return _backpack.placements.size()
 var escaped := false
 var captured := false
 var _scout_visual: Characters
@@ -37,7 +41,9 @@ var _senses: RaidSenses
 var _occlusion := KitchenSet.new()
 var _heading := Vector2.UP
 var _age := 0.0
-var _taken := PackedByteArray()
+var _backpack := RaidBackpack.new()
+var _backpack_panel: BackpackPanel
+var _pack_notice := 0.0
 var _hidden := false
 var _requested := ""
 var _attack := GuardAttack.new()
@@ -92,6 +98,9 @@ func _ready() -> void:
 	_warning = _occlusion._ring(Vector3.ZERO, 0.225, GuardAttack.GRAB_RADIUS, 0.012, Color("#efab62"))
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
+	_backpack_panel = BackpackPanel.new()
+	canvas.add_child(_backpack_panel)
+	_backpack_panel.hide()
 	controls = RaidControls.new()
 	canvas.add_child(controls)
 	controls.retry_requested.connect(func() -> void: show_layout(_map_picker.selected))
@@ -108,9 +117,13 @@ func show_layout(index: int) -> void:
 	super.show_layout(index)
 	if _map_picker.selected != index or layout.is_empty():
 		return
-	_taken.resize(layout.items.size())
-	_taken.fill(0)
-	carried = 0
+	_backpack.placements.clear()
+	var icons: Array[Texture2D] = []
+	for item: Array in layout.items:
+		icons.append(_loot_art(item).get("texture"))
+	_backpack_panel.show_contents(_backpack, icons)
+	_backpack_panel.hide()
+	_pack_notice = 0.0
 	escaped = false
 	captured = false
 	_hidden = false
@@ -194,6 +207,7 @@ func step(delta: float, direction: Vector2) -> void:
 		_age += delta
 		_scout_daze = maxf(0.0, _scout_daze - delta)
 		_noise_notice = maxf(0.0, _noise_notice - delta)
+		_pack_notice = maxf(0.0, _pack_notice - delta)
 		if not _hidden:
 			_move_scout(direction)
 		_check_noise_traps()
@@ -536,8 +550,11 @@ func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
 	if escaped or captured:
 		return actions
+	var pack_label := "Close backpack" if _backpack_panel.visible else "Backpack"
+	var pack_action := {"id": "backpack", "label": pack_label}
 	if _hidden:
 		actions.append({"id": "leave-basket", "label": "Climb out"})
+		actions.append(pack_action)
 		return actions
 	if carried > 0 and _near(_ground(layout.exit), LOOT_REACH):
 		actions.append({"id": "exit", "label": "Extract loot"})
@@ -545,10 +562,10 @@ func _actions() -> Array[Dictionary]:
 		actions.append({"id": "drop-quilt", "label": "Drop quilt"})
 	if _can_use_powder():
 		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
-	for index in _taken.size():
+	for index in layout.items.size():
 		var item: Array = layout.items[index]
 		var point := _ground(item)
-		if _taken[index] == 0 and _near(point, LOOT_REACH) and _sees(point):
+		if not _backpack.placements.has(index) and _near(point, LOOT_REACH) and _sees(point):
 			var name: String = _loot_art(item).get("name", "loot")
 			actions.append({"id": "loot-%d" % index, "label": "Take " + name, "index": index})
 	if _guard_down > 0.0 or (_attack.kind == GuardAttack.Kind.NONE \
@@ -558,6 +575,7 @@ func _actions() -> Array[Dictionary]:
 			if _near(point, 0.53) and _shares_room(point):
 				actions.append({"id": "hide", "label": "Hide in basket"})
 				break
+	actions.append(pack_action)
 	return actions
 
 
@@ -581,9 +599,15 @@ func _interact(requested: String) -> void:
 			"hide", "leave-basket":
 				_hidden = action.id == "hide"
 				_scout_visual.visible = not _hidden
+			"backpack":
+				_backpack_panel.visible = not _backpack_panel.visible
 			_:
-				_taken[action.index] = 1
-				carried += 1
+				var footprint: Vector2i = _loot_art(layout.items[action.index]).get("cells", Vector2i.ONE)
+				if _backpack.add_item(action.index, footprint):
+					_backpack_panel.queue_redraw()
+					_pack_notice = 0.0
+				else:
+					_pack_notice = 1.6
 		return
 
 
@@ -618,8 +642,10 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 			sprite.global_position += camera.global_basis.z * (clearance / camera.global_basis.z.y)
 		if elapsed >= KitchenRaid.QUILT_LAND_TIME:
 			knockout_caption = "Knocked out"
-	for index in _taken.size():
-		loot_markers[index].visible = _taken[index] == 0 and _sees(_ground(layout.items[index]))
+	for index in layout.items.size():
+		loot_markers[index].visible = not _backpack.placements.has(index) and _sees(_ground(layout.items[index]))
+	if escaped or captured:
+		_backpack_panel.hide()
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))
 	controls.show_scout_position(camera.unproject_position(scout.position), not _hidden, "Hidden" if _hidden else "")
@@ -634,6 +660,8 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = "Dazed"
 	elif _noise_notice > 0.0:
 		message = _noise_caption
+	elif _pack_notice > 0.0:
+		message = "No space for that shape"
 	elif is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and not _hidden \
 			and _near(_quilt_pull, KitchenRaid.QUILT_PULL_REACH) and not _can_drop_quilt():
 		message = "Wait for the human under the quilt"

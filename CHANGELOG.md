@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Shaped loot fills a real backpack
+
+The generated Godot raid uses the browser prototype's 4×3 backpack. Taking loot fills the first group of cells that fits. The apple fills a 2×2 square, the spoon needs a three-cell column, and folded cloth takes a two-cell row. Select **Backpack** to see the layout while the raid continues. An item stays on the floor if its shape cannot fit.
+
+![An apple, spoon, and folded cloth fill nine cells on the desktop backpack](docs/changelog/godot-cottage-backpack-packed.jpg)
+
+![The spoon remains available while the backpack has four empty cells but no clear column, shown with touch controls](docs/changelog/godot-cottage-backpack-fit.jpg)
+
+All four Godot smoke suites passed. The tests check overlapping and duplicate placements, the missing-column case, movement with the panel open, and Retry. The screenshots show staged desktop pickups and simulated touch. Manual placement and physical-device playtests are pending.
+
 ## December 13, 2026 — See what you're stealing
 
 Apples, spoons, buttons, cloth, and sugar have their own Sprite Rig art in the generated Godot raid. Their frames follow the proportions of their backpack footprints. Look toward an item and get close to see its named pickup action.

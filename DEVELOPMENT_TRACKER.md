@@ -378,3 +378,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T16 / T28 | The generated raid now draws all five existing Sprite Rig loot assets in frames sized from their backpack footprints. Each visible pickup has its own label in the shared HUD.
 - Verification | The baked PNGs matched the browser prototype's assets byte for byte. Godot imported the textures and passed all four smoke suites, including five cottage round trips, shape checks, sight-gated rendering and pickup, and Retry. The Godot backpack grid and physical-device readability are pending.
+
+## Godot backpack in generated cottages — December 13, 2026
+
+- T09 / T28 / T41 | Added the browser's 4×3 backpack with shape-based automatic placement and Sprite Rig images stretched to their occupied rectangles. Inspect it through the shared actions while the raid continues.
+- Verification | All four Godot smoke suites passed. Tests check exact placement, duplicate prevention, an item that cannot fit, continued scout and guard movement, keyboard and controller actions, Retry, and extraction in all five cottages. The desktop capture also uses simulated touch. Manual placement, dropped-item noise, and physical-device testing are pending.
