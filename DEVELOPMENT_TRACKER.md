@@ -410,3 +410,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T28 / T41 | Packed loot can be dragged to another slot. The grid previews valid or blocked placement. The original slot is retained until a valid release, and a second touch can manage loot while the first moves the scout.
 - Verification | All four Godot smoke suites passed. The test covers a blocked mouse drop, a valid mouse move, two-finger movement and placement, focus loss, and Retry. Dragging from world pickup actions and physical-device testing are pending.
+
+## Godot direct pickup drag — December 14, 2026
+
+- T09 / T28 / T36 / T41 | A loot button opens the backpack when dragged. Clicks and taps still auto-pack, and releasing over free cells packs into the previewed rectangle. An occupied release puts the item at the scout and uses the existing clatter response. The scout can move while a second finger drags.
+- Verification | All four Godot smoke suites passed. The generated raid checks exact mouse and touch slots, auto-pack, a blocked release and clatter warning, quiet cancellation, and losing reach during a drag. Physical-device testing is pending.

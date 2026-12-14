@@ -15,6 +15,18 @@ func add_item(id: int, footprint: Vector2i) -> bool:
 	return true
 
 
+func can_add_at(id: int, slot: Rect2i) -> bool:
+	return id >= 0 and not placements.has(id) and slot.has_area() \
+		and Rect2i(Vector2i.ZERO, SIZE).encloses(slot) and _is_free(slot, -1)
+
+
+func add_at(id: int, slot: Rect2i) -> bool:
+	if not can_add_at(id, slot):
+		return false
+	placements[id] = slot
+	return true
+
+
 func move_options(id: int) -> Array[Rect2i]:
 	if not placements.has(id):
 		return []

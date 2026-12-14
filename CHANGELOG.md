@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Drag pickups straight into the backpack
+
+Drag a loot button with your mouse or a finger to open the backpack and choose an exact slot. A click or tap still packs automatically, and the keyboard and controller pickup actions still work. Releasing over occupied cells drops the item with a clatter nearby humans can investigate. Return to the pickup button or release outside the grid to cancel quietly.
+
+![The apple previews an open two-by-two space before the scout picks it up](docs/changelog/godot-cottage-pickup-preview.jpg)
+
+![The cloth overlaps a packed apple and the HUD warns that releasing it will clatter](docs/changelog/godot-cottage-pickup-blocked.jpg)
+
+All four Godot smoke suites passed. The generated raid test exercises exact mouse and touch placement, blocked drops, quiet cancellation, and moving out of reach during a drag. The screenshots show a staged desktop raid. Physical-device playtests are pending.
+
 ## December 14, 2026 — Drag packed loot with mouse or touch
 
 Drag an item inside the open backpack to preview a new spot. Release over a valid rectangle to place it. A blocked slot or interrupted drag leaves it where it was. On touch, one finger can move the Thornling with the left joystick while another rearranges the pack.

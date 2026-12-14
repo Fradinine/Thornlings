@@ -42,8 +42,9 @@ func _run() -> void:
 	await _dropped_loot()
 	await _move_packed_loot()
 	await _pointer_repack()
+	await _drag_from_pickup()
 	if failures == 0:
-		print("Generated raids passed: mouse and touch packing, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
+		print("Generated raids passed: direct loot drags, backpack packing, noisy drops, five loot round trips, pursuit, and capture.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -833,6 +834,101 @@ func _pack_touch_drag(index: int, position: Vector2) -> void:
 	event.index = index
 	event.position = position
 	root.push_input(event, true)
+
+
+func _focus_floor_loot(index: int) -> void:
+	raid.scout.position = raid._loot_positions[index] + Vector3.BACK * 0.16
+	raid._heading = Vector2.UP
+	raid._update_view(1.0, false, DT)
+
+
+func _drag_from_pickup() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	_focus_floor_loot(0)
+	var pack := raid._backpack_panel
+	var grid := pack._grid_area()
+	var cell := grid.size.x / CottageRaid.RaidBackpack.SIZE.x
+	var source := raid.controls._pickup_button_rect(0)
+	if not _expect(source.has_area(), "The apple action is available for a direct drag."):
+		return
+	_mouse_pack_button(source.get_center(), true)
+	var apple_aim := grid.position + Vector2(3, 1) * cell
+	_mouse_pack_motion(apple_aim)
+	_expect(pack.visible and pack.pickup_index == 0 and pack._pointer_preview == Rect2i(2, 0, 2, 2)
+		and raid.carried == 0, "Dragging a pickup opens the pack and previews the chosen cells.")
+	_mouse_pack_button(apple_aim, false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack.placements.get(0) == Rect2i(2, 0, 2, 2) and not pack.visible,
+		"A valid mouse release packs the apple into the chosen slot.")
+
+	_focus_floor_loot(2)
+	source = raid.controls._pickup_button_rect(2)
+	_pack_touch(4, source.get_center(), true)
+	_pack_touch(4, source.get_center(), false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack.placements.get(2) == Rect2i(0, 0, 1, 1),
+		"A tap still auto-packs without opening the grid.")
+
+	_focus_floor_loot(3)
+	source = raid.controls._pickup_button_rect(3)
+	var cloth_aim := grid.position + Vector2(3, 0.5) * cell
+	_mouse_pack_button(source.get_center(), true)
+	_mouse_pack_motion(cloth_aim)
+	raid._update_view(0.0, false, DT)
+	_expect(raid.controls._message.text == "Blocked slot · release will clatter",
+		"The pickup warns before releasing on occupied cells.")
+	_mouse_pack_button(cloth_aim, false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 2 and raid._loot_positions[3] == raid.scout.position
+		and raid.controls._message.text == "Cloth clattered", "An occupied release drops the item with a clatter.")
+
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	_focus_floor_loot(1)
+	var original := raid._loot_positions[1]
+	var left := Vector2(48, grid.end.y + 35)
+	_pack_touch(2, left, true)
+	_pack_touch_drag(2, left + Vector2(38, 0))
+	source = raid.controls._pickup_button_rect(1)
+	_pack_touch(3, source.get_center(), true)
+	var spoon_aim := grid.position + Vector2(1.55, 3.55) * cell
+	_pack_touch_drag(3, spoon_aim)
+	_expect(pack._pointer_preview == Rect2i(0, 0, 1, 3) and raid.controls.stick_finger == 2,
+		"The second finger can preview floor loot while the joystick remains active.")
+	_pack_touch(3, raid.controls._pickup_button_rect(1).get_center(), false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 0 and raid._loot_positions[1] == original and is_zero_approx(raid._noise_notice)
+		and raid.controls.stick_finger == 2 and not pack.visible, "Returning to the pickup action cancels quietly.")
+	source = raid.controls._pickup_button_rect(1)
+	_pack_touch(3, source.get_center(), true)
+	_pack_touch_drag(3, spoon_aim)
+	_pack_touch(3, spoon_aim, false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack.placements.get(1) == Rect2i(0, 0, 1, 3) and raid.controls.stick_finger == 2,
+		"A valid touch release packs the spoon and leaves the joystick active.")
+	_pack_touch(2, left, false)
+
+	_focus_floor_loot(0)
+	original = raid._loot_positions[0]
+	source = raid.controls._pickup_button_rect(0)
+	_mouse_pack_button(source.get_center(), true)
+	_mouse_pack_motion(apple_aim)
+	raid.scout.position += Vector3.BACK * 0.5
+	_mouse_pack_button(apple_aim, false)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 1 and raid._loot_positions[0] == original and not pack.visible,
+		"Moving out of reach during the drag leaves the apple at its original spot.")
 
 
 func _expect(condition: bool, description: String) -> bool:

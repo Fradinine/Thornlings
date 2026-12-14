@@ -33,12 +33,40 @@ class CottageControls extends RaidControls:
 	var backpack_panel: BackpackPanel
 
 	func _input(event: InputEvent) -> void:
-		if backpack_panel != null and backpack_panel.handle_pointer(event):
+		if backpack_panel.pickup_index >= 0:
+			var source := _pickup_button_rect(backpack_panel.pickup_index)
+			if source.has_area():
+				backpack_panel.pickup_cancel_area = source
+		if backpack_panel.handle_pointer(event) or _start_pickup_pointer(event):
 			var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
 			_set_input_mode(InputMode.TOUCH if touch else InputMode.KEYBOARD_MOUSE)
 			get_viewport().set_input_as_handled()
 			return
 		super._input(event)
+
+	func _start_pickup_pointer(event: InputEvent) -> bool:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			return false
+		var position: Vector2
+		var pointer: int
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			position = event.position
+			pointer = event.index
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			position = event.position
+			pointer = BackpackPanel.MOUSE_POINTER
+		else:
+			return false
+		for index in _action_ids.size():
+			var id := _action_ids[index]
+			var target := _action_buttons[index].get_global_rect()
+			if id.begins_with("loot-") and target.has_point(position):
+				return backpack_panel.begin_pickup(int(id.trim_prefix("loot-")), pointer, position, target)
+		return false
+
+	func _pickup_button_rect(index: int) -> Rect2:
+		var slot := _action_ids.find("loot-%d" % index)
+		return Rect2() if slot < 0 else _action_buttons[slot].get_global_rect()
 
 var scout: CharacterBody3D
 var controls: CottageControls
@@ -59,6 +87,8 @@ var _pack_move_options: Array[Rect2i] = []
 var _pack_notice := 0.0
 var _hidden := false
 var _requested := ""
+var _released_pickup := -1
+var _released_slot := Rect2i()
 var _attack := GuardAttack.new()
 var _scout_daze := 0.0
 var _powder_charges := 1
@@ -114,6 +144,9 @@ func _ready() -> void:
 	_backpack_panel = BackpackPanel.new()
 	canvas.add_child(_backpack_panel)
 	_backpack_panel.item_repositioned.connect(func() -> void: _pack_notice = 0.0)
+	_backpack_panel.pickup_released.connect(func(index: int, slot: Rect2i) -> void:
+		_released_pickup = index
+		_released_slot = slot)
 	_backpack_panel.hide()
 	controls = CottageControls.new()
 	controls.backpack_panel = _backpack_panel
@@ -135,18 +168,22 @@ func show_layout(index: int) -> void:
 	_backpack.placements.clear()
 	_loot_positions.clear()
 	var icons: Array[Texture2D] = []
+	var footprints: Array[Vector2i] = []
 	for item: Array in layout.items:
 		_loot_positions.append(_ground(item))
-		icons.append(_loot_art(item).get("texture"))
+		var art := _loot_art(item)
+		icons.append(art.get("texture"))
+		footprints.append(art.get("cells", Vector2i.ONE))
 	_backpack_panel.selected_item = -1
 	_cancel_pack_move()
-	_backpack_panel.show_contents(_backpack, icons)
+	_backpack_panel.show_contents(_backpack, icons, footprints)
 	_backpack_panel.hide()
 	_pack_notice = 0.0
 	escaped = false
 	captured = false
 	_hidden = false
 	_requested = ""
+	_released_pickup = -1
 	_age = 0.0
 	_attack.clear()
 	_scout_daze = 0.0
@@ -233,8 +270,11 @@ func step(delta: float, direction: Vector2) -> void:
 		var guard_before := _guard.position
 		_update_guard(delta)
 		_senses.update_footsteps(guard_before.distance_to(_guard.position), _guard.position, delta)
-		if not _requested.is_empty() or Input.is_action_just_pressed(&"cottage_interact"):
+		if _released_pickup >= 0:
+			_resolve_dragged_pickup(_released_pickup, _released_slot)
+		elif not _backpack_panel.pointer_active() and (not _requested.is_empty() or Input.is_action_just_pressed(&"cottage_interact")):
 			_interact(_requested)
+	_released_pickup = -1
 	_requested = ""
 	_update_view(1.0 - exp(-10.0 * delta), scout.position.distance_squared_to(before) > 0.000001, delta)
 
@@ -571,7 +611,7 @@ func _knock_out_guard(cause: KitchenRaid.Knockout, duration: float) -> void:
 
 func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
-	if escaped or captured or _backpack_panel.pointer_active():
+	if escaped or captured or (_backpack_panel.pointer_active() and _backpack_panel.pickup_index < 0):
 		return actions
 	if not _pack_move_options.is_empty():
 		var id := _backpack_panel.selected_item
@@ -595,8 +635,7 @@ func _actions() -> Array[Dictionary]:
 		actions.append({"id": "sleep-powder", "label": "Use sleep powder"})
 	for index in layout.items.size():
 		var item: Array = layout.items[index]
-		var point := _loot_positions[index]
-		if not _backpack.placements.has(index) and _near(point, LOOT_REACH) and _sees(point):
+		if _can_pick_up(index):
 			var name: String = _loot_art(item).get("name", "loot")
 			actions.append({"id": "loot-%d" % index, "label": "Take " + name, "index": index})
 	if _guard_down > 0.0 or (_attack.kind == GuardAttack.Kind.NONE \
@@ -642,14 +681,36 @@ func _select_next_packed_item() -> void:
 	_backpack_panel.queue_redraw()
 
 
+func _can_pick_up(index: int) -> bool:
+	if escaped or captured or _hidden or _backpack.placements.has(index):
+		return false
+	var point := _loot_positions[index]
+	return _near(point, LOOT_REACH) and _sees(point)
+
+
+func _resolve_dragged_pickup(index: int, slot: Rect2i) -> void:
+	if not _can_pick_up(index):
+		return
+	if not slot.has_area():
+		_interact("loot-%d" % index)
+	elif _backpack.add_at(index, slot):
+		_finish_packing()
+	else:
+		_return_loot_to_floor(index)
+
+
 func _drop_packed_item(index: int) -> void:
 	if not _backpack.placements.erase(index):
 		return
+	_return_loot_to_floor(index)
+	_select_next_packed_item()
+
+
+func _return_loot_to_floor(index: int) -> void:
 	var point := Vector3(scout.position.x, _loot_positions[index].y, scout.position.z)
 	loot_markers[index].position += point - _loot_positions[index]
 	_loot_positions[index] = point
 	_pack_notice = 0.0
-	_select_next_packed_item()
 	var name: String = _loot_art(layout.items[index]).get("name", "Loot")
 	_clatter(point, name.capitalize())
 
@@ -697,14 +758,18 @@ func _interact(requested: String) -> void:
 			_:
 				var footprint: Vector2i = _loot_art(layout.items[action.index]).get("cells", Vector2i.ONE)
 				if _backpack.add_item(action.index, footprint):
-					if _backpack_panel.visible and _backpack_panel.selected_item == -1:
-						_select_next_packed_item()
-					else:
-						_backpack_panel.queue_redraw()
-					_pack_notice = 0.0
+					_finish_packing()
 				else:
 					_pack_notice = 1.6
 		return
+
+
+func _finish_packing() -> void:
+	if _backpack_panel.visible and _backpack_panel.selected_item == -1:
+		_select_next_packed_item()
+	else:
+		_backpack_panel.queue_redraw()
+	_pack_notice = 0.0
 
 
 func _update_view(weight: float, walking: bool, delta: float) -> void:
@@ -743,6 +808,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	if escaped or captured:
 		if not _pack_move_options.is_empty():
 			_cancel_pack_move()
+		_backpack_panel.cancel_pointer_drag()
 		_backpack_panel.hide()
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))

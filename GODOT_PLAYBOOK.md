@@ -198,3 +198,9 @@ The generated raid smoke suite packs an apple, button, and cloth, then frees a c
 Use the same grid rectangle to draw and hit-test the slots. The generated raid HUD sends a pointer event to the backpack first and lets the existing HUD handle events the pack leaves unused. Track one drag pointer and let the joystick keep its own touch ID. Draw the preview above and opposite the player's thumb so its destination remains visible.
 
 Cancel the preview on focus loss, resize, or closing the panel. Release into the same placement check used by the controller buttons. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to exercise mouse placement and simultaneous movement and touch placement.
+
+### 2026-12-14 · Drag from a pickup action
+
+Let the shared HUD route a mouse press or touch on a named loot button before its tap callback. Store the item index and reuse the backpack's drag threshold to distinguish tap from drag. Open the grid only after crossing the threshold, and pass the pickup's footprint to the same slot checks the panel uses for previews. Let the other touch events reach the movement stick.
+
+Queue the item's release for the next physics step. Recheck visibility and reach before packing or dropping the item. An occupied release uses the usual floor placement and clatter. Cancel quietly outside the grid, over the pickup button, or on lost focus. The generated raid smoke suite dispatches real Godot input event types through the viewport to verify both mouse and touch paths.

@@ -1,6 +1,7 @@
 extends Control
 
 signal item_repositioned
+signal pickup_released(index: int, destination: Rect2i)
 
 const Backpack := preload("res://raid_backpack.gd")
 const INK := Color("#20271e")
@@ -16,6 +17,10 @@ const PARCHMENT := Color("#f3e5c9")
 
 var _backpack: Backpack
 var _icons: Array[Texture2D]
+var _footprints: Array[Vector2i]
+var pickup_index := -1
+var pickup_cancel_area := Rect2()
+var _opened_for_pickup := false
 var selected_item := -1
 var move_preview := Rect2i():
 	set(value):
@@ -43,10 +48,11 @@ func _ready() -> void:
 	_backdrop.set_corner_radius_all(6)
 
 
-func show_contents(backpack: Backpack, icons: Array[Texture2D]) -> void:
+func show_contents(backpack: Backpack, icons: Array[Texture2D], footprints: Array[Vector2i]) -> void:
+	cancel_pointer_drag()
 	_backpack = backpack
 	_icons = icons
-	cancel_pointer_drag()
+	_footprints = footprints
 
 
 func _notification(what: int) -> void:
@@ -61,17 +67,42 @@ func pointer_active() -> bool:
 func placement_hint() -> String:
 	if not _pointer_preview.has_area():
 		return "Drag to an open slot"
+	if pickup_index >= 0:
+		if _backpack.can_add_at(pickup_index, _pointer_preview):
+			return "Release to pack"
+		if _inside_grid(_pointer_preview):
+			return "Blocked slot · release will clatter"
+		return "Drag onto the backpack"
 	return "Release to place" if _backpack.can_move_item(selected_item, _pointer_preview) else "That slot is blocked"
 
 
 func cancel_pointer_drag() -> void:
+	var close_pack := _opened_for_pickup
+	_opened_for_pickup = false
 	_pointer_id = NO_POINTER
 	_pointer_preview = Rect2i()
+	pickup_index = -1
+	pickup_cancel_area = Rect2()
+	if close_pack:
+		hide()
 	queue_redraw()
 
 
+func begin_pickup(index: int, pointer: int, position: Vector2, cancel_area: Rect2) -> bool:
+	if pointer_active() or move_preview.has_area() or index < 0 or index >= _footprints.size():
+		return false
+	pickup_index = index
+	pickup_cancel_area = cancel_area
+	var grid := _grid_area()
+	var local := get_global_transform().affine_inverse() * position
+	var cell := grid.size.x / Backpack.SIZE.x
+	_start_pointer(pointer, local, Vector2(_footprints[index]) * cell * 0.5)
+	return true
+
+
 func handle_pointer(event: InputEvent) -> bool:
-	if not visible or move_preview.has_area() or event.device == InputEvent.DEVICE_ID_EMULATION:
+	if (not visible and not pointer_active()) or move_preview.has_area() \
+			or event.device == InputEvent.DEVICE_ID_EMULATION:
 		return false
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
@@ -95,7 +126,7 @@ func handle_pointer(event: InputEvent) -> bool:
 
 
 func _begin_pointer(id: int, position: Vector2) -> bool:
-	if pointer_active() or _backpack == null:
+	if not visible or pointer_active() or _backpack == null:
 		return false
 	var grid := _grid_area()
 	var local := get_global_transform().affine_inverse() * position
@@ -107,13 +138,17 @@ func _begin_pointer(id: int, position: Vector2) -> bool:
 		var slot := _backpack.placements[item]
 		if slot.has_point(at):
 			selected_item = item
-			_pointer_id = id
-			_pointer_start = local
-			_grab_offset = local - (grid.position + Vector2(slot.position) * cell)
-			_left_thumb = local.x < size.x * 0.5
-			queue_redraw()
+			_start_pointer(id, local, local - (grid.position + Vector2(slot.position) * cell))
 			return true
 	return false
+
+
+func _start_pointer(id: int, local: Vector2, offset: Vector2) -> void:
+	_pointer_id = id
+	_pointer_start = local
+	_grab_offset = offset
+	_left_thumb = local.x < size.x * 0.5
+	queue_redraw()
 
 
 func _update_pointer(position: Vector2) -> void:
@@ -122,7 +157,10 @@ func _update_pointer(position: Vector2) -> void:
 		return
 	var grid := _grid_area()
 	var cell := grid.size.x / Backpack.SIZE.x
-	var footprint := _backpack.placements[selected_item].size
+	if pickup_index >= 0 and not visible:
+		_opened_for_pickup = true
+		show()
+	var footprint := _footprints[pickup_index] if pickup_index >= 0 else _backpack.placements[selected_item].size
 	var top_left := local - _grab_offset
 	if _pointer_id != MOUSE_POINTER:
 		var pad := cell * 0.55
@@ -135,9 +173,16 @@ func _update_pointer(position: Vector2) -> void:
 func _end_pointer(position: Vector2, canceled: bool) -> void:
 	if not canceled:
 		_update_pointer(position)
-		if _pointer_preview.has_area() and _backpack.move_item(selected_item, _pointer_preview):
+		if pickup_index >= 0:
+			if not _pointer_preview.has_area() or (_inside_grid(_pointer_preview) and not pickup_cancel_area.has_point(position)):
+				pickup_released.emit(pickup_index, _pointer_preview)
+		elif _pointer_preview.has_area() and _backpack.move_item(selected_item, _pointer_preview):
 			item_repositioned.emit()
 	cancel_pointer_drag()
+
+
+func _inside_grid(destination: Rect2i) -> bool:
+	return Rect2i(Vector2i.ZERO, Backpack.SIZE).encloses(destination)
 
 
 func _grid_area() -> Rect2:
@@ -163,10 +208,11 @@ func _draw() -> void:
 		for column in Backpack.SIZE.x:
 			draw_rect(Rect2(at + Vector2(column, row) * cell, Vector2.ONE * cell).grow(-1.0), EMPTY)
 	var destination := _pointer_preview if _pointer_preview.has_area() else move_preview
+	var preview_item := pickup_index if pickup_index >= 0 else selected_item
 	for id: int in _backpack.placements:
 		var slot := _backpack.placements[id]
 		var bounds := Rect2(at + Vector2(slot.position) * cell, Vector2(slot.size) * cell)
-		if id == selected_item and destination.has_area():
+		if id == preview_item and destination.has_area():
 			draw_rect(bounds.grow(-1.0), EDGE, false, 1.0)
 			continue
 		_draw_item(id, bounds)
@@ -174,8 +220,10 @@ func _draw() -> void:
 			draw_rect(bounds.grow(-1.0), EDGE, false, 2.0)
 	if destination.has_area():
 		var preview := Rect2(at + Vector2(destination.position) * cell, Vector2(destination.size) * cell)
-		var stroke := PLACEMENT if _backpack.can_move_item(selected_item, destination) else BLOCKED
-		_draw_item(selected_item, preview)
+		var fits := _backpack.can_add_at(preview_item, destination) if pickup_index >= 0 \
+			else _backpack.can_move_item(preview_item, destination)
+		var stroke := PLACEMENT if fits else BLOCKED
+		_draw_item(preview_item, preview)
 		draw_rect(preview.grow(-1.0), stroke, false, 2.0)
 
 
