@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 13, 2026 — Rearrange loot in the backpack
+
+Choose **Next item** and then **Move** for the highlighted loot. **Next slot** cycles through valid places for its shape, and **Place** confirms your choice. You can cancel quietly. The human keeps moving while you reorganize. Moving a folded cloth can open the full column a spoon needs.
+
+![The cloth previews a new space on the bottom row with controller prompts on the right](docs/changelog/godot-cottage-repack-preview.jpg)
+
+![The spoon fits in the newly cleared column after the cloth moves](docs/changelog/godot-cottage-repack-spoon.jpg)
+
+All four Godot smoke suites passed. They verify overlap rejection, slot previews, quiet cancellation, ongoing movement, and the newly usable spoon slot. The screenshots show staged desktop pickups with simulated controller input. Drag placement and physical-device playtests are pending.
+
 ## December 13, 2026 — Dropping loot makes noise
 
 Open **Backpack**, use **Next item** to highlight what you want to leave behind, and select its **Drop** action. It frees those slots and puts the item where the Thornling is standing. A nearby human can wake and investigate the clatter. You can pick the item up again if you have room.

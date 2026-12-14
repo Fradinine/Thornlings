@@ -44,6 +44,7 @@ var _age := 0.0
 var _loot_positions := PackedVector3Array()
 var _backpack := RaidBackpack.new()
 var _backpack_panel: BackpackPanel
+var _pack_move_options: Array[Rect2i] = []
 var _pack_notice := 0.0
 var _hidden := false
 var _requested := ""
@@ -125,6 +126,7 @@ func show_layout(index: int) -> void:
 		_loot_positions.append(_ground(item))
 		icons.append(_loot_art(item).get("texture"))
 	_backpack_panel.selected_item = -1
+	_cancel_pack_move()
 	_backpack_panel.show_contents(_backpack, icons)
 	_backpack_panel.hide()
 	_pack_notice = 0.0
@@ -558,11 +560,19 @@ func _actions() -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
 	if escaped or captured:
 		return actions
-	var pack_label := "Close backpack" if _backpack_panel.visible else "Backpack"
-	var pack_action := {"id": "backpack", "label": pack_label}
+	if not _pack_move_options.is_empty():
+		var id := _backpack_panel.selected_item
+		var at := _backpack_panel.move_preview.position
+		var item_name: String = _loot_art(layout.items[id]).get("name", "loot")
+		actions.append({"id": "place-packed-%d-%d-%d" % [id, at.x, at.y], "kind": "place-packed-item",
+			"label": "Place " + item_name, "index": id})
+		if _pack_move_options.size() > 1:
+			actions.append({"id": "next-pack-slot", "label": "Next slot"})
+		actions.append({"id": "cancel-pack-move", "label": "Cancel move"})
+		return actions
 	if _hidden:
 		actions.append({"id": "leave-basket", "label": "Climb out"})
-		actions.append(pack_action)
+		_append_backpack_actions(actions)
 		return actions
 	if carried > 0 and _near(_ground(layout.exit), LOOT_REACH):
 		actions.append({"id": "exit", "label": "Extract loot"})
@@ -583,15 +593,30 @@ func _actions() -> Array[Dictionary]:
 			if _near(point, 0.53) and _shares_room(point):
 				actions.append({"id": "hide", "label": "Hide in basket"})
 				break
-	actions.append(pack_action)
+	_append_backpack_actions(actions)
+	return actions
+
+
+func _append_backpack_actions(actions: Array[Dictionary]) -> void:
+	var pack_label := "Close backpack" if _backpack_panel.visible else "Backpack"
+	actions.append({"id": "backpack", "label": pack_label})
 	var selected := _backpack_panel.selected_item
-	if _backpack_panel.visible and _backpack.placements.has(selected):
-		if carried > 1:
-			actions.append({"id": "next-packed-item", "label": "Next item"})
-		var name: String = _loot_art(layout.items[selected]).get("name", "loot")
+	if not _backpack_panel.visible or not _backpack.placements.has(selected):
+		return
+	if carried > 1:
+		actions.append({"id": "next-packed-item", "label": "Next item"})
+	var name: String = _loot_art(layout.items[selected]).get("name", "loot")
+	if not _backpack.move_options(selected).is_empty():
+		actions.append({"id": "move-packed-%d" % selected, "kind": "move-packed-item",
+			"label": "Move " + name, "index": selected})
+	if not _hidden:
 		actions.append({"id": "drop-packed-%d" % selected, "kind": "drop-packed-item",
 			"label": "Drop " + name, "index": selected})
-	return actions
+
+
+func _cancel_pack_move() -> void:
+	_pack_move_options.clear()
+	_backpack_panel.move_preview = Rect2i()
 
 
 func _select_next_packed_item() -> void:
@@ -642,6 +667,18 @@ func _interact(requested: String) -> void:
 					_select_next_packed_item()
 			"next-packed-item":
 				_select_next_packed_item()
+			"move-packed-item":
+				_pack_move_options = _backpack.move_options(action.index)
+				_backpack_panel.move_preview = _pack_move_options[0]
+			"next-pack-slot":
+				var next := _pack_move_options.find(_backpack_panel.move_preview) + 1
+				_backpack_panel.move_preview = _pack_move_options[next % _pack_move_options.size()]
+			"place-packed-item":
+				if _backpack.move_item(action.index, _backpack_panel.move_preview):
+					_pack_notice = 0.0
+				_cancel_pack_move()
+			"cancel-pack-move":
+				_cancel_pack_move()
 			"drop-packed-item":
 				_drop_packed_item(action.index)
 			_:
@@ -691,6 +728,8 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	for index in layout.items.size():
 		loot_markers[index].visible = not _backpack.placements.has(index) and _sees(_loot_positions[index])
 	if escaped or captured:
+		if not _pack_move_options.is_empty():
+			_cancel_pack_move()
 		_backpack_panel.hide()
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))

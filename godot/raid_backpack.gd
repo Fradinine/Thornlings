@@ -6,15 +6,40 @@ var placements: Dictionary[int, Rect2i] = {}
 
 
 func add_item(id: int, footprint: Vector2i) -> bool:
-	if placements.has(id) or footprint.x <= 0 or footprint.y <= 0:
+	if id < 0 or placements.has(id) or footprint.x <= 0 or footprint.y <= 0:
 		return false
+	var slots := _open_slots(footprint)
+	if slots.is_empty():
+		return false
+	placements[id] = slots[0]
+	return true
+
+
+func move_options(id: int) -> Array[Rect2i]:
+	if not placements.has(id):
+		return []
+	var current := placements[id]
+	var slots := _open_slots(current.size, id)
+	slots.erase(current)
+	return slots
+
+
+func move_item(id: int, destination: Rect2i) -> bool:
+	if not placements.has(id) or destination.size != placements[id].size \
+			or not Rect2i(Vector2i.ZERO, SIZE).encloses(destination) or not _is_free(destination, id):
+		return false
+	placements[id] = destination
+	return true
+
+
+func _open_slots(footprint: Vector2i, excluded := -1) -> Array[Rect2i]:
+	var slots: Array[Rect2i] = []
 	for row in range(SIZE.y - footprint.y + 1):
 		for column in range(SIZE.x - footprint.x + 1):
 			var slot := Rect2i(Vector2i(column, row), footprint)
-			if _is_free(slot):
-				placements[id] = slot
-				return true
-	return false
+			if _is_free(slot, excluded):
+				slots.append(slot)
+	return slots
 
 
 func used_cells() -> int:
@@ -24,8 +49,8 @@ func used_cells() -> int:
 	return cells
 
 
-func _is_free(slot: Rect2i) -> bool:
-	for packed: Rect2i in placements.values():
-		if slot.intersects(packed):
+func _is_free(slot: Rect2i, excluded: int) -> bool:
+	for id: int in placements:
+		if id != excluded and slot.intersects(placements[id]):
 			return false
 	return true

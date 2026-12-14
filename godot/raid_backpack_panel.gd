@@ -5,11 +5,16 @@ const INK := Color("#20271e")
 const EDGE := Color("#aa936d")
 const EMPTY := Color("#353d30")
 const PACKED := Color("#586044")
+const PLACEMENT := Color("#d4e3a5")
 const PARCHMENT := Color("#f3e5c9")
 
 var _backpack: Backpack
 var _icons: Array[Texture2D]
 var selected_item := -1
+var move_preview := Rect2i():
+	set(value):
+		move_preview = value
+		queue_redraw()
 var _backdrop := StyleBoxFlat.new()
 
 
@@ -48,9 +53,20 @@ func _draw() -> void:
 	for id: int in _backpack.placements:
 		var slot := _backpack.placements[id]
 		var bounds := Rect2(at + Vector2(slot.position) * cell, Vector2(slot.size) * cell)
-		draw_rect(bounds.grow(-1.0), PACKED)
-		if _icons[id] != null:
-			var picture := Rect2(bounds.position + bounds.size * 0.05, bounds.size * 0.90)
-			draw_texture_rect(_icons[id], picture, false)
+		if id == selected_item and move_preview.has_area():
+			draw_rect(bounds.grow(-1.0), EDGE, false, 1.0)
+			continue
+		_draw_item(id, bounds)
 		if id == selected_item:
 			draw_rect(bounds.grow(-1.0), EDGE, false, 2.0)
+	if move_preview.has_area():
+		var preview := Rect2(at + Vector2(move_preview.position) * cell, Vector2(move_preview.size) * cell)
+		_draw_item(selected_item, preview)
+		draw_rect(preview.grow(-1.0), PLACEMENT, false, 2.0)
+
+
+func _draw_item(id: int, bounds: Rect2) -> void:
+	draw_rect(bounds.grow(-1.0), PACKED)
+	if _icons[id] != null:
+		var picture := Rect2(bounds.position + bounds.size * 0.05, bounds.size * 0.90)
+		draw_texture_rect(_icons[id], picture, false)

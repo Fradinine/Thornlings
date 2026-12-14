@@ -186,3 +186,9 @@ Use one texture draw rectangle per item at the same aspect ratio as its occupied
 Keep live floor positions separate from the seeded layout. On a drop, erase the item's pack rectangle, move its existing marker to the scout's floor position, and send that point to the same clatter handler as a household object. Key the drop action by item index so a queued action cannot affect a different selection.
 
 The generated raid smoke suite stages a spoon drop across a kitchen doorway, checks that the human follows the sound, and retries to restore the original item position.
+
+### 2026-12-13 · Preview and confirm backpack moves
+
+Find alternate rectangles with the same occupancy check as auto-pack, skipping the selected item when testing overlap. Keep the current placement until confirmation and validate the chosen rectangle again before changing it. Key the confirmation action by item and destination so a queued input for one preview cannot commit another.
+
+The generated raid smoke suite packs an apple, button, and cloth, then frees a column for the spoon. It uses the shared action buttons and checks that touch cancel and controller confirm leave the scout and human simulation running.

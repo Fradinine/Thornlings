@@ -388,3 +388,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T28 / T36 | The backpack highlights the selected object and offers a named drop action. Dropping releases its cells, brings the same sprite back at the scout, and uses the household clatter response. Gameplay playbook P5 and P6.
 - Verification | All four Godot smoke suites passed. The generated test checks selection, the exact landing position, stale action handling, recollection, a human waking and investigating through a doorway, and Retry. Manual placement, sound balance, and physical-device testing are pending.
+
+## Godot backpack rearrangement — December 13, 2026
+
+- T09 / T28 / T41 | The shared action list can move packed loot into another valid slot. The backpack shows a preview without changing the stored position until confirmation. A move or cancellation stays quiet and the raid continues. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. Checks include overlap, grid bounds, stale confirmation, touch cancel, controller confirm, live movement, opening a column for the spoon, and Retry. Drag placement and physical-device testing are pending.

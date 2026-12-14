@@ -40,8 +40,9 @@ func _run() -> void:
 	await _visible_loot_pickup()
 	await _backpack_capacity()
 	await _dropped_loot()
+	await _move_packed_loot()
 	if failures == 0:
-		print("Generated raids passed: shaped backpack, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
+		print("Generated raids passed: backpack placement, noisy drops, five loot round trips, pursuit, capture, and both knockouts.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -666,6 +667,80 @@ func _dropped_loot() -> void:
 	raid.controls.retry_requested.emit()
 	_expect(raid.carried == 0 and raid._loot_positions[1] == original and raid._heard_at == Vector2.INF,
 		"Retry puts the item back at its seeded location and clears the sound.")
+
+
+func _move_packed_loot() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	for index in [0, 2, 3]:
+		await _try_pickup(index)
+	await _try_pickup(1)
+	var original := raid._backpack.placements[3]
+	_expect(not raid._backpack.move_item(3, Rect2i(0, 0, 2, 1))
+		and not raid._backpack.move_item(3, Rect2i(3, 2, 2, 1))
+		and not raid._backpack.move_item(3, Rect2i(0, 2, 1, 1))
+		and raid._backpack.placements[3] == original, "Repacking rejects overlap, overflow, and footprint changes.")
+	_expect(not raid._backpack.placements.has(1), "The cloth blocks the spoon's column before rearranging.")
+
+	await _press_action("backpack")
+	await _press_action("next-packed-item")
+	await _press_action("next-packed-item")
+	await _press_action("move-packed-3")
+	var first := raid._backpack_panel.move_preview
+	_expect(first == Rect2i(0, 2, 2, 1) and raid._backpack.placements[3] == original,
+		"The first placement preview leaves the original footprint in place.")
+	await _press_action("next-pack-slot")
+	raid.controls.interact_requested.emit("place-packed-3-0-2")
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack_panel.move_preview != first and raid._backpack.placements[3] == original,
+		"A queued confirmation from the previous slot cannot affect the new preview.")
+
+	var cancel := raid.controls._action_ids.find("cancel-pack-move")
+	if not _expect(cancel >= 0, "The move can be canceled through the shared HUD."):
+		return
+	var tap := InputEventScreenTouch.new()
+	tap.index = 7
+	tap.pressed = true
+	tap.position = raid.controls._action_buttons[cancel].get_global_rect().get_center()
+	root.push_input(tap, true)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack_panel.visible and not raid._backpack_panel.move_preview.has_area()
+		and raid._backpack.placements[3] == original and is_zero_approx(raid._noise_notice),
+		"A touch cancel keeps the item in place without a clatter.")
+
+	await _press_action("move-packed-3")
+	raid._guard_resting = false
+	raid._patrol_pause = 0.0
+	var guard_at := raid._guard.position
+	var scout_at := raid.scout.position
+	for frame in 8:
+		await physics_frame
+		raid.step(DT, Vector2.DOWN)
+	_expect(raid._backpack_panel.move_preview == first and raid._guard.position.distance_to(guard_at) > 0.02
+		and raid.scout.position.distance_to(scout_at) > 0.1, "Movement continues during manual placement.")
+	var place := raid.controls._action_ids.find("place-packed-3-0-2")
+	if not _expect(place >= 0, "The preview has a matching confirmation action."):
+		return
+	raid.controls._action_buttons[place].grab_focus()
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	confirm.pressed = true
+	root.push_input(confirm, true)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack.placements[3] == first and raid.carried == 3 and is_zero_approx(raid._noise_notice)
+		and not raid._backpack_panel.move_preview.has_area(), "Controller confirm moves only the selected footprint.")
+	await _try_pickup(1)
+	_expect(raid._backpack.placements.get(1) == Rect2i(3, 0, 1, 3) and raid.carried == 4,
+		"The spoon fits into the column freed up by moving the cloth.")
+	await _press_action("move-packed-3")
+	raid.controls.retry_requested.emit()
+	_expect(raid.carried == 0 and not raid._backpack_panel.move_preview.has_area()
+		and raid._pack_move_options.is_empty(), "Retry clears an in-progress placement.")
 
 
 func _expect(condition: bool, description: String) -> bool:
