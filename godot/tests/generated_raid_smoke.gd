@@ -43,8 +43,9 @@ func _run() -> void:
 	await _move_packed_loot()
 	await _pointer_repack()
 	await _drag_from_pickup()
+	await _repeat_exit_unload()
 	if failures == 0:
-		print("Generated raids passed: direct loot drags, backpack packing, noisy drops, five loot round trips, pursuit, and capture.")
+		print("Generated raids passed: repeat unloading, five extractions, direct loot drags, noisy drops, pursuit, and capture.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -69,14 +70,17 @@ func _loot_and_extract() -> void:
 		return
 	if not _expect(await _follow_path(exit), "Scout must return to the exit in " + code):
 		return
-	raid.controls.interact_requested.emit("exit")
-	await physics_frame
-	raid.step(DT, Vector2.ZERO)
-	_expect(raid.escaped and not raid.captured, "Scout must extract in " + code)
+	_expect(not raid.controls._action_ids.has("exit"), "End raid waits for unloading in " + code)
+	await _press_action("unload")
+	_expect(not raid.escaped and not raid.captured and raid.carried == 0
+		and raid._secured_loot.has(item_index), "Unloading keeps the raid live in " + code)
+	await _press_action("exit")
+	_expect(raid.escaped and not raid.captured and raid.controls._message.text == "Escaped with 1 item",
+		"Scout must extract with secured loot in " + code)
 	var traps := raid._trap_props.noise_objects.duplicate()
 	raid.controls.retry_requested.emit()
-	_expect(raid.layout.code == code and raid.carried == 0 and raid.scout.position.is_equal_approx(exit),
-		"Retry restores the same cottage and loot.")
+	_expect(raid.layout.code == code and raid.carried == 0 and raid._secured_loot.is_empty()
+		and raid.scout.position.is_equal_approx(exit), "Retry restores the same cottage and loot.")
 	_expect(raid._trap_props.noise_objects == traps and raid._heard_at == Vector2.INF and not raid._guard_resting,
 		"Retry restores the same traps and clears the human's reaction.")
 	raid.controls.new_raid_requested.emit()
@@ -929,6 +933,50 @@ func _drag_from_pickup() -> void:
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.carried == 1 and raid._loot_positions[0] == original and not pack.visible,
 		"Moving out of reach during the drag leaves the apple at its original spot.")
+
+
+func _repeat_exit_unload() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	raid._guard_resting = true
+	var exit := raid._ground(raid.layout.exit)
+	_expect(not raid.controls._action_ids.has("unload") and not raid.controls._action_ids.has("exit"),
+		"An empty scout at the entrance has no loot to unload or extract.")
+
+	await _try_pickup(0)
+	raid.controls.interact_requested.emit("unload")
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid.carried == 1 and raid._secured_loot.is_empty(), "A queued unload still needs a nearby exit.")
+	raid.scout.position = exit
+	raid._update_view(1.0, false, DT)
+	await _press_action("backpack")
+	var time := raid._age
+	await _press_action("unload")
+	_expect(raid._secured_loot.has(0) and raid._backpack.used_cells() == 0 and not raid._backpack_panel.visible
+		and raid._backpack_panel.selected_item == -1, "Unloading frees the grid and clears the open pack selection.")
+	_expect(raid._age > time and is_zero_approx(raid._noise_notice) and not raid.escaped
+		and raid.controls._action_ids.has("exit"), "Unloading stays quiet and the player can keep scouting.")
+
+	_focus_floor_loot(0)
+	_expect(not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0")
+		and not raid.controls._action_ids.has("exit"), "Previously unloaded loot stays gone, and ending needs the exit.")
+	await _try_pickup(1)
+	_expect(raid.carried == 1 and raid._backpack.used_cells() == 3, "The next trip can fill the freed cells.")
+	raid.scout.position = exit
+	raid._update_view(1.0, false, DT)
+	await _press_action("unload")
+	raid.controls.interact_requested.emit("unload")
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._secured_loot.size() == 2 and raid._secured_loot.has(1) and raid.carried == 0,
+		"The deposit retains both items and ignores a duplicate unload.")
+	await _press_action("exit")
+	_expect(raid.controls._message.text == "Escaped with 2 items" and raid.escaped,
+		"The end of the raid reports the total from both trips.")
+	raid.controls.new_raid_requested.emit()
+	_expect(raid._secured_loot.is_empty() and not raid.escaped, "New raid resets the deposit and outcome.")
 
 
 func _expect(condition: bool, description: String) -> bool:

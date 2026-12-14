@@ -81,6 +81,7 @@ var _occlusion := KitchenSet.new()
 var _heading := Vector2.UP
 var _age := 0.0
 var _loot_positions := PackedVector3Array()
+var _secured_loot: Dictionary[int, bool] = {}
 var _backpack := RaidBackpack.new()
 var _backpack_panel: BackpackPanel
 var _pack_move_options: Array[Rect2i] = []
@@ -166,6 +167,7 @@ func show_layout(index: int) -> void:
 	if _map_picker.selected != index or layout.is_empty():
 		return
 	_backpack.placements.clear()
+	_secured_loot.clear()
 	_loot_positions.clear()
 	var icons: Array[Texture2D] = []
 	var footprints: Array[Vector2i] = []
@@ -627,8 +629,11 @@ func _actions() -> Array[Dictionary]:
 		actions.append({"id": "leave-basket", "label": "Climb out"})
 		_append_backpack_actions(actions)
 		return actions
-	if carried > 0 and _near(_ground(layout.exit), LOOT_REACH):
-		actions.append({"id": "exit", "label": "Extract loot"})
+	if _at_exit():
+		if carried > 0:
+			actions.append({"id": "unload", "label": "Unload pack"})
+		elif not _secured_loot.is_empty():
+			actions.append({"id": "exit", "label": "End raid"})
 	if _can_drop_quilt():
 		actions.append({"id": "drop-quilt", "label": "Drop quilt"})
 	if _can_use_powder():
@@ -681,8 +686,12 @@ func _select_next_packed_item() -> void:
 	_backpack_panel.queue_redraw()
 
 
+func _loot_on_floor(index: int) -> bool:
+	return not _backpack.placements.has(index) and not _secured_loot.has(index)
+
+
 func _can_pick_up(index: int) -> bool:
-	if escaped or captured or _hidden or _backpack.placements.has(index):
+	if escaped or captured or _hidden or not _loot_on_floor(index):
 		return false
 	var point := _loot_positions[index]
 	return _near(point, LOOT_REACH) and _sees(point)
@@ -715,11 +724,26 @@ func _return_loot_to_floor(index: int) -> void:
 	_clatter(point, name.capitalize())
 
 
+func _at_exit() -> bool:
+	return not _hidden and _near(_ground(layout.exit), LOOT_REACH)
+
+
+func _unload_backpack() -> void:
+	for index: int in _backpack.placements:
+		_secured_loot[index] = true
+	_backpack.placements.clear()
+	_select_next_packed_item()
+	_backpack_panel.hide()
+	_pack_notice = 0.0
+
+
 func _interact(requested: String) -> void:
 	for action in _actions():
 		if not requested.is_empty() and requested != action.id:
 			continue
 		match action.get("kind", action.id):
+			"unload":
+				_unload_backpack()
 			"exit":
 				escaped = true
 				controls.clear_touch()
@@ -804,7 +828,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		if elapsed >= KitchenRaid.QUILT_LAND_TIME:
 			knockout_caption = "Knocked out"
 	for index in layout.items.size():
-		loot_markers[index].visible = not _backpack.placements.has(index) and _sees(_loot_positions[index])
+		loot_markers[index].visible = _loot_on_floor(index) and _sees(_loot_positions[index])
 	if escaped or captured:
 		if not _pack_move_options.is_empty():
 			_cancel_pack_move()
@@ -813,9 +837,10 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 	controls.show_footsteps(camera.unproject_position(_guard.position + Vector3.UP * 0.65),
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))
 	controls.show_scout_position(camera.unproject_position(scout.position), not _hidden, "Hidden" if _hidden else "")
-	var message := "Take loot and return to the green exit"
+	var secured := _secured_loot.size()
+	var message := "Bring loot to the green exit"
 	if escaped:
-		message = "Extracted %d loot" % carried
+		message = "Escaped with 1 item" if secured == 1 else "Escaped with %d items" % secured
 	elif captured:
 		message = "Caught by the human"
 	elif _attack.kind != GuardAttack.Kind.NONE and _attack.time < _attack.windup():
@@ -828,6 +853,10 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		message = _backpack_panel.placement_hint()
 	elif _pack_notice > 0.0:
 		message = "No space for that shape"
+	elif _at_exit() and carried > 0:
+		message = "Unload here to free space in the backpack"
+	elif _at_exit() and secured > 0:
+		message = "Loot secured · return for more or end the raid"
 	elif is_instance_valid(_quilt) and _quilt.hanging_quilt.visible and not _hidden \
 			and _near(_quilt_pull, KitchenRaid.QUILT_PULL_REACH) and not _can_drop_quilt():
 		message = "Wait for the human under the quilt"
@@ -843,8 +872,8 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 			awareness = "Resting"
 	controls.show_guard_awareness(camera.unproject_position(_guard.position + Vector3.UP * 0.38), awareness)
 	controls.show_raid(int(layout.seed), carried, carried, _powder_charges, suspicion, _actions(), message)
-	controls._status.text = "Cottage raid test  ·  %s\nLoot %d/%d  ·  Powder %d" \
-		% [layout.code, carried, layout.items.size(), _powder_charges]
+	controls._status.text = "Cottage raid test  ·  %s\nCarried %d  ·  Secured %d/%d  ·  Powder %d" \
+		% [layout.code, carried, secured, layout.items.size(), _powder_charges]
 	controls._alert.visible = suspicion > 0.0 and not escaped and not captured
 
 

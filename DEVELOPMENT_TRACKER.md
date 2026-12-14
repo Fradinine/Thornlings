@@ -415,3 +415,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T09 / T28 / T36 / T41 | A loot button opens the backpack when dragged. Clicks and taps still auto-pack, and releasing over free cells packs into the previewed rectangle. An occupied release puts the item at the scout and uses the existing clatter response. The scout can move while a second finger drags.
 - Verification | All four Godot smoke suites passed. The generated raid checks exact mouse and touch slots, auto-pack, a blocked release and clatter warning, quiet cancellation, and losing reach during a drag. Physical-device testing is pending.
+
+## Godot repeat exit unloading — December 14, 2026
+
+- T09 / T12 / T42 | **Unload pack** moves carried items into the raid's secured total, closes the cleared grid, and keeps the scout and human active. Return for more loot or choose **End raid** at the green exit after unloading. Retry and New Raid reset the deposit.
+- Verification | All four Godot smoke suites passed. The generated raid test covers an unload and extraction in all five cottages, repeated deposits, distant and duplicate unloads, and secured items staying hidden on later trips. Physical-device testing is pending.

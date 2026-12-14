@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Unload loot and make another trip
+
+Bring loot to the green exit and choose **Unload pack**. It empties and closes the backpack, adds the items to the **Secured** total, and keeps the raid running. Head back inside for more loot or choose **End raid** at the exit once the backpack is empty. The final message counts everything you unloaded during that raid.
+
+![The green exit offers Unload pack while the backpack holds an apple and a spoon](docs/changelog/godot-cottage-exit-unload.jpg)
+
+![Both items are secured and the scout can head back inside or choose End raid](docs/changelog/godot-cottage-exit-secured.jpg)
+
+All four Godot smoke suites passed. The generated raid test unloads and extracts in all five cottages and verifies that two trips count toward the same total. The screenshots show a staged desktop raid. Physical-device playtests are pending.
+
 ## December 14, 2026 — Drag pickups straight into the backpack
 
 Drag a loot button with your mouse or a finger to open the backpack and choose an exact slot. A click or tap still packs automatically, and the keyboard and controller pickup actions still work. Releasing over occupied cells drops the item with a clatter nearby humans can investigate. Return to the pickup button or release outside the grid to cancel quietly.
