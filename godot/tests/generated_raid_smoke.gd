@@ -48,9 +48,10 @@ func _run() -> void:
 	for index in raid._map_picker.item_count:
 		await _raised_kitchen_route(index)
 	await _controller_round_trip()
+	await _controller_disconnect()
 	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction, and the pause menu.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, and the pause menu.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1169,13 +1170,50 @@ func _press_with_controller(id: String) -> bool:
 	return true
 
 
+func _controller_disconnect() -> void:
+	raid.show_layout(0)
+	raid.set_physics_process(true)
+	var menu := raid._pause_menu
+	var stick := InputEventJoypadMotion.new()
+	stick.device = 2
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.8
+	root.push_input(stick, true)
+	Input.joy_connection_changed.emit(3, false)
+	_expect(not paused, "Disconnecting an unused controller leaves the raid running.")
+
+	var age := raid._age
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused and menu._resume.has_focus() and menu._detail.visible
+		and menu._detail.text.begins_with("Controller disconnected."), "Losing the active stick pauses with an explanation.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age), "The raid freezes after a controller disconnect.")
+	Input.joy_connection_changed.emit(2, true)
+	_expect(paused, "Reconnecting the controller leaves Resume up to the player.")
+	_send_pad_button(JOY_BUTTON_A, 2)
+	_expect(not paused, "A reconnected controller can resume the raid.")
+	root.push_input(stick, true)
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused, "Movement on a reused controller ID counts as fresh input.")
+	_menu_key(KEY_ENTER)
+	_expect(not paused, "The keyboard can resume after the controller disconnects.")
+
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN, 2)
+	_menu_key(KEY_F8)
+	Input.joy_connection_changed.emit(2, false)
+	_expect(not paused, "A controller disconnect leaves keyboard play uninterrupted.")
+	raid.set_physics_process(false)
+
+
 func _pause_and_quit() -> void:
 	raid.show_layout(0)
 	var menu := raid._pause_menu
 	raid.set_physics_process(true)
 	var age := raid._age
 	_pause_key()
-	_expect(paused and menu.visible and menu._resume.has_focus(), "Escape opens a focused pause menu.")
+	_expect(paused and menu.visible and menu._resume.has_focus() and not menu._detail.visible,
+		"Escape opens a focused pause menu without a disconnect notice.")
 	await physics_frame
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
@@ -1259,8 +1297,9 @@ func _menu_key(key: Key) -> void:
 	root.push_input(event, true)
 
 
-func _send_pad_button(button: JoyButton) -> void:
+func _send_pad_button(button: JoyButton, device := 0) -> void:
 	var event := InputEventJoypadButton.new()
+	event.device = device
 	event.button_index = button
 	event.pressed = true
 	root.push_input(event, true)

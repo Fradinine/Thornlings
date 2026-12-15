@@ -170,6 +170,8 @@ func _ready() -> void:
 	_pause_menu = RaidPauseMenu.new()
 	canvas.add_child(_pause_menu)
 	controls.pause_requested.connect(_pause_menu.open)
+	controls.controller_disconnected.connect(func() -> void:
+		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
 	_pause_menu.quit_requested.connect(get_tree().quit)
 	if OS.has_feature("pc"):
 		_previous_auto_accept_quit = get_tree().auto_accept_quit

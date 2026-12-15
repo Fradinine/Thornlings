@@ -278,3 +278,9 @@ The requested output folder appears after verification passes. On failure, inspe
 Disable the scene tree's auto-accept setting while the desktop cottage raid is active. Route the main window's close request to the same confirmation as the pause menu, so the raid can offer a checkpoint when available. Restore the prior tree setting and disconnect the signal when the raid leaves the tree. [Godot SceneTree](https://docs.godotengine.org/en/stable/classes/class_scenetree.html) · [Godot Window](https://docs.godotengine.org/en/stable/classes/class_window.html)
 
 The generated raid smoke suite checks opening the prompt, repeating the request, and canceling back to the raid. For a Windows build, send a native close request in a fresh profile and check that the game waits. Unload at the exit, open the close confirmation, save, and relaunch to check the checkpoint.
+
+### 2026-12-15 · Pause on controller disconnect
+
+Track the device ID from the HUD's meaningful controller input. Filter Godot's connection signal by that ID and the latest input mode. Clear the disconnected device's stick history so a reused ID registers fresh movement. Use the existing pause menu to freeze the raid and preserve its focus and quit behavior. [Godot connection signal](https://docs.godotengine.org/en/stable/classes/class_input.html#class-input-signal-joy-connection-changed) · [Godot input device ID](https://docs.godotengine.org/en/stable/classes/class_inputevent.html#class-inputevent-property-device)
+
+The generated raid smoke suite sends a stick event through the viewport and emits the connection signal. Check that a second device can disappear without interrupting play, then disconnect the active device and confirm that the raid clock stops. Reconnect and explicitly resume. For keyboard fallback through the focused button, send both Enter press and release. Repeat the hardware check on Windows and through Steam Input before claiming physical-controller support.

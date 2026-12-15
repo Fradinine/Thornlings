@@ -15,6 +15,7 @@ var _display_mode: Button
 var _quit: Button
 var _previous_focus: Control
 var _confirming := false
+var _pause_notice := ""
 var _previous_window_mode := Window.MODE_WINDOWED
 
 
@@ -65,9 +66,10 @@ func _add_button(parent: VBoxContainer, action: Callable) -> Button:
 	return button
 
 
-func open() -> void:
+func open(notice := "") -> void:
 	if visible:
 		return
+	_pause_notice = notice
 	_previous_focus = get_viewport().gui_get_focus_owner()
 	opened.emit()
 	get_tree().paused = true
@@ -105,12 +107,14 @@ func _confirm_quit() -> void:
 func _show_confirmation(confirming: bool) -> void:
 	_confirming = confirming
 	_heading.text = "Quit the game?" if confirming else "Raid paused"
-	if save_checkpoint.is_valid():
+	if not confirming:
+		_detail.text = _pause_notice
+	elif save_checkpoint.is_valid():
 		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
 	else:
 		_detail.text = "Progress since the checkpoint will be lost." if checkpoint_saved \
 			else "Progress in this raid will be lost."
-	_detail.visible = confirming
+	_detail.visible = not _detail.text.is_empty()
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
 	if _display_mode != null:

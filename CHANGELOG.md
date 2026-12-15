@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Pause when the active controller disconnects
+
+If the controller you are using disconnects during a raid, the scout and human freeze in place. Reconnect and select **Resume**, or use the keyboard to continue. Disconnecting an unused controller leaves the raid running.
+
+![The raid is paused after a controller disconnect, with Resume ready to select](docs/changelog/godot-controller-disconnected.jpg)
+
+All four Godot smoke suites passed. The Windows executable launched from a separate folder, and the exported game passed simulated disconnect, reconnect, and keyboard resume checks. Physical-controller and Steam testing are pending.
+
 ## December 15, 2026 — Confirm before closing the Windows game
 
 Use the window close button or **Alt+F4** to open the quit confirmation. **Cancel** returns to Pause. After unloading at the green exit, the confirmation offers **Save and quit**.

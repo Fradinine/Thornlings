@@ -5,6 +5,7 @@ signal retry_requested
 signal new_raid_requested
 signal appearance_requested
 signal pause_requested
+signal controller_disconnected
 
 const STICK_RADIUS := 53.0
 const PARCHMENT := Color("#f3e5c9")
@@ -21,6 +22,7 @@ var stick_finger := -1
 var input_mode := InputMode.KEYBOARD_MOUSE
 var _stick_origin := Vector2.ZERO
 var _stick_axes: Dictionary = {}
+var _active_controller := -1
 var _status: Label
 var _message: Label
 var _controls_hint: Label
@@ -71,6 +73,7 @@ func _ready() -> void:
 	_appearance.tooltip_text = "Change Thornling appearance"
 	if allow_pause:
 		_pause = _button("Pause", pause_requested.emit)
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_alert = ProgressBar.new()
 	_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert.show_percentage = false
@@ -261,8 +264,20 @@ func _set_input_mode(mode: InputMode) -> void:
 	_layout()
 
 
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		return
+	_stick_axes.erase(Vector2i(device, JOY_AXIS_LEFT_X))
+	_stick_axes.erase(Vector2i(device, JOY_AXIS_LEFT_Y))
+	if device == _active_controller:
+		_active_controller = -1
+		if input_mode == InputMode.CONTROLLER:
+			controller_disconnected.emit()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
+		_active_controller = event.device
 		_set_input_mode(InputMode.CONTROLLER)
 		_gamepad_action(event.button_index)
 		return
@@ -275,6 +290,7 @@ func _input(event: InputEvent) -> void:
 			elif absf(event.axis_value) >= STICK_WAKE_THRESHOLD \
 					and absf(event.axis_value - previous) >= STICK_CHANGE_THRESHOLD:
 				_stick_axes[axis] = event.axis_value
+				_active_controller = event.device
 				_set_input_mode(InputMode.CONTROLLER)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
