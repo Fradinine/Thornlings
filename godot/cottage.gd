@@ -53,7 +53,11 @@ func _ready() -> void:
 	_guard = Characters.new()
 	add_child(_guard)
 	_guard.load_sheet("guard", Characters.GUARD_HEIGHT)
-	show_layout(0)
+	show_layout(_initial_layout_index())
+
+
+func _initial_layout_index() -> int:
+	return 0
 
 
 func _read_json(path: String) -> Variant:

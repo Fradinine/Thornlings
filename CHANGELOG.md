@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Keep your scout and cottage between launches
+
+Choose a scout appearance or start a **New raid** and the Windows preview remembers both choices. The next launch opens a fresh attempt in the saved cottage with the same scout. A new profile starts with the Goggled scout in cottage 682-100.
+
+All four Godot smoke suites passed. The exported game restored both choices from a second install folder and fell back to defaults for unknown saved IDs. The rebuilt Windows executable launched cleanly. Steam installation and Steam Deck testing are pending.
+
 ## December 14, 2026 — Confirm the highlighted controller action
 
 Use the D-pad to choose an action and **A / Cross** to confirm it. When no action is highlighted, **A / Cross** highlights the first choice. After unloading loot, this gives you a chance to see **End raid** before confirming it. You can still return for more loot.

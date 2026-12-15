@@ -2,6 +2,8 @@ extends "res://cottage.gd"
 
 const RaidControls := preload("res://raid_controls.gd")
 const RaidPauseMenu := preload("res://raid_pause_menu.gd")
+const UserConfig := preload("res://user_config.gd")
+const RAID_SETUP_PATH := "user://raid_setup.cfg"
 const RaidBackpack := preload("res://raid_backpack.gd")
 const BackpackPanel := preload("res://raid_backpack_panel.gd")
 const RaidSenses := preload("res://raid_senses.gd")
@@ -105,6 +107,7 @@ var _quilt_pull := Vector3.ZERO
 var _quilt_drop := Vector3.ZERO
 var _warning: MeshInstance3D
 var _appearance := 0
+var _starting_layout_code := ""
 var suspicion := 0.0
 var _last_seen := Vector2.INF
 var _seen_velocity := Vector2.ZERO
@@ -125,6 +128,7 @@ var _guard_resting := false
 func _ready() -> void:
 	$Overlay.hide()
 	_bind_inputs()
+	_load_raid_setup()
 	scout = CharacterBody3D.new()
 	scout.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	scout.collision_layer = 0
@@ -168,13 +172,54 @@ func _ready() -> void:
 		_requested = ""
 		_released_pickup = -1)
 	controls.retry_requested.connect(func() -> void: show_layout(_map_picker.selected))
-	controls.new_raid_requested.connect(_roll_layout)
+	controls.new_raid_requested.connect(_new_raid)
 	controls.interact_requested.connect(func(id: String) -> void: _requested = id)
 	controls.appearance_requested.connect(func() -> void:
 		_appearance = (_appearance + 1) % Characters.SCOUTS.size()
-		_load_appearance())
+		_load_appearance()
+		_save_raid_setup())
 	_load_appearance()
 	super._ready()
+
+
+func _load_raid_setup() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	if config.load(RAID_SETUP_PATH) != OK:
+		return
+	var code: Variant = config.get_value("raid", "cottage", "")
+	if code is String:
+		_starting_layout_code = code
+	var scout_id: Variant = config.get_value("raid", "scout", "")
+	if scout_id is String:
+		for index in Characters.SCOUTS.size():
+			if Characters.SCOUTS[index][1] == scout_id:
+				_appearance = index
+				break
+
+
+func _initial_layout_index() -> int:
+	for index in _layouts.size():
+		if _layouts[index].code == _starting_layout_code:
+			return index
+	return super._initial_layout_index()
+
+
+func _new_raid() -> void:
+	_roll_layout()
+	_save_raid_setup()
+
+
+func _save_raid_setup() -> void:
+	if layout.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	config.set_value("raid", "cottage", layout.code)
+	config.set_value("raid", "scout", Characters.SCOUTS[_appearance][1])
+	var error := UserConfig.save(config, RAID_SETUP_PATH)
+	if error != OK:
+		push_warning("Could not save the raid setup: %s" % error_string(error))
 
 
 func show_layout(index: int) -> void:

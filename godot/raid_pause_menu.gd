@@ -3,6 +3,7 @@ extends Control
 signal opened
 signal quit_requested
 
+const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
 
 var _heading: Label
@@ -138,13 +139,8 @@ func _save_display_preference() -> void:
 		return
 	var config := ConfigFile.new()
 	config.set_value("display", "fullscreen", _fullscreen())
-	var destination := ProjectSettings.globalize_path(DISPLAY_PREFERENCES)
-	var temporary := "%s.%d.tmp" % [destination, OS.get_process_id()]
-	var error := config.save(temporary)
-	if error == OK:
-		error = DirAccess.rename_absolute(temporary, destination)
+	var error := UserConfig.save(config, DISPLAY_PREFERENCES)
 	if error != OK:
-		DirAccess.remove_absolute(temporary)
 		push_warning("Could not save the display preference: %s" % error_string(error))
 
 

@@ -248,3 +248,9 @@ For a release check, toggle fullscreen, quit, and relaunch from a second folder 
 The contextual action list keeps focus by action ID when a choice remains available. When it disappears, leave the selection empty. The next controller confirm gives the first button focus, so replacing Unload pack with End raid requires a new visible selection.
 
 The generated raid smoke suite sends left-stick axes through the input map and D-pad and A presses through the viewport. It runs the 682-100 kitchen round trip through normal physics, opens and closes the backpack, unloads, and verifies the selected End raid action before confirming it. Run the same case against the Windows pack with the desktop renderer for a release check.
+
+### 2026-12-14 · Remember the raid setup
+
+The playable cottage writes `user://raid_setup.cfg` when the player chooses New raid or changes scout appearance. Store the cottage code and scout asset key so changes to the list order keep existing profiles working. Resolve the saved code against the loaded maps before instantiating the first cottage. The editor map preview opens its usual first layout.
+
+Test by choosing a new cottage and scout, quitting, then launching from another folder with the same user profile. Verify that the chosen cottage starts a fresh raid. For stale-save testing, use a separate test profile and put unknown IDs in its setup file. Both raid setup and display settings use the same temporary-file replacement routine.
