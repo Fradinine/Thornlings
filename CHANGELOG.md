@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 14, 2026 — Package the Windows preview with Godot notices
+
+The Windows build command now puts the executable, game data, and Godot license notices in one folder. Launch **Thornlings.exe** from that folder to play the cottage raid.
+
+The packaged executable launched cleanly. The data loaded all five cottages and their loot art, the notes include the engine and component licenses, and all four Godot smoke suites passed. Game asset attribution and Steam installation checks are pending.
+
 ## December 14, 2026 — Keep your scout and cottage between launches
 
 Choose a scout appearance or start a **New raid** and the Windows preview remembers both choices. The next launch opens a fresh attempt in the saved cottage with the same scout. A new profile starts with the Goggled scout in cottage 682-100.

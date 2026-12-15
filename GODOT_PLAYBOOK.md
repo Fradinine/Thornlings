@@ -254,3 +254,9 @@ The generated raid smoke suite sends left-stick axes through the input map and D
 The playable cottage writes `user://raid_setup.cfg` when the player chooses New raid or changes scout appearance. Store the cottage code and scout asset key so changes to the list order keep existing profiles working. Resolve the saved code against the loaded maps before instantiating the first cottage. The editor map preview opens its usual first layout.
 
 Test by choosing a new cottage and scout, quitting, then launching from another folder with the same user profile. Verify that the chosen cottage starts a fresh raid. For stale-save testing, use a separate test profile and put unknown IDs in its setup file. Both raid setup and display settings use the same temporary-file replacement routine.
+
+### 2026-12-14 · Package the Windows release folder
+
+Run `tools/build-windows.ps1` with the matching Godot console executable and a new output path. It imports Godot assets, builds with the Windows x86_64 preset, and writes `GODOT_NOTICES.txt` using the engine's copyright and license metadata. Keep the EXE, PCK, and notices together when staging the release. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
+
+Verify from the output folder. Launch the standalone EXE, load the five cottage layouts from the PCK, and check that the notices name the exported engine version. Audit game assets separately before distribution.
