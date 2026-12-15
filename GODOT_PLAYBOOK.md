@@ -266,3 +266,9 @@ Verify from the output folder. Launch the standalone EXE, load the five cottage 
 Offer Save and quit at the green exit after the player secures loot and empties the backpack. Write a versioned `user://raid_checkpoint.cfg` with the same temporary-file replacement routine as other settings. Validate the map code, fixture indexes, and item positions before selecting a saved layout. Restore the cottage first, then apply saved item states and equipment use. Bump the save version if a layout's fixture item indexes change.
 
 To verify a package, unload at the exit, cancel once, then confirm Save and quit. Relaunch from a second install folder under the same profile. Check the secured count, dropped loot, and spent tools, then end the raid and relaunch again. The checkpoint should be gone and setup preferences should still apply. Use a separate test profile for invalid checkpoint data.
+
+### 2026-12-15 · Verify the pack before finalizing a Windows build
+
+The Windows build script first writes a sibling staging folder. It then mounts its PCK using `--main-pack` and runs `tools/verify-release-pack.gd` from that folder. The check loads the packaged entry scene and exercises every bundled cottage. It checks the scout's starting position, guard patrol, and loot textures. The explicit success message distinguishes completed verification from an engine timeout.
+
+The requested output folder appears after verification passes. On failure, inspect the staging folder named in the build output. Test rejection with a throwaway export that omits the cottage fixtures. Use a separate desktop launch to verify the Windows executable and renderer.

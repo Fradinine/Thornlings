@@ -12,15 +12,22 @@ $ErrorActionPreference = 'Stop'
 $engine = (Get-Item -LiteralPath $GodotExe).FullName
 $project = Join-Path (Split-Path -Parent $PSScriptRoot) 'godot'
 $noticesScript = Join-Path $PSScriptRoot 'godot-notices.gd'
+$checkScript = Join-Path $PSScriptRoot 'verify-release-pack.gd'
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 
 if (Test-Path -LiteralPath $output) {
     throw "Choose a new output folder so files from a previous build cannot enter this package."
 }
-[IO.Directory]::CreateDirectory($output) | Out-Null
+$output = $output.TrimEnd([char[]]@('\', '/'))
+$parent = Split-Path -Parent $output
+$packageName = Split-Path -Leaf $output
+$staging = Join-Path $parent ('.' + $packageName + '-staging-' + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($staging) | Out-Null
+Write-Host "Building and checking the package in $staging"
 
-$executable = Join-Path $output 'Thornlings.exe'
-$notices = Join-Path $output 'GODOT_NOTICES.txt'
+$executable = Join-Path $staging 'Thornlings.exe'
+$pack = Join-Path $staging 'Thornlings.pck'
+$notices = Join-Path $staging 'GODOT_NOTICES.txt'
 
 & $engine --headless --path $project --editor --import --quit
 if ($LASTEXITCODE -ne 0) {
@@ -37,10 +44,31 @@ if ($LASTEXITCODE -ne 0) {
     throw "Writing the Godot notices failed with exit code $LASTEXITCODE."
 }
 
-foreach ($name in 'Thornlings.exe', 'Thornlings.pck', 'GODOT_NOTICES.txt') {
-    $artifact = Get-Item -LiteralPath (Join-Path $output $name)
+$artifactNames = 'Thornlings.exe', 'Thornlings.pck', 'GODOT_NOTICES.txt'
+foreach ($name in $artifactNames) {
+    $artifact = Get-Item -LiteralPath (Join-Path $staging $name)
     if ($artifact.Length -le 0) {
         throw "The package contains an empty $name."
     }
-    $artifact
+}
+
+Push-Location -LiteralPath $staging
+try {
+    $checkReport = & $engine --headless --main-pack $pack --script $checkScript --quit-after 1200
+    $checkExitCode = $LASTEXITCODE
+    $checkReport
+    if ($checkExitCode -ne 0 -or -not ($checkReport -match '^Verified release PCK:')) {
+        throw "The exported pack did not pass verification."
+    }
+} finally {
+    Pop-Location
+}
+
+$stagePath = (Resolve-Path -LiteralPath $staging).ProviderPath
+if ((Split-Path -Parent $stagePath) -ne $parent -or (Test-Path -LiteralPath $output)) {
+    throw "The verified staging folder cannot be moved to $output."
+}
+[IO.Directory]::Move($stagePath, $output)
+foreach ($name in $artifactNames) {
+    Get-Item -LiteralPath (Join-Path $output $name)
 }

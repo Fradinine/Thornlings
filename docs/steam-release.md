@@ -10,7 +10,9 @@ Use the Godot editor version and matching export templates used by the project. 
 
 The [Windows packaging command](../tools/build-windows.ps1) imports the project, exports `Thornlings.exe` and `Thornlings.pck`, and writes `GODOT_NOTICES.txt` from the build engine's license metadata. It leaves existing build folders alone. Keep all three files together and launch the EXE to start the generated cottage. The preset includes the JSON maps and excludes smoke-test scripts. [Godot export documentation](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html) · [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
 
-The local release smoke check launched the x64 EXE with the desktop renderer and verified the cottage scene loaded without logged errors. A second check loaded all five layouts from the exported PCK. All four Godot smoke suites passed from source.
+The build command stages files beside the requested output folder. It opens the exported PCK with the [pack verifier](../tools/verify-release-pack.gd) and checks the entry scene and the patrol and loot art in each bundled cottage. The requested output folder appears after the pack passes. On failure, the console shows the staging folder to inspect.
+
+The verified package launched from a separate folder with the Windows renderer. The PCK check loaded all five cottages, and a test package missing its maps stayed in staging. All four Godot smoke suites passed from source.
 
 ## Before the first Steam upload
 

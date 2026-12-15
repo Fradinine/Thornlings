@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Check the game data before finalizing a Windows build
+
+The Windows build command now opens the packaged game data and checks that the default scene is the playable cottage and every map loads with its patrol and loot art. A build takes its final folder name after these checks pass.
+
+The verified package launched from a second directory. A deliberately incomplete package stayed in staging with a missing-map error. All four Godot smoke suites passed. Steam installation and Steam Deck testing are pending.
+
 ## December 15, 2026 — Save a raid at the green exit
 
 Unload your backpack at the green exit, open **Pause**, and confirm **Save and quit**. Relaunching returns your scout to the exit with secured loot, dropped items, and spent tools preserved. The human begins a fresh patrol.
