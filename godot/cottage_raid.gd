@@ -78,6 +78,7 @@ class CottageControls extends RaidControls:
 var scout: CharacterBody3D
 var controls: CottageControls
 var _pause_menu: RaidPauseMenu
+var _previous_auto_accept_quit := true
 var carried: int:
 	get:
 		return _backpack.placements.size()
@@ -170,6 +171,10 @@ func _ready() -> void:
 	canvas.add_child(_pause_menu)
 	controls.pause_requested.connect(_pause_menu.open)
 	_pause_menu.quit_requested.connect(get_tree().quit)
+	if OS.has_feature("pc"):
+		_previous_auto_accept_quit = get_tree().auto_accept_quit
+		get_tree().auto_accept_quit = false
+		get_window().close_requested.connect(_pause_menu.request_quit)
 	_pause_menu.opened.connect(func() -> void:
 		controls.clear_touch()
 		_backpack_panel.cancel_pointer_drag()
@@ -189,6 +194,12 @@ func _ready() -> void:
 	if _startup_checkpoint != null:
 		_restore_checkpoint()
 		_startup_checkpoint = null
+
+
+func _exit_tree() -> void:
+	if OS.has_feature("pc"):
+		get_window().close_requested.disconnect(_pause_menu.request_quit)
+		get_tree().auto_accept_quit = _previous_auto_accept_quit
 
 
 func _load_raid_setup() -> void:

@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Confirm before closing the Windows game
+
+Use the window close button or **Alt+F4** to open the quit confirmation. **Cancel** returns to Pause. After unloading at the green exit, the confirmation offers **Save and quit**.
+
+![A close request at the green exit offers Save and quit](docs/changelog/godot-window-close-save.jpg)
+
+A native Windows close message left the standalone game waiting for a choice. In the exported game, the window-close path saved at the exit and restored the raid after relaunch. All four Godot smoke suites passed. Steam installation and Steam Deck testing are pending.
+
 ## December 15, 2026 — Check the game data before finalizing a Windows build
 
 The Windows build command now opens the packaged game data and checks that the default scene is the playable cottage and every map loads with its patrol and loot art. A build takes its final folder name after these checks pass.

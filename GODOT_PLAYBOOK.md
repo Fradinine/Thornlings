@@ -272,3 +272,9 @@ To verify a package, unload at the exit, cancel once, then confirm Save and quit
 The Windows build script first writes a sibling staging folder. It then mounts its PCK using `--main-pack` and runs `tools/verify-release-pack.gd` from that folder. The check loads the packaged entry scene and exercises every bundled cottage. It checks the scout's starting position, guard patrol, and loot textures. The explicit success message distinguishes completed verification from an engine timeout.
 
 The requested output folder appears after verification passes. On failure, inspect the staging folder named in the build output. Test rejection with a throwaway export that omits the cottage fixtures. Use a separate desktop launch to verify the Windows executable and renderer.
+
+### 2026-12-15 · Confirm a desktop window close
+
+Disable the scene tree's auto-accept setting while the desktop cottage raid is active. Route the main window's close request to the same confirmation as the pause menu, so the raid can offer a checkpoint when available. Restore the prior tree setting and disconnect the signal when the raid leaves the tree. [Godot SceneTree](https://docs.godotengine.org/en/stable/classes/class_scenetree.html) · [Godot Window](https://docs.godotengine.org/en/stable/classes/class_window.html)
+
+The generated raid smoke suite checks opening the prompt, repeating the request, and canceling back to the raid. For a Windows build, send a native close request in a fresh profile and check that the game waits. Unload at the exit, open the close confirmation, save, and relaunch to check the checkpoint.

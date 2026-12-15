@@ -1223,6 +1223,17 @@ func _pause_and_quit() -> void:
 	var requested: Array[bool] = []
 	menu.quit_requested.disconnect(quit)
 	menu.quit_requested.connect(func() -> void: requested.append(true))
+	if OS.has_feature("pc"):
+		_expect(not auto_accept_quit, "Desktop close requests use the raid confirmation.")
+		root.close_requested.emit()
+		_expect(paused and menu._confirming and menu._resume.has_focus(),
+			"The window close request pauses with Cancel focused.")
+		root.close_requested.emit()
+		_expect(requested.is_empty() and menu._confirming, "Repeated window close requests leave the choice open.")
+		_send_pad_button(JOY_BUTTON_B)
+		_expect(paused and not menu._confirming, "Cancel returns from the window close prompt to Pause.")
+		_send_pad_button(JOY_BUTTON_B)
+		_expect(not paused, "Resume restores the raid after canceling a window close.")
 	_send_pad_button(JOY_BUTTON_START)
 	_send_pad_button(JOY_BUTTON_DPAD_UP)
 	_send_pad_button(JOY_BUTTON_A)

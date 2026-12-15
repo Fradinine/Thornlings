@@ -75,6 +75,12 @@ func open() -> void:
 	_show_confirmation(false)
 
 
+func request_quit() -> void:
+	open()
+	if not _confirming:
+		_show_confirmation(true)
+
+
 func _back() -> void:
 	if _confirming:
 		_show_confirmation(false)
