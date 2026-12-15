@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Pause when switching away from the game
+
+Switch to another window or minimize Thornlings during a raid and the scout and human freeze in place. On return, select **Resume** to continue. A quit confirmation stays open if you were already looking at it.
+
+![The Windows raid waits at Resume after the game window is restored](docs/changelog/godot-window-focus-paused.jpg)
+
+The Windows package passed native minimize, restore, and window focus transfer checks. All four Godot smoke suites passed and the standalone EXE launched. Steam overlay and Steam Deck behavior are pending verification.
+
 ## December 15, 2026 — Pause when the active controller disconnects
 
 If the controller you are using disconnects during a raid, the scout and human freeze in place. Reconnect and select **Resume**, or use the keyboard to continue. Disconnecting an unused controller leaves the raid running.

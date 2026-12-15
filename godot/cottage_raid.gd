@@ -177,6 +177,7 @@ func _ready() -> void:
 		_previous_auto_accept_quit = get_tree().auto_accept_quit
 		get_tree().auto_accept_quit = false
 		get_window().close_requested.connect(_pause_menu.request_quit)
+		get_window().focus_exited.connect(_pause_on_focus_loss)
 	_pause_menu.opened.connect(func() -> void:
 		controls.clear_touch()
 		_backpack_panel.cancel_pointer_drag()
@@ -201,7 +202,13 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if OS.has_feature("pc"):
 		get_window().close_requested.disconnect(_pause_menu.request_quit)
+		get_window().focus_exited.disconnect(_pause_on_focus_loss)
 		get_tree().auto_accept_quit = _previous_auto_accept_quit
+
+
+func _pause_on_focus_loss() -> void:
+	if not escaped and not captured:
+		_pause_menu.open("Game window inactive.\nSelect Resume when you're ready.")
 
 
 func _load_raid_setup() -> void:
@@ -430,6 +437,10 @@ func _load_appearance() -> void:
 
 func _physics_process(delta: float) -> void:
 	if layout.is_empty():
+		return
+	# Windows can report a minimized window without a focus-loss signal.
+	if OS.has_feature("pc") and DisplayServer.get_name() != "headless" and get_window().mode == Window.MODE_MINIMIZED:
+		_pause_on_focus_loss()
 		return
 	var input := Input.get_vector(&"cottage_left", &"cottage_right", &"cottage_up", &"cottage_down")
 	if controls.movement.length_squared() > input.length_squared():

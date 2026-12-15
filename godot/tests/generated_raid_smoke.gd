@@ -49,9 +49,11 @@ func _run() -> void:
 		await _raised_kitchen_route(index)
 	await _controller_round_trip()
 	await _controller_disconnect()
+	if OS.has_feature("pc"):
+		await _pause_on_focus_loss()
 	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, and the pause menu.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, and the pause menu.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1204,6 +1206,37 @@ func _controller_disconnect() -> void:
 	Input.joy_connection_changed.emit(2, false)
 	_expect(not paused, "A controller disconnect leaves keyboard play uninterrupted.")
 	raid.set_physics_process(false)
+
+
+func _pause_on_focus_loss() -> void:
+	raid.show_layout(0)
+	raid.set_physics_process(true)
+	var menu := raid._pause_menu
+	var age := raid._age
+	raid._requested = "backpack"
+	root.focus_exited.emit()
+	_expect(paused and menu._resume.has_focus() and menu._detail.visible
+		and menu._detail.text.begins_with("Game window inactive."), "Switching away opens a focused pause menu.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age) and raid._requested.is_empty(),
+		"An unfocused raid freezes and clears pending interactions.")
+	root.focus_entered.emit()
+	_expect(paused, "Returning to the window leaves the raid paused.")
+	_menu_key(KEY_ENTER)
+	await physics_frame
+	await physics_frame
+	_expect(not paused and raid._age > age, "Resume continues the raid after focus returns.")
+	raid.set_physics_process(false)
+
+	root.close_requested.emit()
+	root.focus_exited.emit()
+	_expect(paused and menu._confirming, "Losing focus preserves the quit confirmation.")
+	_pause_key()
+	_pause_key()
+	raid.escaped = true
+	root.focus_exited.emit()
+	_expect(not paused, "Losing focus leaves the completed raid result visible.")
 
 
 func _pause_and_quit() -> void:
