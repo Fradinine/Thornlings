@@ -244,8 +244,7 @@ func _layout() -> void:
 	var top := bottom - count * (height + gap) + (gap if count > 0 else 0.0)
 	for index in _action_buttons.size():
 		var button := _action_buttons[index]
-		var label := _action_labels[index]
-		button.text = "%d   %s" % [index + 1, label] if input_mode == InputMode.KEYBOARD_MOUSE else label
+		button.text = _action_caption(index)
 		button.position = Vector2(left, top + index * (height + gap))
 		button.size = Vector2(width, height)
 		button.add_theme_font_size_override("font_size", 20 if touch else 16)
@@ -253,6 +252,11 @@ func _layout() -> void:
 	_action_rail = Rect2(left, rail_top, width, size.y - rail_top)
 	_message.position = Vector2(21, 91)
 	queue_redraw()
+
+
+func _action_caption(index: int) -> String:
+	var label := _action_labels[index]
+	return "%d   %s" % [index + 1, label] if input_mode == InputMode.KEYBOARD_MOUSE else label
 
 
 func _set_input_mode(mode: InputMode) -> void:

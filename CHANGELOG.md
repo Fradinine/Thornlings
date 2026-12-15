@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Open and close the backpack from a controller
+
+Press **Y / Triangle** to open the backpack. **B / Circle** cancels a pending move or closes the pack. The HUD shows the applicable shortcuts when a controller is in use.
+
+![Y or Triangle opens the backpack without changing the selected action](docs/changelog/godot-controller-open-backpack.jpg)
+
+![B or Circle cancels the spoon placement preview and returns to the open pack](docs/changelog/godot-controller-cancel-backpack-move.jpg)
+
+The Windows package passed simulated controller and keyboard checks, and the standalone EXE launched. All five packaged cottages loaded and all four Godot smoke suites passed. Physical-controller and Steam Input tests are pending.
+
 ## December 15, 2026 — Pause when switching away from the game
 
 Switch to another window or minimize Thornlings during a raid and the scout and human freeze in place. On return, select **Resume** to continue. A quit confirmation stays open if you were already looking at it.

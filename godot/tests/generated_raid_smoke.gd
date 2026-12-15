@@ -737,6 +737,14 @@ func _move_packed_loot() -> void:
 		"A touch cancel keeps the item in place without a clatter.")
 
 	await _press_action("move-packed-3")
+	_send_pad_button(JOY_BUTTON_B)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack_panel.visible and not raid._backpack_panel.move_preview.has_area()
+		and raid._backpack.placements[3] == original and is_zero_approx(raid._noise_notice),
+		"The controller back button cancels a move before closing the backpack.")
+
+	await _press_action("move-packed-3")
 	raid._guard_resting = false
 	raid._patrol_pause = 0.0
 	var guard_at := raid._guard.position
@@ -1123,8 +1131,22 @@ func _controller_round_trip() -> void:
 		return
 	if not _expect(await _press_with_controller("loot-1") and raid.carried == 1, "The controller picks up the spoon."):
 		return
-	_expect(await _press_with_controller("backpack") and raid._backpack_panel.visible, "The controller opens the backpack.")
-	_expect(await _press_with_controller("backpack") and not raid._backpack_panel.visible, "The controller closes the backpack.")
+	var backpack_button := raid.controls._action_ids.find("backpack")
+	if not _expect(backpack_button >= 0 and raid.controls._action_buttons[backpack_button].text.begins_with("Y / △"),
+		"The closed backpack shows the controller shortcut."):
+		return
+	_send_pad_button(JOY_BUTTON_Y)
+	await physics_frame
+	raid._physics_process(DT)
+	backpack_button = raid.controls._action_ids.find("backpack")
+	_expect(raid._backpack_panel.visible and backpack_button >= 0
+		and raid.controls._action_buttons[backpack_button].text.begins_with("B / ○"),
+		"Y opens the backpack and its contextual label shows B to close.")
+	_send_pad_button(JOY_BUTTON_B)
+	await physics_frame
+	raid._physics_process(DT)
+	_expect(not raid._backpack_panel.visible and raid.carried == 1 and is_zero_approx(raid._noise_notice),
+		"B closes the backpack without dropping the spoon.")
 	if not _expect(await _follow_path(exit, true), "The left stick returns to the green exit."):
 		return
 	if not _expect(await _press_with_controller("unload") and raid._secured_loot.has(1) and raid.carried == 0,

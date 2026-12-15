@@ -290,3 +290,9 @@ The generated raid smoke suite sends a stick event through the viewport and emit
 Route the native game's `Window.focus_exited` signal to the existing pause menu. Check minimized mode before advancing physics in a real desktop window. The Windows build can report `MODE_MINIMIZED` while still reporting focus, and the headless display driver can report minimized without a real window. Keeping Resume explicit preserves the existing quit confirmation and prevents a focus change from restarting play. [Godot Window focus signals and modes](https://docs.godotengine.org/en/stable/classes/class_window.html#signals)
 
 Verify by minimizing and restoring the Windows pack, then transferring focus to a second native window. The raid timer should freeze in both cases, stay frozen when focus returns, and advance only after Resume. The generated raid smoke suite also checks that the pending interaction is cleared and the quit confirmation survives focus loss.
+
+### 2026-12-15 · Controller shortcuts for the backpack
+
+Handle the controller buttons through the cottage HUD after the shared HUD has registered controller input. Send the same contextual action IDs used by the buttons, so the live raid still validates availability. Use the action caption for the relevant prompt. B cancels a pending placement first and closes the pack on the next press.
+
+In the generated raid smoke suite, open with Y and close with B during the controller's loot-to-exit route. Start a relocation and cancel with B, then verify that the item remains in the same cells and creates no noise. In the Windows package, check the prompts at handheld-size resolution and switch to keyboard input to verify that the shortcut captions clear.

@@ -51,6 +51,29 @@ class CottageControls extends RaidControls:
 			return
 		super._input(event)
 
+	func _action_caption(index: int) -> String:
+		var caption := super._action_caption(index)
+		if input_mode == InputMode.CONTROLLER:
+			match _action_ids[index]:
+				"backpack":
+					return ("B / ○   " if backpack_panel.visible else "Y / △   ") + caption
+				"cancel-pack-move":
+					return "B / ○   " + caption
+		return caption
+
+	func _gamepad_action(index: JoyButton) -> void:
+		var action: String
+		if index == JOY_BUTTON_Y:
+			action = "backpack"
+		elif index == JOY_BUTTON_B and backpack_panel.visible:
+			action = "cancel-pack-move" if backpack_panel.move_preview.has_area() else "backpack"
+		else:
+			super._gamepad_action(index)
+			return
+		if not backpack_panel.pointer_active() and _action_ids.has(action):
+			interact_requested.emit(action)
+			get_viewport().set_input_as_handled()
+
 	func _start_pickup_pointer(event: InputEvent) -> bool:
 		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return false
