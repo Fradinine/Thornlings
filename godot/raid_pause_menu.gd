@@ -6,6 +6,8 @@ signal quit_requested
 const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
 
+var save_checkpoint: Callable
+var checkpoint_saved := false
 var _heading: Label
 var _detail: Label
 var _resume: Button
@@ -85,19 +87,26 @@ func _back() -> void:
 
 
 func _confirm_quit() -> void:
-	if _confirming:
-		quit_requested.emit()
-	else:
+	if not _confirming:
 		_show_confirmation(true)
+		return
+	if save_checkpoint.is_valid() and not save_checkpoint.call():
+		_detail.text = "Could not save the checkpoint."
+		return
+	quit_requested.emit()
 
 
 func _show_confirmation(confirming: bool) -> void:
 	_confirming = confirming
 	_heading.text = "Quit the game?" if confirming else "Raid paused"
-	_detail.text = "Progress in this raid will be lost." if confirming else ""
+	if save_checkpoint.is_valid():
+		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
+	else:
+		_detail.text = "Progress since the checkpoint will be lost." if checkpoint_saved \
+			else "Progress in this raid will be lost."
 	_detail.visible = confirming
 	_resume.text = "Cancel" if confirming else "Resume"
-	_quit.text = "Quit to desktop"
+	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
 	if _display_mode != null:
 		_display_mode.visible = not confirming
 		_update_display_label()

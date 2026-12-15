@@ -260,3 +260,9 @@ Test by choosing a new cottage and scout, quitting, then launching from another 
 Run `tools/build-windows.ps1` with the matching Godot console executable and a new output path. It imports Godot assets, builds with the Windows x86_64 preset, and writes `GODOT_NOTICES.txt` using the engine's copyright and license metadata. Keep the EXE, PCK, and notices together when staging the release. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
 
 Verify from the output folder. Launch the standalone EXE, load the five cottage layouts from the PCK, and check that the notices name the exported engine version. Audit game assets separately before distribution.
+
+### 2026-12-15 · Save an in-progress raid at the exit
+
+Offer Save and quit at the green exit after the player secures loot and empties the backpack. Write a versioned `user://raid_checkpoint.cfg` with the same temporary-file replacement routine as other settings. Validate the map code, fixture indexes, and item positions before selecting a saved layout. Restore the cottage first, then apply saved item states and equipment use. Bump the save version if a layout's fixture item indexes change.
+
+To verify a package, unload at the exit, cancel once, then confirm Save and quit. Relaunch from a second install folder under the same profile. Check the secured count, dropped loot, and spent tools, then end the raid and relaunch again. The checkpoint should be gone and setup preferences should still apply. Use a separate test profile for invalid checkpoint data.

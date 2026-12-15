@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Save a raid at the green exit
+
+Unload your backpack at the green exit, open **Pause**, and confirm **Save and quit**. Relaunching returns your scout to the exit with secured loot, dropped items, and spent tools preserved. The human begins a fresh patrol.
+
+![Save and quit is ready after unloading one item at the exit](docs/changelog/godot-raid-save-confirmation.jpg)
+
+![A relaunch restores the same cottage and scout with one item secured and the powder spent](docs/changelog/godot-raid-checkpoint-restored.jpg)
+
+All four Godot smoke suites passed. A staged Windows pack check verified canceling, saving, restoring from another build folder, clearing the checkpoint after extraction, and ignoring invalid data. The standalone EXE launched cleanly. Physical-controller, Steam installation, and Steam Deck testing are pending.
+
 ## December 14, 2026 — Package the Windows preview with Godot notices
 
 The Windows build command now puts the executable, game data, and Godot license notices in one folder. Launch **Thornlings.exe** from that folder to play the cottage raid.
