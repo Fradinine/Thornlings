@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Remember the Windows window size
+
+Resize the window, then quit normally to keep that size for your next launch. You can also switch to fullscreen and return to the same window size. If the saved window is too large for the current display, Thornlings fits it to the available space.
+
+![The raid reopened in its saved 1100×660 window](docs/changelog/godot-restored-window-size.jpg)
+
+The standalone Windows EXE restored a 1100×660 client area. The package also passed a fullscreen round trip across launches, legacy and invalid preference checks, and a test with a window larger than the screen. All four Godot smoke suites passed. Steam Deck testing is pending.
+
 ## December 15, 2026 — Open and close the backpack from a controller
 
 Press **Y / Triangle** to open the backpack. **B / Circle** cancels a pending move or closes the pack. The HUD shows the applicable shortcuts when a controller is in use.

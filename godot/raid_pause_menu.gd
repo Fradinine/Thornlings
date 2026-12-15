@@ -17,6 +17,7 @@ var _previous_focus: Control
 var _confirming := false
 var _pause_notice := ""
 var _previous_window_mode := Window.MODE_WINDOWED
+var _windowed_size := Vector2i.ZERO
 
 
 func _ready() -> void:
@@ -51,7 +52,9 @@ func _ready() -> void:
 	_resume = _add_button(rows, _back)
 	if OS.has_feature("pc"):
 		_display_mode = _add_button(rows, _toggle_fullscreen)
-		get_window().size_changed.connect(_update_display_label)
+		# Read the size after the native window has settled on its new mode.
+		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
+		_remember_window_size()
 		_restore_display_preference()
 	_quit = _add_button(rows, _confirm_quit)
 	hide()
@@ -101,6 +104,7 @@ func _confirm_quit() -> void:
 	if save_checkpoint.is_valid() and not save_checkpoint.call():
 		_detail.text = "Could not save the checkpoint."
 		return
+	_save_display_preference()
 	quit_requested.emit()
 
 
@@ -135,6 +139,7 @@ func _toggle_fullscreen() -> void:
 func _set_fullscreen(enabled: bool) -> void:
 	var window := get_window()
 	if enabled:
+		_remember_window_size()
 		_previous_window_mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
 		window.mode = Window.MODE_FULLSCREEN
 	else:
@@ -148,16 +153,47 @@ func _restore_display_preference() -> void:
 	var config := ConfigFile.new()
 	if config.load(DISPLAY_PREFERENCES) != OK:
 		return
+	var saved_size: Variant = config.get_value("display", "windowed_size", Vector2i.ZERO)
+	if saved_size is Vector2i and saved_size.x > 0 and saved_size.y > 0:
+		_restore_windowed_size(saved_size)
 	var fullscreen: Variant = config.get_value("display", "fullscreen", false)
 	if fullscreen is bool and fullscreen:
 		_set_fullscreen(true)
 
 
-func _save_display_preference() -> void:
-	if DisplayServer.get_name() == "headless":
+func _restore_windowed_size(saved_size: Vector2i) -> void:
+	var window := get_window()
+	if window.mode != Window.MODE_WINDOWED:
 		return
+	var work_area := DisplayServer.screen_get_usable_rect(window.current_screen)
+	var border := (window.get_size_with_decorations() - window.size).max(Vector2i.ZERO)
+	var limit := work_area.size - border
+	if limit.x <= 0 or limit.y <= 0:
+		return
+	window.size = saved_size.min(limit)
+	var frame_position := window.get_position_with_decorations()
+	var last_position := (work_area.end - window.get_size_with_decorations()).max(work_area.position)
+	window.position += frame_position.clamp(work_area.position, last_position) - frame_position
+
+
+func _remember_window_size() -> void:
+	var window := get_window()
+	if window.mode == Window.MODE_WINDOWED and window.size.x > 0 and window.size.y > 0:
+		_windowed_size = window.size
+
+
+func _on_window_size_changed() -> void:
+	_remember_window_size()
+	_update_display_label()
+
+
+func _save_display_preference() -> void:
+	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless":
+		return
+	_remember_window_size()
 	var config := ConfigFile.new()
 	config.set_value("display", "fullscreen", _fullscreen())
+	config.set_value("display", "windowed_size", _windowed_size)
 	var error := UserConfig.save(config, DISPLAY_PREFERENCES)
 	if error != OK:
 		push_warning("Could not save the display preference: %s" % error_string(error))
