@@ -273,8 +273,11 @@ func _initial_layout_index() -> int:
 
 
 func _request_raid_restart(label: String, restart: Callable) -> void:
-	if _has_checkpoint:
-		_pause_menu.request_restart(label, restart)
+	var has_unsaved_loot := not escaped and not captured and (carried > 0 or not _secured_loot.is_empty())
+	if _has_checkpoint or has_unsaved_loot:
+		var detail := "Your saved checkpoint will be discarded." if _has_checkpoint \
+			else "You will lose the loot from this raid."
+		_pause_menu.request_restart(label, restart, detail)
 	else:
 		restart.call()
 

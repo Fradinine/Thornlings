@@ -20,6 +20,7 @@ var _previous_focus: Control
 var _confirming := false
 var _restart_action: Callable
 var _restart_label := ""
+var _restart_detail := ""
 var _pause_notice := ""
 var _previous_window_mode := Window.MODE_WINDOWED
 var _windowed_size := Vector2i.ZERO
@@ -97,11 +98,12 @@ func request_quit() -> void:
 		_show_confirmation(true)
 
 
-func request_restart(label: String, action: Callable) -> void:
+func request_restart(label: String, action: Callable, detail: String) -> void:
 	if visible:
 		return
 	open()
 	_restart_label = label
+	_restart_detail = detail
 	_restart_action = action
 	_show_confirmation(true)
 
@@ -151,7 +153,7 @@ func _show_confirmation(confirming: bool) -> void:
 	_heading.text = "Quit the game?" if confirming else "Raid paused"
 	if restarting:
 		_heading.text = _restart_label + "?"
-		_detail.text = "Your saved checkpoint will be discarded."
+		_detail.text = _restart_detail
 	elif not confirming:
 		_detail.text = _pause_notice
 	elif save_checkpoint.is_valid():

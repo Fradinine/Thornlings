@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Protect loot before the first save
+
+**Retry** and **New raid** now ask before discarding loot in an active raid, including loot already unloaded at the green exit. **Cancel** is selected first and returns you to the same raid. An early retry with an empty pack and no secured loot stays immediate.
+
+![New raid asks before discarding loot secured at the exit in 42-100](docs/changelog/godot-unsaved-loot-confirmation.jpg)
+
+The Windows package passed tests with carried loot in 682-100 and secured loot in 42-100. It also passed the saved-checkpoint flow, all five packaged cottage raids, and all four Godot smoke suites. Steam installation testing is pending.
+
 ## December 16, 2026 — Recover if a saved checkpoint blocks extraction
 
 If Windows blocks Thornlings from clearing a checkpoint, **End raid** pauses and explains the problem. Your secured loot stays in the current raid. Choose **Resume**, then **End raid** again once the file is available.

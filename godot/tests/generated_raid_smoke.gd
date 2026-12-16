@@ -576,7 +576,7 @@ func _visible_loot_pickup() -> void:
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.carried == 1 and not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0"),
 		"Picking up the item removes its sprite and action once.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid.loot_markers[0].mesh is QuadMesh,
 		"Retry restores the item with the same art.")
 
@@ -631,7 +631,7 @@ func _backpack_capacity() -> void:
 	raid.step(DT, Vector2.ZERO)
 	_expect(not raid._backpack_panel.visible, "Controller confirm closes the backpack.")
 
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid._backpack.used_cells() == 0 and not raid._backpack_panel.visible,
 		"Retry empties and closes the backpack.")
 
@@ -695,7 +695,7 @@ func _dropped_loot() -> void:
 			crossed = true
 			break
 	_expect(crossed and not raid.captured, "The human follows the clatter through the kitchen doorway.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid._loot_positions[1] == original and raid._heard_at == Vector2.INF,
 		"Retry puts the item back at its seeded location and clears the sound.")
 
@@ -777,7 +777,7 @@ func _move_packed_loot() -> void:
 	_expect(raid._backpack.placements.get(1) == Rect2i(3, 0, 1, 3) and raid.carried == 4,
 		"The spoon fits into the column freed up by moving the cloth.")
 	await _press_action("move-packed-3")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and not raid._backpack_panel.move_preview.has_area()
 		and raid._pack_move_options.is_empty(), "Retry clears an in-progress placement.")
 
@@ -839,7 +839,7 @@ func _pointer_repack() -> void:
 	pack.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_expect(not pack.pointer_active() and raid._backpack.placements[3] == Rect2i(0, 2, 2, 1),
 		"Focus loss cancels an active drag without moving the item.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and not pack.pointer_active(), "Retry clears the pack and drag state.")
 
 
@@ -1094,7 +1094,7 @@ func _raised_kitchen_route(index: int) -> void:
 		await physics_frame
 		raid.step(DT, chair.direction)
 	_expect(raid._climb.active, "The final climb starts before Retry.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(not raid._climb.active and raid.scout.position.is_equal_approx(raid._ground(raid.layout.exit)),
 		"Retry clears an active climb and places the scout at the exit.")
 	_expect(raid._loot_positions[SUGAR_INDEX].is_equal_approx(sugar) and raid._loot_in_world(SUGAR_INDEX),
@@ -1389,24 +1389,33 @@ func _pause_and_quit() -> void:
 	_check_restart_confirmation()
 
 
+func _confirm_unsaved_retry() -> void:
+	raid.controls.retry_requested.emit()
+	var menu := raid._pause_menu
+	_expect(paused and menu._resume.has_focus() and menu._detail.text == "You will lose the loot from this raid.",
+		"Retry warns about discarding the current loot and focuses Cancel.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+
+
 func _check_restart_confirmation() -> void:
 	var menu := raid._pause_menu
 	var attempts: Array[bool] = []
 	var restart := func() -> bool:
 		attempts.append(true)
 		return true
-	menu.request_restart("Start new raid", restart)
+	menu.request_restart("Start new raid", restart, "Your saved checkpoint will be discarded.")
 	_expect(paused and menu._resume.has_focus(), "Checkpoint restart defaults to Cancel.")
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(not paused and attempts.is_empty(), "Cancel returns to the raid without restarting.")
-	menu.request_restart("Retry raid", restart)
+	menu.request_restart("Retry raid", restart, "Your saved checkpoint will be discarded.")
 	if OS.has_feature("pc"):
 		root.close_requested.emit()
 		_expect(menu._heading.text == "Quit the game?" and menu._resume.has_focus() and attempts.is_empty(),
 			"A desktop close request replaces a restart confirmation without executing it.")
 		_send_pad_button(JOY_BUTTON_B)
 		_send_pad_button(JOY_BUTTON_B)
-		menu.request_restart("Retry raid", restart)
+		menu.request_restart("Retry raid", restart, "Your saved checkpoint will be discarded.")
 	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(not paused and attempts == [true], "Affirming a restart invokes it once and resumes play.")

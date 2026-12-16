@@ -356,3 +356,9 @@ Start an isolated Windows build at the green exit. Check the search objective wi
 Clear the checkpoint before marking the raid escaped. A failed clear leaves the scout at the exit with the secured loot intact. Use the pause menu for the failure notice and restore the End raid focus on Resume.
 
 In an isolated Windows profile, load a valid checkpoint at an eligible exit. Hold a read-only share on the file from a separate process and activate End raid. Check the notice, secured count, and checkpoint hash. Release the file, resume, and activate End raid again. Verify the escape result and relaunch using the same profile to check that the completed raid does not return.
+
+### 2026-12-16 · Protect loot before the first checkpoint
+
+Check for carried or secured loot before restarting a live raid. Reuse the existing restart confirmation with a message that describes what the player will lose. Keep Cancel focused by default. Keep the checkpoint-specific warning when a saved raid exists.
+
+Use separate tests for an empty raid, an active raid with carried loot, an active raid after unloading, and a saved checkpoint. Cancel should leave the scout in the same cottage with the same items. Confirm Retry and New raid to check that the chosen action resets the loot and selects the expected cottage.
