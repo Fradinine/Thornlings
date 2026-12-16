@@ -13,6 +13,7 @@ $engine = (Get-Item -LiteralPath $GodotExe).FullName
 $project = Join-Path (Split-Path -Parent $PSScriptRoot) 'godot'
 $noticesScript = Join-Path $PSScriptRoot 'godot-notices.gd'
 $checkScript = Join-Path $PSScriptRoot 'verify-release-pack.gd'
+$raidSmokeScript = Join-Path $project 'tests/generated_raid_smoke.gd'
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 
 if (Test-Path -LiteralPath $output) {
@@ -64,6 +65,15 @@ try {
     $checkReport
     if ($checkExitCode -ne 0 -or -not ($checkReport -match '^Verified release PCK:')) {
         throw "The exported pack did not pass verification."
+    }
+
+    # Mount the exported resources and run the test script externally.
+    $raidReport = & $engine --headless --main-pack $pack --script $raidSmokeScript --fixed-fps 60 --quit-after 32000 2>&1
+    $raidExitCode = $LASTEXITCODE
+    $raidReport
+    if ($raidExitCode -ne 0 -or -not ($raidReport -match '^Generated raids passed:') -or
+            ($raidReport -match '^\s*(SCRIPT )?ERROR:')) {
+        throw "The exported pack did not pass the generated raid smoke test."
     }
 } finally {
     Pop-Location

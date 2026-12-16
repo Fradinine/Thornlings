@@ -338,3 +338,9 @@ In an isolated Windows profile, load a valid checkpoint and compare its hash bef
 Use `window/stretch/aspect.pc="expand"` with the existing `canvas_items` stretch mode. The desktop viewport can grow to fit the window's aspect ratio. The shared HUD anchors to the viewport and the pause panel uses a center container. [Godot stretch settings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-display-window-stretch-aspect) · [Godot feature tags](https://docs.godotengine.org/en/stable/tutorials/export/feature_tags.html)
 
 Set a Windows pack to 1280×800 and compare the root texture dimensions to the window dimensions. Verify the scout and HUD are in view. Resize to 800×450, then check HUD bounds and open and close Pause with a controller at both sizes. A Windows test at a handheld resolution covers layout. Check Steam Deck inputs and Proton behavior on the device.
+
+### 2026-12-16 · Playtest the staged Windows pack
+
+After checking the entry scene and fixtures, run `godot/tests/generated_raid_smoke.gd` as an external script with `--main-pack`. Use the staging folder as the working directory so game resources come from the export. The same source suite verifies a loot-to-exit loop and controller controls against the shipped scenes. It stays outside the exported pack.
+
+Check the test's exit code and completion message, and treat Godot errors as failures even when the process exits successfully. A failed test leaves the package in staging. Verify the standalone executable with a separate launch. The headless run covers player actions through simulated input. Physical controls, Steam installation, and unaided player comprehension require playtests.

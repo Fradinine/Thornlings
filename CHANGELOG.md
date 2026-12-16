@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Play through the exported raid before finalizing a Windows build
+
+The Windows builder now runs the generated raid smoke suite against the exported game data. This checks that the scout can reach loot, unload at the exit, and finish a raid with controller input. The suite also checks pursuit, capture, and pause and quit actions.
+
+The new package passed the raid suite, loaded all five cottages, and launched as a standalone Windows game. A deliberate test error kept a second package in staging. All four source smoke suites passed. Physical input and Steam installation testing are pending.
+
 ## December 16, 2026 — Fill taller Windows displays
 
 The raid and HUD now use the full height of a 16:10 Windows window. The view keeps its proportions and the pause menu stays centered.
