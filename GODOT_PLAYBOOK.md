@@ -314,3 +314,9 @@ Check the file icon from the exported EXE and the window icon after launching it
 Keep the pause menu open when the checkpoint write fails and focus Retry save. Offer Quit without saving as a separate action after the failure. Leave the previous checkpoint in place. Cancel clears the failure choices so the next attempt uses the normal confirmation.
 
 For a Windows package test, create a checkpoint through Save and quit in an isolated profile. Open the file with a Windows read-only share from a separate process. Launch with that profile, change the raid state, and attempt Save and quit. Verify explicit quit leaves the checkpoint bytes unchanged. For the retry case, release the handle after the error appears, select Retry save, and verify that the file contains the updated raid state.
+
+### 2026-12-16 · Explain when a saved raid cannot load
+
+Distinguish a missing checkpoint from an existing file that fails to load or match the raid fixtures. Load the player's preferred cottage on failure. Open the existing pause menu after the scene is ready so physics waits for the player. Leave the checkpoint bytes available.
+
+Verify a missing file, a valid file, malformed content, and an unsupported version in separate Windows profiles. Use a preferred cottage different from the saved one so the fallback is observable. Check that keyboard and controller confirmation start the fresh raid, and compare the checkpoint hash before and after. A deliberately malformed `ConfigFile` can log a parser error even when the game handles the failure.

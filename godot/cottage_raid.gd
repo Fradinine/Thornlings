@@ -135,6 +135,7 @@ var _warning: MeshInstance3D
 var _appearance := 0
 var _starting_layout_code := ""
 var _startup_checkpoint: ConfigFile
+var _checkpoint_unavailable := false
 var _has_checkpoint := false
 var suspicion := 0.0
 var _last_seen := Vector2.INF
@@ -220,6 +221,8 @@ func _ready() -> void:
 	if _startup_checkpoint != null:
 		_restore_checkpoint()
 		_startup_checkpoint = null
+	elif _checkpoint_unavailable and not layout.is_empty():
+		_pause_menu.open("Could not restore your saved raid.\nA fresh raid is ready.")
 
 
 func _exit_tree() -> void:
@@ -255,13 +258,14 @@ func _restore_scout(scout_id: Variant) -> void:
 
 
 func _initial_layout_index() -> int:
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and FileAccess.file_exists(RAID_CHECKPOINT_PATH):
 		var config := ConfigFile.new()
 		if config.load(RAID_CHECKPOINT_PATH) == OK:
 			for index in _layouts.size():
 				if _checkpoint_matches(config, _layouts[index]):
 					_startup_checkpoint = config
 					return index
+		_checkpoint_unavailable = true
 	for index in _layouts.size():
 		if _layouts[index].code == _starting_layout_code:
 			return index

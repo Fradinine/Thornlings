@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Show when a saved raid cannot load
+
+If Thornlings finds a damaged or incompatible checkpoint, it pauses before the fresh raid begins. Choose **Resume** to play in your preferred cottage. The original checkpoint remains on disk.
+
+![The startup notice explains that the saved raid could not be restored and a fresh raid is ready](docs/changelog/godot-checkpoint-startup-notice.jpg)
+
+The Windows package passed missing, valid, corrupt, and unsupported-version checkpoint checks. Keyboard and simulated controller input could start the fresh raid, and both unusable files stayed byte for byte intact. The standalone game launched and all four Godot smoke suites passed. Steam installation testing is pending.
+
 ## December 15, 2026 — Recover when a checkpoint save fails
 
 If **Save and quit** cannot write your checkpoint, the raid stays paused with **Retry save** selected. You can cancel and return to the raid or choose **Quit without saving**. Any earlier checkpoint remains available.
