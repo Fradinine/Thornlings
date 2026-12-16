@@ -993,8 +993,10 @@ func _interact(requested: String) -> void:
 			"unload":
 				_unload_backpack()
 			"exit":
+				if not _clear_checkpoint():
+					_pause_menu.open("Could not clear your saved checkpoint.\nResume and choose End raid again.")
+					return
 				escaped = true
-				_clear_checkpoint()
 				controls.clear_touch()
 				_senses.silence_footsteps()
 			"drop-quilt":

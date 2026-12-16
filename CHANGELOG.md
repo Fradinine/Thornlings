@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Recover if a saved checkpoint blocks extraction
+
+If Windows blocks Thornlings from clearing a checkpoint, **End raid** pauses and explains the problem. Your secured loot stays in the current raid. Choose **Resume**, then **End raid** again once the file is available.
+
+![End raid paused at the green exit because the active checkpoint could not be cleared](docs/changelog/godot-extraction-checkpoint-recovery.jpg)
+
+The Windows build passed under a real file lock in cottages 682-100 and 42-100. Retrying finished the raid after unlocking, and relaunching started fresh. All five cottages and all four Godot smoke suites passed. Steam installation testing is pending.
+
 ## December 16, 2026 — Give a fresh raid a search objective
 
 A fresh raid starts with **Find something to steal**. After you pick up loot, the HUD points you back to the green exit. At the exit it prompts you to unload, then lets you decide whether to leave or go back for more.

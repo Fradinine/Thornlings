@@ -350,3 +350,9 @@ Check the test's exit code and completion message, and treat Godot errors as fai
 Keep the opening objective in the existing raid status message. A player carrying or banking loot gets the relevant exit instruction. Threat, climbing, and pack feedback can take priority. This lets the current objective follow the player's state while using the existing HUD.
 
 Start an isolated Windows build at the green exit. Check the search objective with an empty pack, then reach and take floor loot. Read the return objective, unload at the exit, and verify the offer to leave or return for more. Run the route in 682-100 and a second layout. Measure first pickup and first bank with unfamiliar players separately from automated checks.
+
+### 2026-12-16 · Keep the exit recoverable when a checkpoint cannot clear
+
+Clear the checkpoint before marking the raid escaped. A failed clear leaves the scout at the exit with the secured loot intact. Use the pause menu for the failure notice and restore the End raid focus on Resume.
+
+In an isolated Windows profile, load a valid checkpoint at an eligible exit. Hold a read-only share on the file from a separate process and activate End raid. Check the notice, secured count, and checkpoint hash. Release the file, resume, and activate End raid again. Verify the escape result and relaunch using the same profile to check that the completed raid does not return.
