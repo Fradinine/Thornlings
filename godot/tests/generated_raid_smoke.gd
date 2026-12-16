@@ -52,6 +52,7 @@ func _run() -> void:
 	if OS.has_feature("pc"):
 		await _pause_on_focus_loss()
 	_check_pause_stick()
+	await _check_held_movement_on_resume()
 	await _pause_and_quit()
 	if failures == 0:
 		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, analog pause navigation, and checkpoint failure choices.")
@@ -1308,6 +1309,26 @@ func _send_menu_stick(strength: float) -> void:
 	event.axis = JOY_AXIS_LEFT_Y
 	event.axis_value = strength
 	root.push_input(event, true)
+
+
+func _check_held_movement_on_resume() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	_send_pad_button(JOY_BUTTON_START)
+	_set_raid_stick(Vector2(0.0, 0.85))
+	_set_raid_stick(Vector2(0.0, -0.85))
+	_expect(raid._pause_menu._resume.has_focus(), "The stick navigates back to Resume.")
+	var start := raid.scout.position
+	_send_pad_button(JOY_BUTTON_A)
+	raid._physics_process(DT)
+	_expect(not paused and raid.scout.position.is_equal_approx(start), "A held stick cannot move the scout on Resume.")
+	_set_raid_stick(Vector2.ZERO)
+	raid._physics_process(DT)
+	_set_raid_stick(Vector2(0.0, -0.85))
+	raid._physics_process(DT)
+	_expect(not raid.scout.position.is_equal_approx(start), "A new tilt moves the scout after returning to neutral.")
+	_set_raid_stick(Vector2.ZERO)
 
 
 func _pause_and_quit() -> void:

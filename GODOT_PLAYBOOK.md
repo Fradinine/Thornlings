@@ -362,3 +362,9 @@ In an isolated Windows profile, load a valid checkpoint at an eligible exit. Hol
 Check for carried or secured loot before restarting a live raid. Reuse the existing restart confirmation with a message that describes what the player will lose. Keep Cancel focused by default. Keep the checkpoint-specific warning when a saved raid exists.
 
 Use separate tests for an empty raid, an active raid with carried loot, an active raid after unloading, and a saved checkpoint. Cancel should leave the scout in the same cottage with the same items. Confirm Retry and New raid to check that the chosen action resets the loot and selects the expected cottage.
+
+### 2026-12-16 · Release held movement after Pause
+
+Check the mapped movement actions when the pause menu closes. If any are held, let raid physics run and wait for the controls to return to neutral before moving the scout. Snapshot the state on the actual resume so a fresh press after an idle resume takes effect immediately.
+
+Send stick motion through the Godot input singleton so the movement action state updates as well as menu focus. Navigate away from Resume and back with the stick, then confirm while holding it. Check that the scout stays in the same place, center the stick, and verify a fresh tilt moves the scout. Repeat after returning from an idle pause with a fresh keyboard press.

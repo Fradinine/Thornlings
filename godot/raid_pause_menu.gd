@@ -1,6 +1,7 @@
 extends Control
 
 signal opened
+signal resumed
 signal quit_requested
 
 const UserConfig := preload("res://user_config.gd")
@@ -119,6 +120,7 @@ func _back() -> void:
 	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
 		_previous_focus.grab_focus()
 	_previous_focus = null
+	resumed.emit()
 
 
 func _confirm_action() -> void:

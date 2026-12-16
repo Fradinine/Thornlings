@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Keep the scout still when resuming with the stick held
+
+A stick tilt used to select **Resume** can no longer send the scout walking as soon as the menu closes. Release held movement controls to move again. If the controls are already idle, your next move works immediately.
+
+The 1280×800 Windows package passed simulated controller checks in 682-100 and 42-100 and a fresh keyboard movement check. The standalone executable launched, all five packaged raid checks passed, and all four Godot smoke suites passed. Physical-controller and Steam Input testing are pending.
+
 ## December 16, 2026 — Protect loot before the first save
 
 **Retry** and **New raid** now ask before discarding loot in an active raid, including loot already unloaded at the green exit. **Cancel** is selected first and returns you to the same raid. An early retry with an empty pack and no secured loot stays immediate.

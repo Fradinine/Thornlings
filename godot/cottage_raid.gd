@@ -112,6 +112,7 @@ var _senses: RaidSenses
 var _occlusion := KitchenSet.new()
 var _heading := Vector2.UP
 var _age := 0.0
+var _wait_for_movement_release := false
 var _loot_positions := PackedVector3Array()
 var _secured_loot: Dictionary[int, bool] = {}
 var _backpack := RaidBackpack.new()
@@ -196,6 +197,7 @@ func _ready() -> void:
 	controls.pause_requested.connect(_pause_menu.open)
 	controls.controller_disconnected.connect(func() -> void:
 		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
+	_pause_menu.resumed.connect(func() -> void: _wait_for_movement_release = _movement_held())
 	_pause_menu.quit_requested.connect(get_tree().quit)
 	if OS.has_feature("pc"):
 		_previous_auto_accept_quit = get_tree().auto_accept_quit
@@ -477,6 +479,11 @@ func _load_appearance() -> void:
 	controls.show_appearance(appearance[0])
 
 
+func _movement_held() -> bool:
+	return Input.is_action_pressed(&"cottage_left") or Input.is_action_pressed(&"cottage_right") \
+		or Input.is_action_pressed(&"cottage_up") or Input.is_action_pressed(&"cottage_down")
+
+
 func _physics_process(delta: float) -> void:
 	if layout.is_empty():
 		return
@@ -484,7 +491,11 @@ func _physics_process(delta: float) -> void:
 	if OS.has_feature("pc") and DisplayServer.get_name() != "headless" and get_window().mode == Window.MODE_MINIMIZED:
 		_pause_on_focus_loss()
 		return
-	var input := Input.get_vector(&"cottage_left", &"cottage_right", &"cottage_up", &"cottage_down")
+	var input := Vector2.ZERO
+	if _wait_for_movement_release:
+		_wait_for_movement_release = _movement_held()
+	if not _wait_for_movement_release:
+		input = Input.get_vector(&"cottage_left", &"cottage_right", &"cottage_up", &"cottage_down")
 	if controls.movement.length_squared() > input.length_squared():
 		input = controls.movement
 	var camera: Camera3D = $Camera3D
