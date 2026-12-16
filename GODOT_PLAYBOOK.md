@@ -344,3 +344,9 @@ Set a Windows pack to 1280×800 and compare the root texture dimensions to the w
 After checking the entry scene and fixtures, run `godot/tests/generated_raid_smoke.gd` as an external script with `--main-pack`. Use the staging folder as the working directory so game resources come from the export. The same source suite verifies a loot-to-exit loop and controller controls against the shipped scenes. It stays outside the exported pack.
 
 Check the test's exit code and completion message, and treat Godot errors as failures even when the process exits successfully. A failed test leaves the package in staging. Verify the standalone executable with a separate launch. The headless run covers player actions through simulated input. Physical controls, Steam installation, and unaided player comprehension require playtests.
+
+### 2026-12-16 · Check the first objective through extraction
+
+Keep the opening objective in the existing raid status message. A player carrying or banking loot gets the relevant exit instruction. Threat, climbing, and pack feedback can take priority. This lets the current objective follow the player's state while using the existing HUD.
+
+Start an isolated Windows build at the green exit. Check the search objective with an empty pack, then reach and take floor loot. Read the return objective, unload at the exit, and verify the offer to leave or return for more. Run the route in 682-100 and a second layout. Measure first pickup and first bank with unfamiliar players separately from automated checks.

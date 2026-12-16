@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Give a fresh raid a search objective
+
+A fresh raid starts with **Find something to steal**. After you pick up loot, the HUD points you back to the green exit. At the exit it prompts you to unload, then lets you decide whether to leave or go back for more.
+
+![The empty-handed scout starts with a search objective at the green exit](docs/changelog/godot-first-raid-objective.jpg)
+
+![After picking up loot in the kitchen, the objective points back to the green exit](docs/changelog/godot-return-with-loot-objective.jpg)
+
+The rendered Windows package passed the route in cottages 682-100 and 42-100. The packed smoke suite checked the full loop in all five cottages, and all four source suites passed. First-time player comprehension and timing still need a playtest.
+
 ## December 16, 2026 — Play through the exported raid before finalizing a Windows build
 
 The Windows builder now runs the generated raid smoke suite against the exported game data. This checks that the scout can reach loot, unload at the exit, and finish a raid with controller input. The suite also checks pursuit, capture, and pause and quit actions.

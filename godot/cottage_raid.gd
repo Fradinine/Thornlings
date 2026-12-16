@@ -1090,7 +1090,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))
 	controls.show_scout_position(camera.unproject_position(scout.position), not _hidden, "Hidden" if _hidden else "")
 	var secured := _secured_loot.size()
-	var message := "Bring loot to the green exit"
+	var message := "Find something to steal" if carried == 0 and secured == 0 else "Bring loot to the green exit"
 	if escaped:
 		message = "Escaped with 1 item" if secured == 1 else "Escaped with %d items" % secured
 	elif captured:

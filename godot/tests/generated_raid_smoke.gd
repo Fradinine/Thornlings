@@ -61,6 +61,8 @@ func _run() -> void:
 func _loot_and_extract() -> void:
 	var code: String = raid.layout.code
 	var exit := raid._ground(raid.layout.exit)
+	_expect(raid.controls._message.text == "Find something to steal",
+		"The empty raid starts with a search objective in " + code)
 	var item_index := -1
 	for index in raid._loot_positions.size():
 		var point := raid._loot_positions[index]
@@ -80,9 +82,13 @@ func _loot_and_extract() -> void:
 	if not _expect(await _follow_path(exit), "Scout must return to the exit in " + code):
 		return
 	_expect(not raid.controls._action_ids.has("exit"), "End raid waits for unloading in " + code)
+	_expect(raid.controls._message.text == "Unload here to free space in the backpack",
+		"The return to the exit prompts the player to unload in " + code)
 	await _press_action("unload")
 	_expect(not raid.escaped and not raid.captured and raid.carried == 0
 		and raid._secured_loot.has(item_index), "Unloading keeps the raid live in " + code)
+	_expect(raid.controls._message.text == "Loot secured · return for more or end the raid",
+		"After unloading, the player can leave or look for more loot in " + code)
 	await _press_action("exit")
 	_expect(raid.escaped and not raid.captured and raid.controls._message.text == "Escaped with 1 item",
 		"Scout must extract with secured loot in " + code)
@@ -980,6 +986,8 @@ func _repeat_exit_unload() -> void:
 	await physics_frame
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.carried == 1 and raid._secured_loot.is_empty(), "A queued unload still needs a nearby exit.")
+	_expect(raid.controls._message.text == "Bring loot to the green exit",
+		"With loot in the pack, the objective guides the scout back to the exit.")
 	raid.scout.position = exit
 	raid._update_view(1.0, false, DT)
 	await _press_action("backpack")
