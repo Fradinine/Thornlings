@@ -5,6 +5,8 @@ signal quit_requested
 
 const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
+const STICK_MOVE_THRESHOLD := 0.55
+const STICK_RESET_THRESHOLD := 0.25
 
 var save_checkpoint: Callable
 var checkpoint_saved := false
@@ -19,10 +21,12 @@ var _confirming := false
 var _pause_notice := ""
 var _previous_window_mode := Window.MODE_WINDOWED
 var _windowed_size := Vector2i.ZERO
+var _stick_directions: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_on_controller_connection_changed)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0.05, 0.07, 0.05, 0.68)
@@ -225,6 +229,34 @@ func _menu_buttons() -> Array[Button]:
 	return buttons
 
 
+func _move_focus(direction: int) -> void:
+	var buttons := _menu_buttons()
+	var focused := buttons.find(get_viewport().gui_get_focus_owner())
+	var next := posmod(focused + direction, buttons.size()) if focused >= 0 else 0
+	buttons[next].grab_focus()
+
+
+func _on_controller_connection_changed(device: int, _connected: bool) -> void:
+	_stick_directions.erase(device)
+
+
+func _handle_stick(event: InputEventJoypadMotion) -> void:
+	if visible:
+		get_viewport().set_input_as_handled()
+	var strength := absf(event.axis_value)
+	if strength <= STICK_RESET_THRESHOLD:
+		_stick_directions.erase(event.device)
+		return
+	if strength < STICK_MOVE_THRESHOLD:
+		return
+	var direction := 1 if event.axis_value > 0.0 else -1
+	if _stick_directions.get(event.device, 0) == direction:
+		return
+	_stick_directions[event.device] = direction
+	if visible:
+		_move_focus(direction)
+
+
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
@@ -235,6 +267,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			open()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
+		_handle_stick(event)
 	elif event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_START and not visible:
 			open()
@@ -243,11 +277,7 @@ func _input(event: InputEvent) -> void:
 				JOY_BUTTON_START, JOY_BUTTON_B:
 					_back()
 				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
-					var buttons := _menu_buttons()
-					var focused := buttons.find(get_viewport().gui_get_focus_owner())
-					var move := 1 if event.button_index == JOY_BUTTON_DPAD_DOWN else -1
-					var next := posmod(focused + move, buttons.size()) if focused >= 0 else 0
-					buttons[next].grab_focus()
+					_move_focus(1 if event.button_index == JOY_BUTTON_DPAD_DOWN else -1)
 				JOY_BUTTON_A:
 					var buttons := _menu_buttons()
 					var focused := buttons.find(get_viewport().gui_get_focus_owner())

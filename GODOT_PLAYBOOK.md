@@ -320,3 +320,9 @@ For a Windows package test, create a checkpoint through Save and quit in an isol
 Distinguish a missing checkpoint from an existing file that fails to load or match the raid fixtures. Load the player's preferred cottage on failure. Open the existing pause menu after the scene is ready so physics waits for the player. Leave the checkpoint bytes available.
 
 Verify a missing file, a valid file, malformed content, and an unsupported version in separate Windows profiles. Use a preferred cottage different from the saved one so the fallback is observable. Check that keyboard and controller confirmation start the fresh raid, and compare the checkpoint hash before and after. A deliberately malformed `ConfigFile` can log a parser error even when the game handles the failure.
+
+### 2026-12-16 · Navigate pause menus with an analog stick
+
+Track the vertical left-stick direction per controller while the menu is open and during gameplay. Use separate thresholds for moving focus and returning to neutral. A held stick then produces one move and retains the opening focus when a menu appears. The same focus function handles the D-pad.
+
+Verify with a small tilt, a full tilt, and a held tilt that briefly weakens. Open Pause and then the quit confirmation with the stick still held. Resume and Cancel should keep focus on entry. After releasing and tilting again, verify the stick can reach Quit and that confirming still requires a button press.

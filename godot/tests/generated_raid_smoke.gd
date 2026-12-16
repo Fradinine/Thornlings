@@ -51,9 +51,10 @@ func _run() -> void:
 	await _controller_disconnect()
 	if OS.has_feature("pc"):
 		await _pause_on_focus_loss()
+	_check_pause_stick()
 	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, the pause menu, and checkpoint failure choices.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, analog pause navigation, and checkpoint failure choices.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1259,6 +1260,46 @@ func _pause_on_focus_loss() -> void:
 	raid.escaped = true
 	root.focus_exited.emit()
 	_expect(not paused, "Losing focus leaves the completed raid result visible.")
+
+
+func _check_pause_stick() -> void:
+	raid.show_layout(0)
+	var menu := raid._pause_menu
+	_send_menu_stick(0.8)
+	_send_pad_button(JOY_BUTTON_START, 4)
+	_send_menu_stick(0.9)
+	_expect(paused and menu._resume.has_focus(), "A stick held while opening Pause leaves Resume focused.")
+	_send_menu_stick(0.0)
+	_send_menu_stick(0.30)
+	_expect(menu._resume.has_focus(), "A small stick movement does not change focus.")
+
+	_send_menu_stick(0.8)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus(), "The left stick reaches the display setting.")
+		_send_menu_stick(0.4)
+		_send_menu_stick(0.95)
+		_expect(menu._display_mode.has_focus(), "Holding the stick does not scroll through more choices.")
+		_send_menu_stick(0.0)
+		_send_menu_stick(0.8)
+	_expect(menu._quit.has_focus() and not menu._confirming, "A new stick tilt highlights Quit.")
+	_send_pad_button(JOY_BUTTON_A, 4)
+	_send_menu_stick(0.95)
+	_expect(menu._confirming and menu._resume.has_focus(), "A held tilt cannot skip Cancel in the confirmation.")
+	_send_menu_stick(0.0)
+	_send_menu_stick(0.8)
+	_expect(menu._quit.has_focus(), "A fresh tilt reaches the confirmation button.")
+	_send_menu_stick(0.0)
+	_send_pad_button(JOY_BUTTON_B, 4)
+	_send_pad_button(JOY_BUTTON_B, 4)
+	_expect(not paused, "Controller B returns to the raid from the confirmation.")
+
+
+func _send_menu_stick(strength: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 4
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = strength
+	root.push_input(event, true)
 
 
 func _pause_and_quit() -> void:

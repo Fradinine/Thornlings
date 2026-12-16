@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Use the left stick in pause menus
+
+Tilt the left stick up or down to select a Pause or Quit option, then press **A / Cross** to choose it. Return the stick to center between moves in the same direction. If the stick is held while opening a menu, the initial choice stays focused.
+
+The Windows package passed simulated stick navigation and confirmed quit at 1280×800. All five cottages loaded and all four Godot smoke suites passed. Physical-controller and Steam Input testing are pending.
+
 ## December 16, 2026 — Show when a saved raid cannot load
 
 If Thornlings finds a damaged or incompatible checkpoint, it pauses before the fresh raid begins. Choose **Resume** to play in your preferred cottage. The original checkpoint remains on disk.
