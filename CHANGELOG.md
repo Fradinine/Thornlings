@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Confirm before discarding a saved raid
+
+With a saved checkpoint active, **Retry** and **New raid** ask before discarding it. **Cancel** returns to the current raid. Confirming **Retry** restarts the same cottage, while confirming **New raid** opens a different one.
+
+![New raid waits for confirmation, with Cancel selected and the current raid visible behind the prompt](docs/changelog/godot-saved-raid-restart-confirmation.jpg)
+
+The Windows package passed keyboard and simulated controller checks for cancel, confirm, and window close while the prompt was open. A locked checkpoint stayed intact and the raid could continue. All five cottages loaded and all four Godot smoke suites passed. Steam installation testing is pending.
+
 ## December 16, 2026 — Use the left stick in pause menus
 
 Tilt the left stick up or down to select a Pause or Quit option, then press **A / Cross** to choose it. Return the stick to center between moves in the same direction. If the stick is held while opening a menu, the initial choice stays focused.

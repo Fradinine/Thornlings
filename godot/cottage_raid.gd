@@ -209,8 +209,8 @@ func _ready() -> void:
 		_released_pickup = -1
 		_pause_menu.checkpoint_saved = _has_checkpoint
 		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable())
-	controls.retry_requested.connect(_retry_raid)
-	controls.new_raid_requested.connect(_new_raid)
+	controls.retry_requested.connect(_request_raid_restart.bind("Retry raid", _retry_raid))
+	controls.new_raid_requested.connect(_request_raid_restart.bind("Start new raid", _new_raid))
 	controls.interact_requested.connect(func(id: String) -> void: _requested = id)
 	controls.appearance_requested.connect(func() -> void:
 		_appearance = (_appearance + 1) % Characters.SCOUTS.size()
@@ -272,15 +272,26 @@ func _initial_layout_index() -> int:
 	return super._initial_layout_index()
 
 
-func _retry_raid() -> void:
-	_clear_checkpoint()
+func _request_raid_restart(label: String, restart: Callable) -> void:
+	if _has_checkpoint:
+		_pause_menu.request_restart(label, restart)
+	else:
+		restart.call()
+
+
+func _retry_raid() -> bool:
+	if not _clear_checkpoint():
+		return false
 	show_layout(_map_picker.selected)
+	return true
 
 
-func _new_raid() -> void:
-	_clear_checkpoint()
+func _new_raid() -> bool:
+	if not _clear_checkpoint():
+		return false
 	_roll_layout()
 	_save_raid_setup()
+	return true
 
 
 func _save_raid_setup() -> void:
@@ -362,14 +373,15 @@ func _restore_checkpoint() -> void:
 	_update_view(1.0, false, 0.0)
 
 
-func _clear_checkpoint() -> void:
+func _clear_checkpoint() -> bool:
 	if not _has_checkpoint:
-		return
+		return true
 	var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(RAID_CHECKPOINT_PATH))
 	if error != OK and FileAccess.file_exists(RAID_CHECKPOINT_PATH):
 		push_warning("Could not clear the raid checkpoint: %s" % error_string(error))
-		return
+		return false
 	_has_checkpoint = false
+	return true
 
 
 func show_layout(index: int) -> void:

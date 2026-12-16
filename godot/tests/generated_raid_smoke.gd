@@ -1378,6 +1378,30 @@ func _pause_and_quit() -> void:
 	_send_pad_button(JOY_BUTTON_B)
 	_send_pad_button(JOY_BUTTON_B)
 	_check_failed_save(requested)
+	_check_restart_confirmation()
+
+
+func _check_restart_confirmation() -> void:
+	var menu := raid._pause_menu
+	var attempts: Array[bool] = []
+	var restart := func() -> bool:
+		attempts.append(true)
+		return true
+	menu.request_restart("Start new raid", restart)
+	_expect(paused and menu._resume.has_focus(), "Checkpoint restart defaults to Cancel.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and attempts.is_empty(), "Cancel returns to the raid without restarting.")
+	menu.request_restart("Retry raid", restart)
+	if OS.has_feature("pc"):
+		root.close_requested.emit()
+		_expect(menu._heading.text == "Quit the game?" and menu._resume.has_focus() and attempts.is_empty(),
+			"A desktop close request replaces a restart confirmation without executing it.")
+		_send_pad_button(JOY_BUTTON_B)
+		_send_pad_button(JOY_BUTTON_B)
+		menu.request_restart("Retry raid", restart)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and attempts == [true], "Affirming a restart invokes it once and resumes play.")
 
 
 func _check_failed_save(requested: Array[bool]) -> void:

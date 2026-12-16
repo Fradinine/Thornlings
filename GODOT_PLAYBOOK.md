@@ -326,3 +326,9 @@ Verify a missing file, a valid file, malformed content, and an unsupported versi
 Track the vertical left-stick direction per controller while the menu is open and during gameplay. Use separate thresholds for moving focus and returning to neutral. A held stick then produces one move and retains the opening focus when a menu appears. The same focus function handles the D-pad.
 
 Verify with a small tilt, a full tilt, and a held tilt that briefly weakens. Open Pause and then the quit confirmation with the stick still held. Resume and Cancel should keep focus on entry. After releasing and tilting again, verify the stick can reach Quit and that confirming still requires a button press.
+
+### 2026-12-16 · Confirm restarting a raid that has a checkpoint
+
+Use the existing pause menu for a checkpoint discard confirmation. Focus Cancel and restore the previous HUD focus when returning to the raid. Keep the current raid intact if deleting the checkpoint fails. A desktop close request should replace the restart prompt with quit confirmation and perform neither action until the player confirms.
+
+In an isolated Windows profile, load a valid checkpoint and compare its hash before and after Cancel. Confirm Retry and New raid in separate profiles. Verify that Retry retains the cottage, New raid changes it, and both clear the checkpoint only after confirmation. Hold an external read share on the file to check the failed deletion path.

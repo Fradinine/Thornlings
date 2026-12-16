@@ -18,6 +18,8 @@ var _quit: Button
 var _quit_without_saving: Button
 var _previous_focus: Control
 var _confirming := false
+var _restart_action: Callable
+var _restart_label := ""
 var _pause_notice := ""
 var _previous_window_mode := Window.MODE_WINDOWED
 var _windowed_size := Vector2i.ZERO
@@ -61,7 +63,7 @@ func _ready() -> void:
 		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
 		_remember_window_size()
 		_restore_display_preference()
-	_quit = _add_button(rows, _confirm_quit)
+	_quit = _add_button(rows, _confirm_action)
 	_quit_without_saving = _add_button(rows, _quit_game)
 	_quit_without_saving.text = "Quit without saving"
 	_quit_without_saving.hide()
@@ -90,12 +92,24 @@ func open(notice := "") -> void:
 
 func request_quit() -> void:
 	open()
-	if not _confirming:
+	if not _confirming or _restart_action.is_valid():
+		_restart_action = Callable()
 		_show_confirmation(true)
 
 
+func request_restart(label: String, action: Callable) -> void:
+	if visible:
+		return
+	open()
+	_restart_label = label
+	_restart_action = action
+	_show_confirmation(true)
+
+
 func _back() -> void:
-	if _confirming:
+	if _restart_action.is_valid():
+		_show_confirmation(false)
+	elif _confirming:
 		_show_confirmation(false)
 		return
 	hide()
@@ -105,9 +119,15 @@ func _back() -> void:
 	_previous_focus = null
 
 
-func _confirm_quit() -> void:
+func _confirm_action() -> void:
 	if not _confirming:
 		_show_confirmation(true)
+		return
+	if _restart_action.is_valid():
+		if _restart_action.call():
+			_back()
+		else:
+			_detail.text = "Could not clear your saved checkpoint.\nTry again or cancel."
 		return
 	if save_checkpoint.is_valid() and not save_checkpoint.call():
 		_detail.text = "Could not save the checkpoint.\nQuitting will discard your unsaved progress."
@@ -125,8 +145,14 @@ func _quit_game() -> void:
 
 func _show_confirmation(confirming: bool) -> void:
 	_confirming = confirming
-	_heading.text = "Quit the game?" if confirming else "Raid paused"
 	if not confirming:
+		_restart_action = Callable()
+	var restarting := _restart_action.is_valid()
+	_heading.text = "Quit the game?" if confirming else "Raid paused"
+	if restarting:
+		_heading.text = _restart_label + "?"
+		_detail.text = "Your saved checkpoint will be discarded."
+	elif not confirming:
 		_detail.text = _pause_notice
 	elif save_checkpoint.is_valid():
 		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
@@ -136,6 +162,8 @@ func _show_confirmation(confirming: bool) -> void:
 	_detail.visible = not _detail.text.is_empty()
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
+	if restarting:
+		_quit.text = _restart_label
 	_quit_without_saving.hide()
 	if _display_mode != null:
 		_display_mode.visible = not confirming
