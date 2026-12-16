@@ -332,3 +332,9 @@ Verify with a small tilt, a full tilt, and a held tilt that briefly weakens. Ope
 Use the existing pause menu for a checkpoint discard confirmation. Focus Cancel and restore the previous HUD focus when returning to the raid. Keep the current raid intact if deleting the checkpoint fails. A desktop close request should replace the restart prompt with quit confirmation and perform neither action until the player confirms.
 
 In an isolated Windows profile, load a valid checkpoint and compare its hash before and after Cancel. Confirm Retry and New raid in separate profiles. Verify that Retry retains the cottage, New raid changes it, and both clear the checkpoint only after confirmation. Hold an external read share on the file to check the failed deletion path.
+
+### 2026-12-16 · Fill a 16:10 desktop display
+
+Use `window/stretch/aspect.pc="expand"` with the existing `canvas_items` stretch mode. The desktop viewport can grow to fit the window's aspect ratio. The shared HUD anchors to the viewport and the pause panel uses a center container. [Godot stretch settings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-display-window-stretch-aspect) · [Godot feature tags](https://docs.godotengine.org/en/stable/tutorials/export/feature_tags.html)
+
+Set a Windows pack to 1280×800 and compare the root texture dimensions to the window dimensions. Verify the scout and HUD are in view. Resize to 800×450, then check HUD bounds and open and close Pause with a controller at both sizes. A Windows test at a handheld resolution covers layout. Check Steam Deck inputs and Proton behavior on the device.

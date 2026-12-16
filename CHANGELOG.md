@@ -2,6 +2,16 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Fill taller Windows displays
+
+The raid and HUD now use the full height of a 16:10 Windows window. The view keeps its proportions and the pause menu stays centered.
+
+![The raid uses the full 1280×800 frame](docs/changelog/godot-raid-1280x800.jpg)
+
+![The pause menu stays centered in the taller window](docs/changelog/godot-pause-1280x800.jpg)
+
+Verified the rendered frame, HUD bounds, and controller pause and resume at 1280×800 and after resizing to 800×450. The standalone Windows executable launched, all five cottages loaded, and all four source smoke suites passed. Steam Deck and Proton testing are pending.
+
 ## December 16, 2026 — Confirm before discarding a saved raid
 
 With a saved checkpoint active, **Retry** and **New raid** ask before discarding it. **Cancel** returns to the current raid. Confirming **Retry** restarts the same cottage, while confirming **New raid** opens a different one.
