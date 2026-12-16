@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Recover when a checkpoint save fails
+
+If **Save and quit** cannot write your checkpoint, the raid stays paused with **Retry save** selected. You can cancel and return to the raid or choose **Quit without saving**. Any earlier checkpoint remains available.
+
+![After a locked file prevents saving, the quit confirmation focuses Retry save](docs/changelog/godot-checkpoint-save-recovery.jpg)
+
+Verified with a locked checkpoint file in an isolated Windows profile. Quitting without saving preserved the previous file byte for byte, and retrying after release saved the updated raid. All four Godot smoke suites passed. Steam installation testing is pending.
+
 ## December 15, 2026 — Give the Windows preview a Thornlings icon
 
 The Windows executable and game window now show the goggled scout. Windows file details list the product as **Thornlings**. The preview uses `0.0.0.0` until a release version is assigned.

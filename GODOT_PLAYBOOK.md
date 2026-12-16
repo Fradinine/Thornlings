@@ -308,3 +308,9 @@ Test with an isolated profile. Resize, confirm quit, relaunch from a second fold
 The project icon is a 112×112 crop of the goggled scout’s first frame, at pixel position (57, 15) in `godot/art/characters/goggled.png`. Extract the crop with Godot's `Image.get_region()` to preserve alpha. Set it as the project icon and enable resource modification in the Windows preset. Godot 4.7.2 builds the executable icon from the PNG and uses the project version for the Windows version fields. [Godot project icon](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-application-config-icon) · [Godot Windows export properties](https://docs.godotengine.org/en/stable/classes/class_editorexportplatformwindows.html)
 
 Check the file icon from the exported EXE and the window icon after launching it. File icons can be extracted with `System.Drawing.Icon.ExtractAssociatedIcon()`. Inspect the running window's native icon with `WM_GETICON`. The Windows build command checks the executable's product name and file description before moving the package out of staging.
+
+### 2026-12-15 · Recover from a checkpoint write failure
+
+Keep the pause menu open when the checkpoint write fails and focus Retry save. Offer Quit without saving as a separate action after the failure. Leave the previous checkpoint in place. Cancel clears the failure choices so the next attempt uses the normal confirmation.
+
+For a Windows package test, create a checkpoint through Save and quit in an isolated profile. Open the file with a Windows read-only share from a separate process. Launch with that profile, change the raid state, and attempt Save and quit. Verify explicit quit leaves the checkpoint bytes unchanged. For the retry case, release the handle after the error appears, select Retry save, and verify that the file contains the updated raid state.

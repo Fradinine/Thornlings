@@ -13,6 +13,7 @@ var _detail: Label
 var _resume: Button
 var _display_mode: Button
 var _quit: Button
+var _quit_without_saving: Button
 var _previous_focus: Control
 var _confirming := false
 var _pause_notice := ""
@@ -57,6 +58,9 @@ func _ready() -> void:
 		_remember_window_size()
 		_restore_display_preference()
 	_quit = _add_button(rows, _confirm_quit)
+	_quit_without_saving = _add_button(rows, _quit_game)
+	_quit_without_saving.text = "Quit without saving"
+	_quit_without_saving.hide()
 	hide()
 
 
@@ -102,8 +106,15 @@ func _confirm_quit() -> void:
 		_show_confirmation(true)
 		return
 	if save_checkpoint.is_valid() and not save_checkpoint.call():
-		_detail.text = "Could not save the checkpoint."
+		_detail.text = "Could not save the checkpoint.\nQuitting will discard your unsaved progress."
+		_quit.text = "Retry save"
+		_quit_without_saving.show()
+		_quit.grab_focus()
 		return
+	_quit_game()
+
+
+func _quit_game() -> void:
 	_save_display_preference()
 	quit_requested.emit()
 
@@ -121,6 +132,7 @@ func _show_confirmation(confirming: bool) -> void:
 	_detail.visible = not _detail.text.is_empty()
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
+	_quit_without_saving.hide()
 	if _display_mode != null:
 		_display_mode.visible = not confirming
 		_update_display_label()
@@ -208,6 +220,8 @@ func _menu_buttons() -> Array[Button]:
 	if _display_mode != null and _display_mode.visible:
 		buttons.append(_display_mode)
 	buttons.append(_quit)
+	if _quit_without_saving.visible:
+		buttons.append(_quit_without_saving)
 	return buttons
 
 

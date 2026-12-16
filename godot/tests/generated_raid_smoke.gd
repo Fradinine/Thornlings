@@ -53,7 +53,7 @@ func _run() -> void:
 		await _pause_on_focus_loss()
 	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, and the pause menu.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, the pause menu, and checkpoint failure choices.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1334,6 +1334,35 @@ func _pause_and_quit() -> void:
 	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested == [true], "The confirmed Quit button requests a clean process exit.")
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+	_check_failed_save(requested)
+
+
+func _check_failed_save(requested: Array[bool]) -> void:
+	var menu := raid._pause_menu
+	var save_results: Array[bool] = [false, true, false]
+	menu.open()
+	menu.save_checkpoint = func() -> bool: return save_results.pop_front()
+	menu.request_quit()
+	_expect(not menu._quit_without_saving.visible, "The normal save confirmation offers Save and quit.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(paused and requested.size() == 1 and menu._quit.has_focus()
+		and menu._quit.text == "Retry save" and menu._quit_without_saving.visible,
+		"A failed save keeps the game open and focuses Retry save.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == 2, "A successful retry requests a normal quit.")
+
+	_send_pad_button(JOY_BUTTON_B)
+	_expect(paused and not menu._quit_without_saving.visible, "Cancel clears the save failure choices.")
+	menu.request_quit()
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_expect(menu._quit_without_saving.has_focus(), "A controller can reach Quit without saving after a failure.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == 3 and save_results.is_empty(), "Quit without saving exits without another save attempt.")
 	_send_pad_button(JOY_BUTTON_B)
 	_send_pad_button(JOY_BUTTON_B)
 
