@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 15, 2026 — Give the Windows preview a Thornlings icon
+
+The Windows executable and game window now show the goggled scout. Windows file details list the product as **Thornlings**. The preview uses `0.0.0.0` until a release version is assigned.
+
+![Goggled scout icon extracted from the running Windows game window](docs/changelog/godot-windows-scout-icon.png)
+
+Verified the file icon, running window icon, and file details on Windows. The standalone game launched, all five packaged cottages loaded, and all four Godot smoke suites passed. Steam installation is pending.
+
 ## December 15, 2026 — Remember the Windows window size
 
 Resize the window, then quit normally to keep that size for your next launch. You can also switch to fullscreen and return to the same window size. If the saved window is too large for the current display, Thornlings fits it to the available space.

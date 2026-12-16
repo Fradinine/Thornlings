@@ -52,6 +52,11 @@ foreach ($name in $artifactNames) {
     }
 }
 
+$metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($executable)
+if ($metadata.ProductName -cne 'Thornlings' -or $metadata.FileDescription -cne 'Thornlings') {
+    throw "The Windows executable is missing its Thornlings product name or file description."
+}
+
 Push-Location -LiteralPath $staging
 try {
     $checkReport = & $engine --headless --main-pack $pack --script $checkScript --quit-after 1200
