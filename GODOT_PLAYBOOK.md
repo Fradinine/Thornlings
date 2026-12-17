@@ -368,3 +368,9 @@ Use separate tests for an empty raid, an active raid with carried loot, an activ
 Check the mapped movement actions when the pause menu closes. If any are held, let raid physics run and wait for the controls to return to neutral before moving the scout. Snapshot the state on the actual resume so a fresh press after an idle resume takes effect immediately.
 
 Send stick motion through the Godot input singleton so the movement action state updates as well as menu focus. Navigate away from Resume and back with the stick, then confirm while holding it. Check that the scout stays in the same place, center the stick, and verify a fresh tilt moves the scout. Repeat after returning from an idle pause with a fresh keyboard press.
+
+### 2026-12-16 · Use a keyboard shortcut for the existing display switch
+
+Handle F11 in the desktop pause menu's always-processing input handler so it works during play and Pause. Ignore key repeat. Route the shortcut through the same fullscreen toggle and save routine as the menu button.
+
+Verify a fresh press and a repeated press at the native window. Test entering fullscreen during a raid, restoring it on launch, and leaving fullscreen while a pause button has focus. Check both the saved mode and original client dimensions. A standalone launch from a folder with spaces also verifies that the PCK loads beside the executable.

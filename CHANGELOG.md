@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Switch fullscreen with F11
+
+Press **F11** during a raid or in Pause to switch display modes. Thornlings remembers the selected mode and returns to your previous window size when leaving fullscreen.
+
+The Windows package passed the shortcut, key repeat, menu focus, and relaunch checks. The standalone executable accepted a native F11 key message from a folder with spaces in its path. All five packaged cottages and all four Godot smoke suites passed. Steam installation testing is pending.
+
 ## December 16, 2026 — Keep the scout still when resuming with the stick held
 
 A stick tilt used to select **Resume** can no longer send the scout walking as soon as the menu closes. Release held movement controls to move again. If the controls are already idle, your next move works immediately.

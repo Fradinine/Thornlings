@@ -61,6 +61,7 @@ func _ready() -> void:
 	_resume = _add_button(rows, _back)
 	if OS.has_feature("pc"):
 		_display_mode = _add_button(rows, _toggle_fullscreen)
+		_display_mode.tooltip_text = "Press F11 to switch display modes"
 		# Read the size after the native window has settled on its new mode.
 		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
 		_remember_window_size()
@@ -298,6 +299,10 @@ func _input(event: InputEvent) -> void:
 			_back()
 		else:
 			open()
+		get_viewport().set_input_as_handled()
+	elif _display_mode != null and event is InputEventKey and event.pressed and not event.echo \
+			and (event.physical_keycode == KEY_F11 or event.keycode == KEY_F11):
+		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		_handle_stick(event)
