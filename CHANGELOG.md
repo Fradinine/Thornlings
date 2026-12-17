@@ -2,6 +2,10 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 17, 2026 — Keep Windows build checks out of player profiles
+
+The Windows build now gives its headless checks a temporary player profile. A clean build preserved an existing checkpoint, raid setup, display and audio settings, and the startup log in a simulated player profile. The package passed all five raid checks and standalone startup. All four Godot smoke suites passed. A forced verification failure restored the caller’s Windows app data path and kept the build in staging. Steam installation testing remains pending.
+
 ## December 17, 2026 — Check Windows startup before finishing the build
 
 Each Windows build now launches the exported game and checks that it reaches the cottage before creating the final release folder. If startup fails, the package stays in staging with a log path for troubleshooting.

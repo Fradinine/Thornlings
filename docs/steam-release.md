@@ -12,7 +12,7 @@ The [Windows packaging command](../tools/build-windows.ps1) imports the project,
 
 The build command stages files beside the requested output folder. It checks the Windows executable's product metadata, then runs the [pack verifier](../tools/verify-release-pack.gd) and the packaged raid suite across all five cottages. The [standalone launch test](../tools/test-windows-launch.ps1) opens the exported executable from a separate folder with a fresh profile and checks that it reaches the cottage. The final output folder appears after these checks pass. Run the build in a Windows session that can start the game renderer.
 
-On failure, the console reports the staging folder and, if startup reached the launch test, its log path. The final folder has no partially verified build. To recheck startup for an existing package, run `./tools/test-windows-launch.ps1 -PackageDirectory <folder>`.
+The headless package checks use temporary Windows app data. On failure, the console reports the staging folder and, if startup reached the launch test, its log path. The final folder has no partially verified build. To recheck startup for an existing package, run `./tools/test-windows-launch.ps1 -PackageDirectory <folder>`.
 
 ## Before the first Steam upload
 

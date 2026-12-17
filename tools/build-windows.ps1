@@ -40,26 +40,34 @@ if ($LASTEXITCODE -ne 0) {
     throw "Windows release export failed with exit code $LASTEXITCODE."
 }
 
-& $engine --headless --path $project --script $noticesScript -- $notices
-if ($LASTEXITCODE -ne 0) {
-    throw "Writing the Godot notices failed with exit code $LASTEXITCODE."
-}
-
 $artifactNames = 'Thornlings.exe', 'Thornlings.pck', 'GODOT_NOTICES.txt'
-foreach ($name in $artifactNames) {
-    $artifact = Get-Item -LiteralPath (Join-Path $staging $name)
-    if ($artifact.Length -le 0) {
-        throw "The package contains an empty $name."
-    }
-}
+$testAppData = Join-Path ([IO.Path]::GetTempPath()) ('Thornlings pack checks ' + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($testAppData) | Out-Null
+Write-Host "Using temporary Windows app data for package checks: $testAppData"
 
-$metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($executable)
-if ($metadata.ProductName -cne 'Thornlings' -or $metadata.FileDescription -cne 'Thornlings') {
-    throw "The Windows executable is missing its Thornlings product name or file description."
-}
-
+$playerAppData = $env:APPDATA
 Push-Location -LiteralPath $staging
 try {
+    # Godot resolves user:// under APPDATA on Windows.
+    $env:APPDATA = $testAppData
+
+    & $engine --headless --path $project --script $noticesScript -- $notices
+    if ($LASTEXITCODE -ne 0) {
+        throw "Writing the Godot notices failed with exit code $LASTEXITCODE."
+    }
+
+    foreach ($name in $artifactNames) {
+        $artifact = Get-Item -LiteralPath (Join-Path $staging $name)
+        if ($artifact.Length -le 0) {
+            throw "The package contains an empty $name."
+        }
+    }
+
+    $metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($executable)
+    if ($metadata.ProductName -cne 'Thornlings' -or $metadata.FileDescription -cne 'Thornlings') {
+        throw "The Windows executable is missing its Thornlings product name or file description."
+    }
+
     $checkReport = & $engine --headless --main-pack $pack --script $checkScript --quit-after 1200
     $checkExitCode = $LASTEXITCODE
     $checkReport
@@ -76,6 +84,7 @@ try {
         throw "The exported pack did not pass the generated raid smoke test."
     }
 } finally {
+    $env:APPDATA = $playerAppData
     Pop-Location
 }
 
