@@ -10,9 +10,9 @@ Use the Godot editor version and matching export templates used by the project. 
 
 The [Windows packaging command](../tools/build-windows.ps1) imports the project, exports `Thornlings.exe` and `Thornlings.pck`, and writes `GODOT_NOTICES.txt` from the build engine's license metadata. It leaves existing build folders alone. Keep all three files together and launch the EXE to start the generated cottage. The preset includes the JSON maps and excludes smoke-test scripts. [Godot export documentation](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html) · [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
 
-The build command stages files beside the requested output folder. It checks that the executable's product name and file description say Thornlings, then opens the exported PCK with the [pack verifier](../tools/verify-release-pack.gd) and checks the entry scene and the patrol and loot art in each bundled cottage. The requested output folder appears after the pack passes. On failure, the console shows the staging folder to inspect.
+The build command stages files beside the requested output folder. It checks the Windows executable's product metadata, then runs the [pack verifier](../tools/verify-release-pack.gd) and the packaged raid suite across all five cottages. The [standalone launch test](../tools/test-windows-launch.ps1) opens the exported executable from a separate folder with a fresh profile and checks that it reaches the cottage. The final output folder appears after these checks pass. Run the build in a Windows session that can start the game renderer.
 
-The verified package launched from a separate folder with the Windows renderer. The PCK check loaded all five cottages, and a test package missing its maps stayed in staging. All four Godot smoke suites passed from source.
+On failure, the console reports the staging folder and, if startup reached the launch test, its log path. The final folder has no partially verified build. To recheck startup for an existing package, run `./tools/test-windows-launch.ps1 -PackageDirectory <folder>`.
 
 ## Before the first Steam upload
 

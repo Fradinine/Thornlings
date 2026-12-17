@@ -79,6 +79,9 @@ try {
     Pop-Location
 }
 
+# Exercise the real release executable before exposing the final package.
+& (Join-Path $PSScriptRoot 'test-windows-launch.ps1') -PackageDirectory $staging
+
 $stagePath = (Resolve-Path -LiteralPath $staging).ProviderPath
 if ((Split-Path -Parent $stagePath) -ne $parent -or (Test-Path -LiteralPath $output)) {
     throw "The verified staging folder cannot be moved to $output."

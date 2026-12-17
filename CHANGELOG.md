@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 17, 2026 — Check Windows startup before finishing the build
+
+Each Windows build now launches the exported game and checks that it reaches the cottage before creating the final release folder. If startup fails, the package stays in staging with a log path for troubleshooting.
+
+The new Windows build passed the standalone launch and all five packaged raids. All four Godot smoke suites passed. A test package that passed the packaged raid checks and then opened the wrong scene stayed in staging. Steam installation and Steam Deck hardware testing remain pending.
+
 ## December 17, 2026 — Verify the standalone Windows launch
 
 The release check opens the packaged Windows game from a folder with spaces and verifies that it reaches the cottage in a fresh player profile. It saves the startup log for troubleshooting.
