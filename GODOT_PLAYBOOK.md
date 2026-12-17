@@ -380,3 +380,15 @@ Verify a fresh press and a repeated press at the native window. Test entering fu
 Use the Master audio bus for the game's mute control. Keep footstep indicators independent of the bus so players can still see the guard's direction. Store the preference in `user://audio.cfg` with the existing settings writer and restore it when the pause menu is created. [Godot AudioServer mute](https://docs.godotengine.org/en/stable/classes/class_audioserver.html#class-audioserver-method-set-bus-mute)
 
 In an isolated profile, mute with controller input, start a fresh process, and unmute with the keyboard. Start again to verify both saved states. While muted, move the guard within hearing range outside the view and check for the footstep indicator. A Dummy audio driver run verifies the game's bus state and HUD. Check audible output on hardware separately.
+
+### 2026-12-17 · Verify the standalone Windows executable
+
+After building the package, run this from the repository root with the actual Windows output folder.
+
+```powershell
+.\tools\test-windows-launch.ps1 -PackageDirectory 'C:\path\to\Thornlings-Windows'
+```
+
+The check copies the package to a temporary folder with spaces. A local `override.cfg` sets a unique profile for the test. Launch the exported executable with verbose logging and a frame limit. The script checks the exit code, Godot errors, and the cottage scene load in `launch.log`. It reports the log path and removes the copied game files on success. On failure, inspect the reported temporary directory. [Godot command-line options](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)
+
+Run the existing packaged raid smoke test as part of the build to exercise gameplay. The standalone launch check uses the Dummy audio driver. Verify audio output and Steam Input on hardware during Steam installation testing.

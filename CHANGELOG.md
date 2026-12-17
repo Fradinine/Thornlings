@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 17, 2026 — Verify the standalone Windows launch
+
+The release check opens the packaged Windows game from a folder with spaces and verifies that it reaches the cottage in a fresh player profile. It saves the startup log for troubleshooting.
+
+The current build passed the standalone launch check, all five packaged raid checks, and all four Godot smoke suites. The launch check rejected a package with missing game data and a test package that opened a different scene. Steam installation and Steam Deck hardware testing remain pending.
+
 ## December 16, 2026 — Mute game sound from Pause
 
 Choose **Mute sound** or **Unmute sound** in Pause. Thornlings remembers the choice across launches. The HUD still shows directional footstep cues when game sound is muted.
