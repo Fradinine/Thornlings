@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 16, 2026 — Mute game sound from Pause
+
+Choose **Mute sound** or **Unmute sound** in Pause. Thornlings remembers the choice across launches. The HUD still shows directional footstep cues when game sound is muted.
+
+![The pause menu shows the Unmute sound action after muting the game](docs/changelog/godot-pause-audio-setting.jpg)
+
+The Windows package verified controller mute, keyboard unmute, both settings across relaunches, and a visible footstep cue while muted. The standalone executable launched, all five packaged raid checks passed, and all four Godot smoke suites passed. Listening on physical output and Steam installation testing remain pending.
+
 ## December 16, 2026 — Switch fullscreen with F11
 
 Press **F11** during a raid or in Pause to switch display modes. Thornlings remembers the selected mode and returns to your previous window size when leaving fullscreen.

@@ -374,3 +374,9 @@ Send stick motion through the Godot input singleton so the movement action state
 Handle F11 in the desktop pause menu's always-processing input handler so it works during play and Pause. Ignore key repeat. Route the shortcut through the same fullscreen toggle and save routine as the menu button.
 
 Verify a fresh press and a repeated press at the native window. Test entering fullscreen during a raid, restoring it on launch, and leaving fullscreen while a pause button has focus. Check both the saved mode and original client dimensions. A standalone launch from a folder with spaces also verifies that the PCK loads beside the executable.
+
+### 2026-12-16 · Remember the game mute setting
+
+Use the Master audio bus for the game's mute control. Keep footstep indicators independent of the bus so players can still see the guard's direction. Store the preference in `user://audio.cfg` with the existing settings writer and restore it when the pause menu is created. [Godot AudioServer mute](https://docs.godotengine.org/en/stable/classes/class_audioserver.html#class-audioserver-method-set-bus-mute)
+
+In an isolated profile, mute with controller input, start a fresh process, and unmute with the keyboard. Start again to verify both saved states. While muted, move the guard within hearing range outside the view and check for the footstep indicator. A Dummy audio driver run verifies the game's bus state and HUD. Check audible output on hardware separately.

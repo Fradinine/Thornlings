@@ -6,6 +6,8 @@ signal quit_requested
 
 const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
+const AUDIO_PREFERENCES := "user://audio.cfg"
+const MASTER_BUS := 0
 const STICK_MOVE_THRESHOLD := 0.55
 const STICK_RESET_THRESHOLD := 0.25
 
@@ -15,6 +17,7 @@ var _heading: Label
 var _detail: Label
 var _resume: Button
 var _display_mode: Button
+var _audio_mute: Button
 var _quit: Button
 var _quit_without_saving: Button
 var _previous_focus: Control
@@ -66,6 +69,9 @@ func _ready() -> void:
 		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
 		_remember_window_size()
 		_restore_display_preference()
+	_audio_mute = _add_button(rows, _toggle_audio_mute)
+	_restore_audio_preference()
+	_update_audio_label()
 	_quit = _add_button(rows, _confirm_action)
 	_quit_without_saving = _add_button(rows, _quit_game)
 	_quit_without_saving.text = "Quit without saving"
@@ -170,6 +176,7 @@ func _show_confirmation(confirming: bool) -> void:
 	if restarting:
 		_quit.text = _restart_label
 	_quit_without_saving.hide()
+	_audio_mute.visible = not confirming
 	if _display_mode != null:
 		_display_mode.visible = not confirming
 		_update_display_label()
@@ -252,10 +259,39 @@ func _update_display_label() -> void:
 	_display_mode.text = "Return to windowed" if _fullscreen() else "Enter fullscreen"
 
 
+func _restore_audio_preference() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	if config.load(AUDIO_PREFERENCES) == OK:
+		var muted: Variant = config.get_value("audio", "muted", false)
+		if muted is bool:
+			AudioServer.set_bus_mute(MASTER_BUS, muted)
+
+
+func _toggle_audio_mute() -> void:
+	var muted := not AudioServer.is_bus_mute(MASTER_BUS)
+	AudioServer.set_bus_mute(MASTER_BUS, muted)
+	_update_audio_label()
+	if DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	config.set_value("audio", "muted", muted)
+	var error := UserConfig.save(config, AUDIO_PREFERENCES)
+	if error != OK:
+		push_warning("Could not save the audio preference: %s" % error_string(error))
+
+
+func _update_audio_label() -> void:
+	_audio_mute.text = "Unmute sound" if AudioServer.is_bus_mute(MASTER_BUS) else "Mute sound"
+
+
 func _menu_buttons() -> Array[Button]:
 	var buttons: Array[Button] = [_resume]
 	if _display_mode != null and _display_mode.visible:
 		buttons.append(_display_mode)
+	if _audio_mute.visible:
+		buttons.append(_audio_mute)
 	buttons.append(_quit)
 	if _quit_without_saving.visible:
 		buttons.append(_quit_without_saving)
