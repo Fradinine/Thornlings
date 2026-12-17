@@ -210,7 +210,8 @@ func _ready() -> void:
 		_requested = ""
 		_released_pickup = -1
 		_pause_menu.checkpoint_saved = _has_checkpoint
-		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable())
+		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable()
+		_pause_menu.clear_checkpoint_on_quit = _clear_checkpoint if captured and _has_checkpoint else Callable())
 	controls.retry_requested.connect(_request_raid_restart.bind("Retry raid", _retry_raid))
 	controls.new_raid_requested.connect(_request_raid_restart.bind("Start new raid", _new_raid))
 	controls.interact_requested.connect(func(id: String) -> void: _requested = id)
@@ -733,8 +734,9 @@ func _update_guard(delta: float) -> void:
 				_scout_daze = GuardAttack.DAZE_DURATION
 		elif in_ring and _near(_guard.position, GuardAttack.GRAB_REACH):
 			captured = true
-			_clear_checkpoint()
 			controls.clear_touch()
+			if not _clear_checkpoint():
+				_pause_menu.open("Caught by the human.\nCould not clear the saved checkpoint.")
 	_guard.pose(_guard_heading, _attack.animation(), _attack.time, $Camera3D, _attack.frame())
 	if _attack.time >= _attack.duration():
 		_attack.clear()

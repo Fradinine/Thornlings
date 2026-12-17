@@ -12,6 +12,7 @@ const STICK_MOVE_THRESHOLD := 0.55
 const STICK_RESET_THRESHOLD := 0.25
 
 var save_checkpoint: Callable
+var clear_checkpoint_on_quit: Callable
 var checkpoint_saved := false
 var _heading: Label
 var _detail: Label
@@ -140,13 +141,23 @@ func _confirm_action() -> void:
 		else:
 			_detail.text = "Could not clear your saved checkpoint.\nTry again or cancel."
 		return
+	if clear_checkpoint_on_quit.is_valid() and not clear_checkpoint_on_quit.call():
+		_show_quit_failure("Could not clear the checkpoint.\nThe saved raid may return next time.",
+			"Retry clearing checkpoint", "Quit anyway")
+		return
 	if save_checkpoint.is_valid() and not save_checkpoint.call():
-		_detail.text = "Could not save the checkpoint.\nQuitting will discard your unsaved progress."
-		_quit.text = "Retry save"
-		_quit_without_saving.show()
-		_quit.grab_focus()
+		_show_quit_failure("Could not save the checkpoint.\nQuitting will discard your unsaved progress.",
+			"Retry save", "Quit without saving")
 		return
 	_quit_game()
+
+
+func _show_quit_failure(detail: String, retry_label: String, quit_label: String) -> void:
+	_detail.text = detail
+	_quit.text = retry_label
+	_quit_without_saving.text = quit_label
+	_quit_without_saving.show()
+	_quit.grab_focus()
 
 
 func _quit_game() -> void:
@@ -165,6 +176,8 @@ func _show_confirmation(confirming: bool) -> void:
 		_detail.text = _restart_detail
 	elif not confirming:
 		_detail.text = _pause_notice
+	elif clear_checkpoint_on_quit.is_valid():
+		_detail.text = "Clear the captured raid's checkpoint\nbefore quitting."
 	elif save_checkpoint.is_valid():
 		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
 	else:
@@ -175,6 +188,8 @@ func _show_confirmation(confirming: bool) -> void:
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
 	if restarting:
 		_quit.text = _restart_label
+	elif confirming and clear_checkpoint_on_quit.is_valid():
+		_quit.text = "Clear checkpoint and quit"
 	_quit_without_saving.hide()
 	_audio_mute.visible = not confirming
 	if _display_mode != null:

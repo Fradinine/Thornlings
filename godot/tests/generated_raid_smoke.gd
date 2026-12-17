@@ -1421,6 +1421,7 @@ func _pause_and_quit() -> void:
 	_send_pad_button(JOY_BUTTON_B)
 	_send_pad_button(JOY_BUTTON_B)
 	_check_failed_save(requested)
+	_check_failed_capture_clear(requested)
 	_check_restart_confirmation()
 
 
@@ -1480,6 +1481,34 @@ func _check_failed_save(requested: Array[bool]) -> void:
 	_expect(menu._quit_without_saving.has_focus(), "A controller can reach Quit without saving after a failure.")
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested.size() == 3 and save_results.is_empty(), "Quit without saving exits without another save attempt.")
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+
+
+func _check_failed_capture_clear(requested: Array[bool]) -> void:
+	var menu := raid._pause_menu
+	var initial_quits := requested.size()
+	var clear_results: Array[bool] = [false, true, false]
+	menu.open()
+	menu.clear_checkpoint_on_quit = func() -> bool: return clear_results.pop_front()
+	menu.request_quit()
+	_expect(menu._resume.has_focus() and menu._quit.text == "Clear checkpoint and quit",
+		"Quitting a captured raid asks to clear its pending checkpoint.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(paused and requested.size() == initial_quits and menu._quit.has_focus()
+		and menu._quit.text == "Retry clearing checkpoint" and menu._quit_without_saving.text == "Quit anyway"
+		and menu._detail.text.contains("may return"), "A failed clear explains the stale save and focuses Retry.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == initial_quits + 1, "A successful clear can quit.")
+	_send_pad_button(JOY_BUTTON_B)
+	menu.request_quit()
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == initial_quits + 2 and clear_results.is_empty(),
+		"Choosing Quit anyway exits without attempting another clear.")
 	_send_pad_button(JOY_BUTTON_B)
 	_send_pad_button(JOY_BUTTON_B)
 

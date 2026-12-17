@@ -398,3 +398,9 @@ The Windows builder runs the packaged raid suite and this standalone launch chec
 Windows Godot uses `APPDATA` to resolve `user://`. Set a fresh process-level `APPDATA` around the package checks and restore it in `finally`. Keep the original value during editor import and export so Godot can find the installed templates. The standalone release test uses its own temporary profile. The builder prints the location of the temporary data and leaves it available for troubleshooting. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
 
 To verify the isolation, create a pretend Windows app data directory with the matching Windows export templates. Populate its Thornlings profile with a checkpoint, display, audio, and raid setup files, plus a startup log. Compare their hashes and the profile’s file list before and after the build. Confirm a new Godot log appeared in the temporary profile. Force the pack verifier to fail in a disposable checkout and check that the builder restores the original process environment and retains staging.
+
+### 2026-12-17 · Recover from a locked checkpoint after capture
+
+Keep capture terminal even if its checkpoint cannot be removed. Pause with an explanation and retry clearing on confirmed quit. A failed retry keeps the quit menu open and focused on Retry. Offer Quit anyway alongside the warning that the saved raid may return.
+
+In an isolated profile, save a checkpoint at the exit, relaunch and hold the checkpoint open in another process with read sharing only. In 682-100, let a human grab end the raid. Use the desktop close request to open confirmation, check Cancel initially has focus, and confirm with a controller input. Check the warning and confirm the file hash is unchanged. Release the lock and retry, then launch again to verify a fresh raid. In a separate locked run, choose Quit anyway and verify the original checkpoint is still present.

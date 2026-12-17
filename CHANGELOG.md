@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 17, 2026 — Recover from a locked checkpoint after capture
+
+Getting caught still ends the raid. If the game cannot clear the checkpoint, it pauses to explain. On quit, you can retry clearing the checkpoint or choose **Quit anyway** after seeing that the saved raid may return next time.
+
+![The quit confirmation warns that the captured raid may return and focuses Retry clearing checkpoint](docs/changelog/godot-capture-checkpoint-recovery.jpg)
+
+In the Windows package, a real file lock reproduced the failure in cottage 682-100. Retrying after unlocking cleared the checkpoint and the next launch started fresh. The separate Quit anyway test preserved the checkpoint. An ordinary capture cleared its checkpoint directly. All five packaged raids, all four Godot test suites, and standalone startup passed. Physical-controller and Steam installation testing remain pending.
+
 ## December 17, 2026 — Keep Windows build checks out of player profiles
 
 The Windows build now gives its headless checks a temporary player profile. A clean build preserved an existing checkpoint, raid setup, display and audio settings, and the startup log in a simulated player profile. The package passed all five raid checks and standalone startup. All four Godot smoke suites passed. A forced verification failure restored the caller’s Windows app data path and kept the build in staging. Steam installation testing remains pending.
