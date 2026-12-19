@@ -84,3 +84,13 @@ The [guard attack timings](godot/guard_attack.gd) lock a ground target at windup
 In Godot 4.7.2 Compatibility, the grayscale filter samples the opaque scene. Use the [camera fade shader](godot/camera_fade.gdshader) to discard pixels from foreground scenery in that pass, so both the faded object and the scene behind it receive the vision grade. The fade uses the visual mesh bounds and parallel orthographic rays across the projected sprite. This keeps the fade independent of the full-height wall colliders and the gameplay sight checks. Cache transforms after furnishing, and refresh them if scenery starts moving. [Godot screen-reading shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html)
 
 Test beneath the tabletop, then above it. The fade should reveal the scout underneath and restore the tabletop when the scout stands on it. Run a rendered check for the dither and grayscale together. Headless checks verify the material transition, sight blocking, and which awareness labels can appear.
+
+### 2026-12-09 · Contextual environmental knockout
+
+Use one eligibility check for the quilt button and action execution. Recompute it after movement and guard updates because the guard can leave the drop zone while an input is queued. For a fresh kitchen raid, follow the floor south of the chair to the brass loop beside the table, face the quilt, and wait for **Drop quilt**. The kitchen smoke test also exercises the guard crossing the boundary, the scout viewing it from above, and retry.
+
+In the Godot implementation, the quilt briefly suspends guard sight, hearing, movement, and attacks. Keep the remaining knockout time separate from whether the quilt was used so patrol can resume while the quilt stays on the floor. Test with the usual raid camera and grayscale filter, since a headless pass cannot show whether the standing and fallen poses are readable.
+
+### 2026-12-09 · Guard reaction timing
+
+Drive the quilt's descent, the painted guard's tilt, and his rise from the physics knockout timer. This keeps the get-up pose aligned with when sight and movement return. The guard's sight target moves lower as he falls. Refresh the quilt pieces' cached camera-occlusion transforms after posing them so they can still fade as they pass in front of the scout.
