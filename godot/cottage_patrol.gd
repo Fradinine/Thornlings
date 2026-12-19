@@ -8,11 +8,15 @@ const GUARD_CLEARANCE := 0.18
 var points := PackedVector2Array()
 var stops := PackedInt32Array()
 var _grid := AStarGrid2D.new()
+var _rooms: Array[Rect2] = []
 
 
 func build(layout: Dictionary, kitchen: CottageKitchen) -> bool:
 	points.clear()
 	stops.clear()
+	_rooms.clear()
+	for room: Dictionary in layout.rooms:
+		_rooms.append(Rect2(room.x, room.y, room.w, room.h))
 	var obstacles: Array[Rect2] = []
 	for solid: Array in layout.solids:
 		var size := Vector2(solid[2], solid[3])
@@ -64,7 +68,49 @@ func build(layout: Dictionary, kitchen: CottageKitchen) -> bool:
 	return points.size() > 1
 
 
-func _nearest_open_cell(point: Vector2) -> Vector2i:
+func route_between(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var start := _nearest_open_cell(from, true)
+	var goal := _nearest_open_cell(to, true)
+	if not _grid.region.has_point(start) or not _grid.region.has_point(goal):
+		return PackedVector2Array()
+	return _grid.get_point_path(start, goal)
+
+
+func is_open_point(point: Vector2) -> bool:
+	var cell := Vector2i((point / CELL_SIZE).floor())
+	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell)
+
+
+func open_point_in(area: Rect2, preferred: Vector2, avoid: PackedVector2Array) -> Vector2:
+	var closest := Vector2.INF
+	var best_distance := INF
+	for x in _grid.region.size.x:
+		for z in _grid.region.size.y:
+			var cell := Vector2i(x, z)
+			if _grid.is_point_solid(cell):
+				continue
+			var point := _grid.get_point_position(cell)
+			var distance := point.distance_squared_to(preferred)
+			if distance >= best_distance or not area.has_point(point):
+				continue
+			var clear := true
+			for reserved in avoid:
+				if point.distance_squared_to(reserved) < 0.48 * 0.48:
+					clear = false
+					break
+			if clear:
+				closest = point
+				best_distance = distance
+	return closest
+
+
+func _nearest_open_cell(point: Vector2, keep_room := false) -> Vector2i:
+	var bounds := Rect2()
+	if keep_room:
+		for room in _rooms:
+			if room.has_point(point):
+				bounds = room
+				break
 	var best := INF
 	var closest := Vector2i(-1, -1)
 	for x in _grid.region.size.x:
@@ -72,7 +118,10 @@ func _nearest_open_cell(point: Vector2) -> Vector2i:
 			var cell := Vector2i(x, z)
 			if _grid.is_point_solid(cell):
 				continue
-			var distance := point.distance_squared_to(_grid.get_point_position(cell))
+			var center := _grid.get_point_position(cell)
+			if bounds.has_area() and not bounds.has_point(center):
+				continue
+			var distance := point.distance_squared_to(center)
 			if distance < best:
 				closest = cell
 				best = distance

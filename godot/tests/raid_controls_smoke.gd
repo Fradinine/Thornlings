@@ -13,6 +13,15 @@ func _check_controls() -> void:
 	var hud := RaidControls.new()
 	root.add_child(hud)
 	await process_frame
+	var viewport := Rect2(Vector2.ZERO, hud.size)
+	_expect(hud._controls_hint.visible and viewport.encloses(hud._controls_hint.get_rect()),
+		"Keyboard help fits on screen before any actions appear.")
+	hud.show_footsteps(Vector2(hud.size.x * 0.5, 25), true)
+	var footstep_center := hud._footsteps.get_rect().get_center()
+	hud.show_guard_awareness(footstep_center + Vector2(-32, 28), "Spotted")
+	_expect(hud._footsteps.visible and hud._guard_awareness.visible and
+		not hud._footsteps.get_rect().intersects(hud._guard_awareness.get_rect()),
+		"Footstep and pursuit captions are legible together.")
 	var received: Array[String] = []
 	hud.interact_requested.connect(func(id: String) -> void: received.append(id))
 	var actions: Array[Dictionary] = [

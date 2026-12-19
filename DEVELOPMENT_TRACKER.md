@@ -48,15 +48,27 @@ Handoffs: https://github.com/Fradinine/Thornlings/blob/main/COLLABORATION.md
 
 ◐ T08 | Vision, hearing, suspicion and chase — implemented; fairness and occlusion audit pending
 
+☐ T07/T08 follow-up | Guard bedtime in Godot — Walk to a bed in a generated bedroom, sleep quietly, and wake to investigate nearby noise.
+
 ◐ T09 | Loot and inventory — automatic pickup and count implemented; inventory system pending
 
 ◐ T10 | Hiding and escape — woven baskets implemented in the cottage playtest; physical phone test pending
 
 ◐ T11 | Three-stage prototype exists; replace fixed victory with escalating settlement progression
 
-◐ T12 | Godot raid extraction succeeds and getting caught ends the raid; squad run-end rules are pending
+◐ T12 | Godot raid extraction succeeds and getting caught ends the raid. Squad run-end rules are pending.
 
 ◐ T12 | Victory, defeat and restart — victory and capture logic tests passed; full run and restart validation pending
+
+**Deferred enemy and combat design**
+
+☐ Human variants — Add the man's wife, children, and a baby. Give each human variant distinct strengths and weaknesses. Humans are difficult to fight head-on.
+
+☐ Thornling-sized enemies — Add insects and small animals that must be fought head-on if alerted.
+
+☐ Stun threshold (proposed) — Hits build stun, which recovers slowly. Human attacks fill the threshold quickly, allowing the human to pick up a stunned Thornling.
+
+☐ Noise on hit — A Thornling makes a sound when struck. Nearby humans hear it and investigate where the hit happened.
 
 ### Phase 3 — Review, art and expansion
 
@@ -128,7 +140,7 @@ Camera: isometric. Art: whimsical woodland. Tone: cozy and mischievous. Platform
 
 Camp loop: scout and choose villages; each day deploy individual Thornlings to different villages or group them in one. Rescue imprisoned Thornlings to grow the camp. Completing villages unlocks richer settlements as higher difficulty runs with greater risk and rewards. Exact day scheduling remains open. Switch between Thornlings while other squad members follow AI orders. A run fails when every Thornling is captured.
 
-Combat: tiny Thornlings rely on stealth, carried tools, and environmental opportunities. In the Godot raid, a stomp temporarily dazes and slows the scout. Getting caught by the human is the raid's only failure condition. Captured Thornlings can reappear as prisoners in future runs.
+Combat: tiny Thornlings rely on stealth, carried tools, and environmental opportunities against humans. Combat uses no health or hit points. In the Godot raid, a stomp temporarily dazes and slows the scout. Getting caught by a human ends the individual raid. Captured Thornlings can reappear as prisoners in future runs.
 
 Technical direction: Three.js browser development first, eventual Godot migration. Use modular JavaScript, separate simulation from rendering/input, versioned JSON for rooms, items, characters and saves, and portable assets such as glTF or sprites. Godot requires a port, not direct code import. Orthographic 3D camera is a proposed implementation. Validate mobile performance before committing to art complexity.
 
@@ -158,7 +170,7 @@ Expanded checklist — new scope
 
 ◐ T32 | Seeded cottage scene and collision checks running in Godot; playable raid pending — team
 
-Next milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
+Earlier browser milestone: verify live v0.3 and phone controls, then build a small Three.js isometric vertical slice with portable room data, one Thornling, one human, stealth knockout, health and extraction. Preserve the canvas prototype as a reference. Earlier dates are provisional given expanded scope.
 
 Approved squad, inventory and persistence decisions — December 7, 2026
 
@@ -347,3 +359,109 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T04 / T41 | The shared HUD follows keyboard and mouse, controller, and touch input. Action choices stay on the right. Touch enlarges the buttons and keeps the floating left-side stick.
 - Verification | Four smoke suites passed, including controller drift, emulated mouse events, switching during the first tap or click, simultaneous touch movement and action selection, and full kitchen and generated raids. Desktop captures show all three layouts. Physical-device testing is pending.
+
+## Godot pursuit through generated cottages — December 12, 2026
+
+- T07 / T08 / T17 | The human chases the Thornling between generated rooms. Sight is blocked by walls. During a sustained chase the human leads from observed movement, searches the last sighting after losing the Thornling, and rejoins his patrol route.
+- T04 | Fixed the right-side keyboard hints on the first frame and kept the footstep and pursuit captions from overlapping.
+- Verification | All four Godot smoke suites passed. The generated raid test covers pursuit across both kitchen door orientations, last-sighting search, patrol recovery, and loot extraction across all five maps. Physical-device testing, raised routes, and equipment in generated cottages are pending.
+
+## Godot household sound traps — December 13, 2026
+
+- T07 / T08 / T17 / T33 | Each generated room has a marked household object that clatters on contact. The human rests at a kitchen patrol stop until a nearby clatter sends him to its source. Sight takes priority once the human spots the scout. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid check covers deterministic placements and extraction across five maps, no footsteps during quiet rest, a single clatter per entry, hearing range, and pathing to the object and back to patrol through both kitchen door orientations. Physical phone and controller playtests are pending.
+
+## Godot stomp in generated cottages — December 13, 2026
+
+- T08 / T12 / T25 | Ported the kitchen stomp animation, fixed-target warning ring, impact sound, and brief slow to the generated cottage raid. A close grab still ends the raid. Gameplay playbook P5–P7.
+- Verification | All four Godot smoke suites passed. The generated raid suite verifies windup, dodging, daze and movement speed, follow-up capture, Retry, and loot extraction on all five maps. Physical-device testing is pending.
+
+## Godot sleep powder in generated cottages — December 13, 2026
+
+- T08 / T16 / T26 | The generated raid starts with one charge. A close rear approach with a clear view reveals the contextual action. The human slumps, ignores clatters during the knockout, and recovers after 4.5 seconds. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid test checks range, facing, wall and height restrictions, competing loot actions, a queued action that becomes invalid, attack cancellation, the cloud and slump, recovery, and Retry. Physical-device testing and balance are pending.
+
+## Godot quilt in generated cottages — December 13, 2026
+
+- T16 / T26 / T33 | The generated kitchen fits a one-use quilt above a patrol waypoint and a brass pull loop on nearby open floor. The human topples and recovers after six seconds. Sleep powder remains available. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated raid suite validates placement and reachability for all five layouts and plays the drop, arrival, recovery, and Retry in both kitchen orientations. Physical-device testing and timing balance are pending.
+
+## Godot loot sprites in generated cottages — December 13, 2026
+
+- T09 / T16 / T28 | The generated raid now draws all five existing Sprite Rig loot assets in frames sized from their backpack footprints. Each visible pickup has its own label in the shared HUD.
+- Verification | The baked PNGs matched the browser prototype's assets byte for byte. Godot imported the textures and passed all four smoke suites, including five cottage round trips, shape checks, sight-gated rendering and pickup, and Retry. The Godot backpack grid and physical-device readability are pending.
+
+## Godot backpack in generated cottages — December 13, 2026
+
+- T09 / T28 / T41 | Added the browser's 4×3 backpack with shape-based automatic placement and Sprite Rig images stretched to their occupied rectangles. Inspect it through the shared actions while the raid continues.
+- Verification | All four Godot smoke suites passed. Tests check exact placement, duplicate prevention, an item that cannot fit, continued scout and guard movement, keyboard and controller actions, Retry, and extraction in all five cottages. The desktop capture also uses simulated touch. Manual placement, dropped-item noise, and physical-device testing are pending.
+
+## Godot dropped loot in generated cottages — December 13, 2026
+
+- T09 / T28 / T36 | The backpack highlights the selected object and offers a named drop action. Dropping releases its cells, brings the same sprite back at the scout, and uses the household clatter response. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. The generated test checks selection, the exact landing position, stale action handling, recollection, a human waking and investigating through a doorway, and Retry. Manual placement, sound balance, and physical-device testing are pending.
+
+## Godot backpack rearrangement — December 13, 2026
+
+- T09 / T28 / T41 | The shared action list can move packed loot into another valid slot. The backpack shows a preview without changing the stored position until confirmation. A move or cancellation stays quiet and the raid continues. Gameplay playbook P5 and P6.
+- Verification | All four Godot smoke suites passed. Checks include overlap, grid bounds, stale confirmation, touch cancel, controller confirm, live movement, opening a column for the spoon, and Retry. Drag placement and physical-device testing are pending.
+
+## Godot mouse and touch backpack rearrangement — December 14, 2026
+
+- T09 / T28 / T41 | Packed loot can be dragged to another slot. The grid previews valid or blocked placement. The original slot is retained until a valid release, and a second touch can manage loot while the first moves the scout.
+- Verification | All four Godot smoke suites passed. The test covers a blocked mouse drop, a valid mouse move, two-finger movement and placement, focus loss, and Retry. Dragging from world pickup actions and physical-device testing are pending.
+
+## Godot direct pickup drag — December 14, 2026
+
+- T09 / T28 / T36 / T41 | A loot button opens the backpack when dragged. Clicks and taps still auto-pack, and releasing over free cells packs into the previewed rectangle. An occupied release puts the item at the scout and uses the existing clatter response. The scout can move while a second finger drags.
+- Verification | All four Godot smoke suites passed. The generated raid checks exact mouse and touch slots, auto-pack, a blocked release and clatter warning, quiet cancellation, and losing reach during a drag. Physical-device testing is pending.
+
+## Godot repeat exit unloading — December 14, 2026
+
+- T09 / T12 / T42 | **Unload pack** moves carried items into the raid's secured total, closes the cleared grid, and keeps the scout and human active. Return for more loot or choose **End raid** at the green exit after unloading. Retry and New Raid reset the deposit.
+- Verification | All four Godot smoke suites passed. The generated raid test covers an unload and extraction in all five cottages, repeated deposits, distant and duplicate unloads, and secured items staying hidden on later trips. Physical-device testing is pending.
+
+## Godot raised kitchen routes in generated cottages — December 14, 2026
+
+- T32 / T33 | Each generated kitchen supports climbing the chair, tablecloth, and counter towel in both directions. The tabletop and counter connect across the breadboard. Floor attacks and traps stay within floor reach, and loot dropped on a raised surface stays there.
+- Verification | All four Godot smoke suites passed. The generated raid test traverses the route across every layout, checks mirrored movement, verifies both breadboard seams and the counter edge, drops and recollects loot at counter height, and retries mid-climb. Physical-device testing and loot placement on the raised route are pending.
+
+## Godot raised sugar in generated kitchens — December 14, 2026
+
+- T09 / T16 / T32 / T33 | Moved the existing Sprite Rig sugar to one of three worktop positions from the kitchen prototype. The cottage seed selects its position. Use the raised route to take it, then unload it with the rest of the loot.
+- Verification | All four Godot smoke suites passed. The generated raid suite checks same-height pickup in all five cottages, floor pickup rejection, Retry restoring the same spot, continued floor extraction, and an on-foot raised sugar trip back to the exit in 682-100. Physical-device testing is pending.
+
+## Steam readiness — December 14, 2026
+
+- Verified a Windows x86-64 Godot release export that launches the generated cottage raid. The packaged data contains all five layouts and their art. All four Godot smoke suites passed.
+- The pause menu now freezes the raid, resumes in place, and offers a confirmed quit to desktop. Simulated keyboard, controller, and touch passed, including live pause/resume and quit cancellation. The Windows executable relaunched and the exported game data completed the confirmed quit path.
+- The desktop pause menu now switches between fullscreen and the previous windowed mode for the current session. All four smoke suites passed. The exported game data retained focus and pause through both display changes and restored a 1280×800 window.
+- The Windows preview now saves the display mode in the player's user data and restores it on launch. All four Godot smoke suites passed. The exported data passed fullscreen and windowed relaunches from two folders and used the windowed default for an invalid preference.
+- Controller confirmation now highlights a choice when focus is empty. The controller smoke run completed movement, pickup, backpack inspection, unloading, and extraction in 682-100 with the human active. It checks that the first A press after unloading highlights End raid and leaves the raid running. All four suites passed and the packaged raid repeated the controller route.
+- The desktop preview saves the selected cottage code and scout asset ID and restores both before the first raid loads. The packaged checks used actual controller menu events, relaunched from a different directory, verified a fresh raid with the saved choices, and checked fallback for stale IDs. All four Godot smoke suites passed.
+- The Windows build command creates a fresh folder with the x64 executable, PCK, and Godot engine and library notices. Verified the file set, standalone launch, all five maps from the pack, and all four source smoke suites. The command leaves older builds in place.
+- Added the first in-progress raid checkpoint. At the green exit after unloading, Save and quit preserves the cottage, scout, secured loot, item positions, and spent tools. Relaunch starts the human's patrol afresh. Ending the raid, being caught, retrying, or choosing New raid clears that checkpoint.
+- All four source smoke suites passed. The exported game passed cancel, save, relaunch from a second directory, extraction cleanup, and invalid-save fallback. Physical-device, Steam installation, and Steam Deck checks remain pending. See the [Windows build and Steam checklist](docs/steam-release.md).
+- The Windows builder now opens the exported PCK from a staging folder and checks its launch scene, cottage fixtures, patrols, and loot textures before naming the final release folder. Verified all five layouts, Windows launch from a second directory, and rejection of an intentionally incomplete pack. All four source smoke suites passed.
+- The playable desktop raid routes the title-bar close and Alt+F4 to its existing quit confirmation. A native Windows close message left the standalone game running. The packaged close path offered Save and quit after unloading, and the saved raid restored on the next launch. All four source smoke suites passed.
+- If a controller used during the raid disconnects, the pause menu freezes play and offers an explicit Resume. All four source smoke suites passed. The Windows pack passed simulation of active and unused controller disconnects, reconnect, and keyboard fallback. The standalone EXE launched and all five packaged cottages loaded. Physical controllers and Steam Input still need testing.
+- An active desktop raid now pauses when the game window loses focus or is minimized. Restoring the window keeps the raid paused until Resume. The Windows pack passed native focus transfer and minimize checks, all four source smoke suites passed, and the standalone EXE launched from a separate folder. Steam overlay behavior remains pending.
+- The cottage backpack now offers controller shortcuts for opening, canceling a placement, and closing. The existing controller extraction test uses the shortcuts, and the Windows pack verified quiet cancellation, closure, and keyboard HUD fallback. All four Godot smoke suites passed, all five cottage fixtures loaded from the Windows pack, and the standalone EXE launched. Physical controllers and Steam Input still need testing.
+- The Windows game now remembers the last windowed size on normal quit and when toggling fullscreen. The standalone EXE restored 1100×660, the package handled a fullscreen relaunch and older or invalid preferences, and an oversized window fit within the usable area. All five packaged cottages loaded and all four source smoke suites passed.
+- The Windows executable and its window now use the existing goggled scout art. The build checks the product name and file description before finalizing the package. Verified both icons, the `0.0.0.0` preview version, the standalone launch, all five packaged cottages, and all four Godot smoke suites.
+- Save and quit now offers retry and explicit quit without saving when the checkpoint write fails. The Windows package preserved a locked checkpoint byte for byte on quit and saved updated state on retry after unlocking. The standalone EXE launched, all five packaged cottages loaded, and all four Godot smoke suites passed.
+- An unusable checkpoint now pauses the fresh raid and explains why it started. Four isolated Windows profiles covered no file, a valid checkpoint, malformed content, and an unsupported version. The original unusable files stayed intact. The standalone EXE launched, all five packaged cottages loaded, and all four Godot smoke suites passed.
+- The controller's left stick now selects Pause and Quit options. Simulated Windows input verified one step per tilt and kept Cancel focused on entry with the stick held. The standalone EXE launched, all five cottages loaded, and all four source smoke suites passed.
+- Retry and New raid now confirm before discarding an active checkpoint. Four isolated Windows profiles verified immediate retry when no save exists, cancellation, clearing on confirmation, and continuation when a real file lock blocks clearing. The standalone EXE launched, all five cottages loaded, and all four Godot smoke suites passed.
+- The desktop viewport expands to the window's aspect ratio. The Windows package rendered the full 1280×800 frame and kept HUD buttons and Pause available when resized to 800×450. The standalone EXE launched, all five packaged cottages loaded, and all four source smoke suites passed. Steam Deck hardware is still pending.
+- The Windows builder now runs the generated raid suite against the staged PCK before naming the final output folder. The packaged test covered loot, unloading, and extraction, including a controller route in 682-100. All five cottages loaded and all four source suites passed. A deliberate Godot error left a separate package in staging even though its test printed a success marker.
+- The Windows playtest now shows Find something to steal at the start of a fresh cottage raid. Verified the search, return, unload, and banked-loot prompts in 682-100 and 42-100 at 1280×800. The packaged raid loop passed in all five cottages, and all four source smoke suites passed. Time to first pickup, empty returns, and time to first bank remain unmeasured with first-time players.
+- End raid now pauses and explains a failed checkpoint clear. Windows tests in 682-100 and 42-100 preserved the locked file and secured loot, then completed extraction after unlocking. Both profiles relaunched into fresh raids. All five packaged cottages loaded and all four source smoke suites passed.
+- Retry and New raid ask before discarding unsaved loot from a live raid. The Windows package verified carried loot in 682-100, secured loot in 42-100, immediate empty retry, and the existing saved-checkpoint flow. Cancel kept the items and focus. All five packaged raid checks and all four source suites passed.
+- Resume now ignores movement held when the menu closes until the mapped controls return to neutral. The Windows package reproduced the old drift and verified the fix in 682-100 and 42-100, including a fresh tilt and keyboard movement. The standalone executable launched, and all source and packaged raid checks passed.
+- F11 switches display modes during play and Pause. The Windows package ignored key repeat, retained pause focus, and restored the mode and a 1100×660 window across relaunches. The standalone executable passed a native F11 check, and the source and packaged raid suites passed.
+- Pause now toggles the game mix and saves the choice in `user://audio.cfg`. The Windows package passed keyboard and simulated controller input, relaunch in both states, and a visual footstep cue while muted. All five packaged raids, all four source suites, and the standalone launch passed.
+- Added `tools/test-windows-launch.ps1` to check the actual Windows executable in a temporary directory with spaces and an isolated player profile. The current package opened the cottage. A missing PCK and a runnable package with the wrong entry scene were rejected. All five packaged raids and all four source smoke suites passed.
+- The Windows builder now runs the standalone executable check before moving its staging folder. A correct package was finalized after all five packaged raids and startup passed. A fixture replaced the PCK after the raid checks and reached the wrong scene. The build kept its staging folder and created no final output. All four source smoke suites passed.
+- The headless Windows package checks now use a temporary app data directory. A baseline run wrote Godot’s startup log to the simulated player profile. The updated builder preserved the profile’s four config files and existing log, passed all five packaged raids and standalone startup, and restored its caller’s environment after an injected verifier failure. All four source smoke suites passed.
+- Capture now explains a checkpoint clear failure. A confirmed quit retries the clear and warns before offering Quit anyway. Reproduced the old silent quit with a real Windows file lock in 682-100. Verified an ordinary capture, retry after unlock, fresh relaunch, and an explicit quit with the old checkpoint intact. All five packaged raids, all four source smoke suites, and standalone startup passed.

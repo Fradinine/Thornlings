@@ -4,6 +4,8 @@ signal interact_requested(action_id: String)
 signal retry_requested
 signal new_raid_requested
 signal appearance_requested
+signal pause_requested
+signal controller_disconnected
 
 const STICK_RADIUS := 53.0
 const PARCHMENT := Color("#f3e5c9")
@@ -14,11 +16,13 @@ const STICK_CHANGE_THRESHOLD := 0.16
 
 enum InputMode { KEYBOARD_MOUSE, CONTROLLER, TOUCH }
 
+var allow_pause := false
 var movement := Vector2.ZERO
 var stick_finger := -1
 var input_mode := InputMode.KEYBOARD_MOUSE
 var _stick_origin := Vector2.ZERO
 var _stick_axes: Dictionary = {}
+var _active_controller := -1
 var _status: Label
 var _message: Label
 var _controls_hint: Label
@@ -28,6 +32,7 @@ var _action_labels := PackedStringArray()
 var _retry: Button
 var _new_raid: Button
 var _appearance: Button
+var _pause: Button
 var _alert: ProgressBar
 var _footsteps: Label
 var _cover: Label
@@ -66,6 +71,9 @@ func _ready() -> void:
 	_new_raid = _button("New raid", new_raid_requested.emit)
 	_appearance = _button("Goggled scout", appearance_requested.emit)
 	_appearance.tooltip_text = "Change Thornling appearance"
+	if allow_pause:
+		_pause = _button("Pause", pause_requested.emit)
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_alert = ProgressBar.new()
 	_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert.show_percentage = false
@@ -175,6 +183,11 @@ func show_guard_awareness(where: Vector2, caption: String) -> void:
 		Vector2(12.0, 72.0), size - _guard_awareness.size - Vector2(12.0, 12.0))
 	if _action_rail.intersects(Rect2(_guard_awareness.position, _guard_awareness.size)):
 		_guard_awareness.position.x = maxf(12.0, _action_rail.position.x - _guard_awareness.size.x - 8.0)
+	var footsteps := _footsteps.get_rect()
+	if _footsteps.visible and footsteps.intersects(_guard_awareness.get_rect()):
+		var below := footsteps.end.y + 6.0
+		var above := footsteps.position.y - _guard_awareness.size.y - 6.0
+		_guard_awareness.position.y = below if below + _guard_awareness.size.y <= size.y - 12.0 else above
 
 
 func _layout() -> void:
@@ -186,9 +199,14 @@ func _layout() -> void:
 	var left := right - width
 	var utility_height := 52.0 if touch else 44.0
 	var utility_bottom := margin + utility_height
-	if touch or size.x < 640.0:
+	if touch or size.x < (880.0 if allow_pause else 640.0):
 		_appearance.position = Vector2(left, margin)
 		_appearance.size = Vector2(width, utility_height)
+		if _pause != null:
+			var pause_width := minf(82.0, width * 0.32)
+			_appearance.size.x -= pause_width + gap
+			_pause.position = Vector2(right - pause_width, margin)
+			_pause.size = Vector2(pause_width, utility_height)
 		var half := (width - gap) * 0.5
 		_retry.position = Vector2(left, utility_bottom + gap)
 		_retry.size = Vector2(half, utility_height)
@@ -202,6 +220,11 @@ func _layout() -> void:
 		_retry.size = Vector2(91.0, utility_height)
 		_appearance.position = Vector2(_retry.position.x - gap - 188.0, margin)
 		_appearance.size = Vector2(188.0, utility_height)
+		if _pause != null:
+			_pause.position = Vector2(_appearance.position.x - gap - 82.0, margin)
+			_pause.size = Vector2(82.0, utility_height)
+	if _pause != null:
+		_pause.add_theme_font_size_override("font_size", 18 if touch else 16)
 	for button in [_retry, _new_raid, _appearance]:
 		button.add_theme_font_size_override("font_size", 18 if touch else 16)
 
@@ -210,7 +233,8 @@ func _layout() -> void:
 	if _controls_hint.visible:
 		_controls_hint.text = "Move   Left stick\nChoose   D-pad, then A / Cross" if input_mode == InputMode.CONTROLLER \
 			else "Move   WASD / arrows\nUse   E, number keys, or click"
-		_controls_hint.size = Vector2(width, 0.0)
+		_controls_hint.size.x = width
+		_controls_hint.size.y = _controls_hint.get_minimum_size().y
 		_controls_hint.position = Vector2(left, bottom - _controls_hint.size.y)
 		bottom = _controls_hint.position.y - gap
 	var count := _action_buttons.size()
@@ -220,8 +244,7 @@ func _layout() -> void:
 	var top := bottom - count * (height + gap) + (gap if count > 0 else 0.0)
 	for index in _action_buttons.size():
 		var button := _action_buttons[index]
-		var label := _action_labels[index]
-		button.text = "%d   %s" % [index + 1, label] if input_mode == InputMode.KEYBOARD_MOUSE else label
+		button.text = _action_caption(index)
 		button.position = Vector2(left, top + index * (height + gap))
 		button.size = Vector2(width, height)
 		button.add_theme_font_size_override("font_size", 20 if touch else 16)
@@ -229,6 +252,11 @@ func _layout() -> void:
 	_action_rail = Rect2(left, rail_top, width, size.y - rail_top)
 	_message.position = Vector2(21, 91)
 	queue_redraw()
+
+
+func _action_caption(index: int) -> String:
+	var label := _action_labels[index]
+	return "%d   %s" % [index + 1, label] if input_mode == InputMode.KEYBOARD_MOUSE else label
 
 
 func _set_input_mode(mode: InputMode) -> void:
@@ -240,8 +268,20 @@ func _set_input_mode(mode: InputMode) -> void:
 	_layout()
 
 
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		return
+	_stick_axes.erase(Vector2i(device, JOY_AXIS_LEFT_X))
+	_stick_axes.erase(Vector2i(device, JOY_AXIS_LEFT_Y))
+	if device == _active_controller:
+		_active_controller = -1
+		if input_mode == InputMode.CONTROLLER:
+			controller_disconnected.emit()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
+		_active_controller = event.device
 		_set_input_mode(InputMode.CONTROLLER)
 		_gamepad_action(event.button_index)
 		return
@@ -254,6 +294,7 @@ func _input(event: InputEvent) -> void:
 			elif absf(event.axis_value) >= STICK_WAKE_THRESHOLD \
 					and absf(event.axis_value - previous) >= STICK_CHANGE_THRESHOLD:
 				_stick_axes[axis] = event.axis_value
+				_active_controller = event.device
 				_set_input_mode(InputMode.CONTROLLER)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -307,6 +348,8 @@ func _input(event: InputEvent) -> void:
 func _controls_in_order() -> Array[Button]:
 	var buttons := _action_buttons.duplicate()
 	buttons.append_array([_retry, _new_raid, _appearance])
+	if _pause != null:
+		buttons.append(_pause)
 	return buttons
 
 
@@ -322,8 +365,9 @@ func _gamepad_action(index: JoyButton) -> void:
 		JOY_BUTTON_A:
 			if current >= 0:
 				buttons[current].pressed.emit()
-			elif not _action_buttons.is_empty():
-				_action_buttons[0].pressed.emit()
+			else:
+				# A new action can appear where the selected one just disappeared.
+				buttons[0].grab_focus()
 		_:
 			return
 	get_viewport().set_input_as_handled()
