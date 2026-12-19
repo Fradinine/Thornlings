@@ -16,6 +16,7 @@ const FEET := 210
 const PAINTED_HEIGHT := 182
 const ACTION_CELL := Vector2i(320, CELL)
 const ART := "res://art/characters/%s.png"
+const POWDER_CLOUD_TIME := 0.72
 
 var sprite: AnimatedSprite3D
 var model_height := SCOUT_HEIGHT
@@ -23,6 +24,7 @@ var sheet_name := ""
 var _front := true
 var _right := true
 var _library: Dictionary = {}
+var _powder_cloud: Node3D
 
 
 func _ready() -> void:
@@ -127,6 +129,50 @@ func pose_quilt_reaction(heading: Vector2, camera: Camera3D, topple: float,
 	elif time_from_contact > -0.10:
 		frame = 1
 	pose(heading, &"stomp", 0.0, camera, frame, topple)
+
+
+func pose_powder_reaction(heading: Vector2, camera: Camera3D, elapsed: float, slump: float) -> void:
+	pose(heading, &"grab", 0.0, camera, roundi(slump * 3.0))
+	if elapsed >= POWDER_CLOUD_TIME:
+		hide_powder_cloud()
+		return
+	if _powder_cloud == null:
+		_make_powder_cloud()
+	var lifetime := elapsed / POWDER_CLOUD_TIME
+	_powder_cloud.position = Vector3.UP * (0.36 + 0.46 * lifetime) + camera.global_basis.z * 0.34
+	_powder_cloud.show()
+	for index in _powder_cloud.get_child_count():
+		var puff := _powder_cloud.get_child(index) as Sprite3D
+		var angle := index * TAU / _powder_cloud.get_child_count() + lifetime * 0.6
+		var spread := 0.08 + 0.20 * lifetime
+		puff.position = camera.global_basis.x * cos(angle) * spread \
+			+ camera.global_basis.y * sin(angle) * spread * 0.65
+		puff.pixel_size = lerpf(0.0019, 0.0056, lifetime)
+		puff.modulate.a = 0.85 * (1.0 - smoothstep(0.28, 1.0, lifetime))
+
+
+func hide_powder_cloud() -> void:
+	if _powder_cloud != null:
+		_powder_cloud.hide()
+
+
+func _make_powder_cloud() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.44, 1.0])
+	gradient.colors = PackedColorArray([Color("#e8d6ff"), Color(0.72, 0.57, 0.88, 0.75), Color(0.60, 0.46, 0.79, 0.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	_powder_cloud = Node3D.new()
+	add_child(_powder_cloud)
+	for index in 6:
+		var puff := Sprite3D.new()
+		puff.texture = texture
+		puff.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_powder_cloud.add_child(puff)
 
 
 func _add(frames: SpriteFrames, sheet: Texture2D, animation: StringName, cells: Array, fps: float,

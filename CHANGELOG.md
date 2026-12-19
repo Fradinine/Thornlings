@@ -2,6 +2,17 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Sleep powder
+
+- Each raid starts with one dose. Approach the human closely from behind and face him to reveal **Use sleep powder**. The action spends the dose and gives you 4.5 seconds to slip away.
+- A lavender cloud appears and the human sinks to his hands and knees. The **Drowsy**, **Knocked out**, and **Waking up** cues follow the reaction.
+
+![A lavender cloud appears as the human starts to slump](docs/changelog/godot-powder-cloud.jpg)
+
+![The human is on his hands and knees after the powder dissipates](docs/changelog/godot-powder-slump.jpg)
+
+Both Godot smoke suites passed. A scripted desktop run captured the [powder use and recovery](docs/changelog/godot-powder-knockout.gif). Phone controls and balance still need a physical playtest.
+
 ## December 9, 2026 — Quilt knockout animation
 
 The quilt swings down and the human throws up his arms, stumbles, and topples. As **Waking up** appears, he braces himself and pushes back to his feet. The sequence uses the painted guard poses and runs within the six-second knockout window.

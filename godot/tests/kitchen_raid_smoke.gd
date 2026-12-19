@@ -28,6 +28,7 @@ func _run() -> void:
 	await _capture_and_retry()
 	await _guard_attack_and_prediction()
 	await _quilt_trap()
+	await _sleep_powder()
 	await _blocked_climb()
 	_check_sprite_library()
 	await _input()
@@ -35,7 +36,7 @@ func _run() -> void:
 	await _stealth_senses()
 	_check_seeds()
 	if failures == 0:
-		print("Kitchen raid passed: extraction, climbing, hiding, capture, seeded loot, shared controls, sprites, vision, noise traps, guard attacks, and the quilt.")
+		print("Kitchen raid passed: extraction, climbing, hiding, capture, seeded loot, controls, vision, noise traps, guard attacks, quilt, and sleep powder.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -279,6 +280,67 @@ func _quilt_trap() -> void:
 	raid.start_raid(682)
 	_expect(not raid._quilt_used and raid._guard_down == 0.0 and raid.kitchen.hanging_quilt.visible
 		and not raid.kitchen.fallen_quilt.visible, "Retry restores the hanging quilt and live guard")
+
+
+func _sleep_powder() -> void:
+	raid.start_raid(682)
+	raid._guard_pause = 20.0
+	raid.guard.position = Vector3(6.84, 0, 5.00)
+	raid.scout.position = Vector3(7.20, 0, 5.00)
+	raid._look_guard(Vector2.LEFT)
+	raid._scout_heading = Vector2.LEFT
+	await physics_frame
+	_expect(raid._action("sleep-powder").kind.is_empty(), "A wall blocks use even directly behind the guard")
+
+	raid.guard.position = Vector3(8.96, 0, 6.42)
+	raid.scout.position = Vector3(8.55, 0, 6.42)
+	raid._scout_heading = Vector2.RIGHT
+	_expect(raid._action("sleep-powder").kind.is_empty(), "Sleep powder is absent in front of the guard")
+	raid._look_guard(Vector2.UP)
+	_expect(raid._action("sleep-powder").kind.is_empty(), "The scout needs the rear approach")
+	raid._look_guard(Vector2.RIGHT)
+	raid.scout.position.y = SET.WORKTOP
+	_expect(raid._action("sleep-powder").kind.is_empty(), "Sleep powder requires the same floor level")
+	raid.scout.position.y = 0.0
+	raid._scout_heading = Vector2.LEFT
+	_expect(raid._action("sleep-powder").kind.is_empty(), "The scout must face the guard")
+	raid._scout_heading = Vector2.RIGHT
+	raid.scout.position.x -= 0.20
+	_expect(raid._action("sleep-powder").kind.is_empty(), "Sleep powder is a close-range action")
+	raid.scout.position.x += 0.20
+	raid._update_hud()
+	var index := raid.controls._action_ids.find("sleep-powder")
+	_expect(index >= 0, "The shared action row offers sleep powder from behind")
+	if index < 0:
+		return
+	raid.controls._action_buttons[index].pressed.emit()
+	raid._look_guard(Vector2.LEFT)
+	await _hold(Vector2.ZERO, 1)
+	_expect(raid._powder_charges == 1 and raid._knockout == Raid.Knockout.NONE,
+		"Turning before a queued action resolves preserves the charge")
+	raid._look_guard(Vector2.RIGHT)
+	raid.controls._action_buttons[index].pressed.emit()
+	await _hold(Vector2.ZERO, 1)
+	_expect(raid._powder_charges == 0 and raid._knockout == Raid.Knockout.POWDER
+		and is_equal_approx(raid._guard_down, raid.POWDER_KNOCKOUT_TIME), "One use spends the charge and starts the powder timer")
+	_expect(not raid._guard_sees() and not raid._guard_can_reach() and not raid._quilt_used,
+		"Powder disables the guard without using the quilt")
+	await _hold(Vector2.ZERO, 24)
+	raid._pose_sprites()
+	_expect(raid._guard_visual._powder_cloud.visible and raid._guard_visual.sprite.frame > 0,
+		"Powder has a cloud and a distinct kneeling animation")
+	await _hold(Vector2.ZERO, 34)
+	raid._pose_sprites()
+	_expect(not raid._guard_visual._powder_cloud.visible and raid._guard_visual.sprite.frame == 3
+		and is_zero_approx(raid._guard_topple()), "The cloud disperses, leaving the guard slumped")
+	raid.scout.position = raid.kitchen.exit
+	await _hold(Vector2.ZERO, 242)
+	_expect(raid._knockout == Raid.Knockout.NONE and is_zero_approx(raid._guard_down), "The guard recovers after the short powder window")
+	raid.scout.position = raid.guard.position + Vector3(-0.3, 0, 0)
+	raid._look_guard(Vector2.RIGHT)
+	_expect(raid._action("sleep-powder").kind.is_empty(), "Spent powder stays unavailable when the guard recovers")
+	raid.start_raid(682)
+	_expect(raid._powder_charges == 1 and not raid._guard_visual._powder_cloud.visible, "Retry restores one charge and clears the effect")
 
 
 func _start_stomp_case() -> void:

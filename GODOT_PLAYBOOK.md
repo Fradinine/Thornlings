@@ -94,3 +94,9 @@ In the Godot implementation, the quilt briefly suspends guard sight, hearing, mo
 ### 2026-12-09 · Guard reaction timing
 
 Drive the quilt's descent, the painted guard's tilt, and his rise from the physics knockout timer. This keeps the get-up pose aligned with when sight and movement return. The guard's sight target moves lower as he falls. Refresh the quilt pieces' cached camera-occlusion transforms after posing them so they can still fade as they pass in front of the scout.
+
+### 2026-12-09 · Equipment charges and knockout causes
+
+Add equipment actions through the same contextual action list as loot and hiding. Verify the rear arc and a clear low sight ray at button generation and again when the queued input resolves. Spend the charge only after the second check passes. Use the knockout cause to select the animation while sharing the guard's sight, hearing, and attack suspension.
+
+For the smoke check, approach the guard's rear on the kitchen floor, queue the action, then turn the guard before the next physics step. The charge should remain available. Face the guard away and try again to exercise consumption and recovery. The powder cloud uses radial billboard textures parented to the guard visual, so it follows the same visibility rules. [Godot GradientTexture2D reference](https://docs.godotengine.org/en/stable/classes/class_gradienttexture2d.html)

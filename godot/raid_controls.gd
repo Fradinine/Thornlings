@@ -66,9 +66,9 @@ func _ready() -> void:
 	_layout()
 
 
-func show_raid(seed_number: int, items: int, value: int, alert: float,
+func show_raid(seed_number: int, items: int, value: int, powder: int, alert: float,
 		actions: Array[Dictionary], message: String) -> void:
-	_status.text = "Kitchen raid  ·  %d\nLoot %d  ·  Value %d" % [seed_number, items, value]
+	_status.text = "Kitchen raid  ·  %d\nLoot %d  ·  Value %d  ·  Powder %d" % [seed_number, items, value, powder]
 	_alert.value = alert
 	_message.text = message
 	_show_actions(actions)

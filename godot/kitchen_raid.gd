@@ -26,6 +26,10 @@ const QUILT_KNOCKOUT_TIME := 6.0
 const QUILT_CONTACT_TIME := 0.22
 const QUILT_LAND_TIME := 0.78
 const QUILT_RISE_TIME := 0.68
+const POWDER_REACH := 0.44
+const POWDER_KNOCKOUT_TIME := 4.5
+const POWDER_SLUMP_TIME := 0.85
+const POWDER_RISE_TIME := 0.65
 const PATROL := [
 	Vector2(12.16, 6.81), Vector2(8.82, 6.82), Vector2(7.58, 4.26),
 	Vector2(10.39, 4.05), Vector2(11.99, 4.50),
@@ -33,6 +37,7 @@ const PATROL := [
 
 enum ScoutState { WALK, CLIMB, ENTER_HIDE, HIDDEN, EXIT_HIDE }
 enum RaidState { ACTIVE, ESCAPED, CAPTURED }
+enum Knockout { NONE, QUILT, POWDER }
 
 @onready var kitchen: KitchenSet = $Kitchen
 @onready var scout: CharacterBody3D = $Scout
@@ -64,6 +69,8 @@ var _ring_material: StandardMaterial3D
 var _rest_label: Label3D
 var _guard_resting := false
 var _guard_down := 0.0
+var _knockout := Knockout.NONE
+var _powder_charges := 1
 var _quilt_used := false
 var _heard_at := Vector2.INF
 var _scout_heading := Vector2.RIGHT
@@ -260,6 +267,9 @@ func start_raid(new_seed: int) -> void:
 	_attack.clear()
 	_attack_ring.hide()
 	_guard_down = 0.0
+	_knockout = Knockout.NONE
+	_powder_charges = 1
+	_guard_visual.hide_powder_cloud()
 	_quilt_used = false
 	kitchen.hanging_quilt.show()
 	kitchen.fallen_quilt.hide()
@@ -471,6 +481,9 @@ func interact(action_id := "") -> void:
 			scout_state = ScoutState.EXIT_HIDE
 		"quilt":
 			_drop_quilt()
+		"powder":
+			_powder_charges -= 1
+			_knock_out_guard(Knockout.POWDER, POWDER_KNOCKOUT_TIME)
 		"loot":
 			var item := loot[action.index]
 			item.taken = true
@@ -500,6 +513,8 @@ func _available_actions() -> Array[Dictionary]:
 		actions.append({"id": "exit", "kind": "exit", "label": "Extract loot"})
 	if _can_drop_quilt():
 		actions.append({"id": "drop-quilt", "kind": "quilt", "label": "Drop quilt"})
+	if _can_use_powder():
+		actions.append({"id": "sleep-powder", "kind": "powder", "label": "Use sleep powder"})
 	for index in hide_spots.size():
 		var spot := hide_spots[index]
 		if _near(spot.approach, 0.14) and not _guard_sees() and not _guard_can_reach():
@@ -516,7 +531,7 @@ func _available_actions() -> Array[Dictionary]:
 
 
 func _can_drop_quilt() -> bool:
-	return not _quilt_used \
+	return not _quilt_used and _guard_down <= 0.0 \
 		and _near(KitchenSet.QUILT_PULL, QUILT_PULL_REACH) \
 		and _flat(scout.position - KitchenSet.QUILT_DROP).length() > QUILT_DROP_RADIUS \
 		and _flat(guard.position - KitchenSet.QUILT_DROP).length() <= QUILT_DROP_RADIUS \
@@ -526,7 +541,25 @@ func _can_drop_quilt() -> bool:
 
 func _drop_quilt() -> void:
 	_quilt_used = true
-	_guard_down = QUILT_KNOCKOUT_TIME
+	_knock_out_guard(Knockout.QUILT, QUILT_KNOCKOUT_TIME)
+	kitchen.hanging_quilt.hide()
+	kitchen.pose_quilt_drop(guard.position, 0.0, 0.0)
+	kitchen.fallen_quilt.show()
+
+
+func _can_use_powder() -> bool:
+	if _powder_charges <= 0 or _guard_down > 0.0 or not _near(guard.position, POWDER_REACH):
+		return false
+	var offset := _flat(scout.position - guard.position)
+	return offset.length_squared() >= 0.0081 \
+		and _guard_heading.dot(offset) <= -0.5 * offset.length() \
+		and _scout_can_look_at(guard.position) \
+		and _clear_sight(scout.position + Vector3.UP * 0.083, guard.position + Vector3.UP * 0.15)
+
+
+func _knock_out_guard(cause: Knockout, duration: float) -> void:
+	_knockout = cause
+	_guard_down = duration
 	_set_guard_resting(false)
 	_guard_pause = 0.6
 	_guard_path.clear()
@@ -536,9 +569,6 @@ func _drop_quilt() -> void:
 	_attack.clear()
 	suspicion = 0.0
 	senses.silence_footsteps()
-	kitchen.hanging_quilt.hide()
-	kitchen.pose_quilt_drop(guard.position, 0.0, 0.0)
-	kitchen.fallen_quilt.show()
 
 
 func _reveal_loot() -> void:
@@ -687,10 +717,13 @@ func _update_guard(delta: float) -> void:
 	if _guard_down > 0.0:
 		var before := QUILT_KNOCKOUT_TIME - _guard_down
 		_guard_down = maxf(0.0, _guard_down - delta)
-		if before < QUILT_LAND_TIME:
+		if _knockout == Knockout.QUILT and before < QUILT_LAND_TIME:
 			var elapsed := QUILT_KNOCKOUT_TIME - _guard_down
 			kitchen.pose_quilt_drop(guard.position, smoothstep(0.0, QUILT_CONTACT_TIME, elapsed),
 				smoothstep(QUILT_CONTACT_TIME, QUILT_LAND_TIME, elapsed))
+		if _guard_down <= 0.0:
+			_knockout = Knockout.NONE
+			_guard_visual.hide_powder_cloud()
 		return
 	var seen := _guard_sees()
 	suspicion = clampf(suspicion + delta * (1.40 if seen else -0.44), 0.0, 1.0)
@@ -821,16 +854,22 @@ func _scout_sees_guard() -> bool:
 		return false
 	var eye := scout.position + Vector3.UP * 0.083
 	var tall_point := 1.16 if _guard_resting else 1.36
-	var visible_height := lerpf(tall_point, 0.15, _guard_topple())
+	var visible_height := lerpf(tall_point, 0.15, _guard_topple()) if _knockout != Knockout.POWDER \
+		else lerpf(tall_point, 0.78, _powder_slump())
 	return _clear_sight(eye, guard.position + Vector3.UP * 0.15) \
 		or (visible_height > 0.17 and _clear_sight(eye, guard.position + Vector3.UP * visible_height))
 
 
 func _guard_topple() -> float:
-	if _guard_down <= 0.0:
+	if _knockout != Knockout.QUILT:
 		return 0.0
 	var elapsed := QUILT_KNOCKOUT_TIME - _guard_down
 	return smoothstep(QUILT_CONTACT_TIME, QUILT_LAND_TIME, elapsed) * smoothstep(0.0, QUILT_RISE_TIME, _guard_down)
+
+
+func _powder_slump() -> float:
+	var elapsed := POWDER_KNOCKOUT_TIME - _guard_down
+	return smoothstep(0.10, POWDER_SLUMP_TIME, elapsed) * smoothstep(0.0, POWDER_RISE_TIME, _guard_down)
 
 
 func _pose_sprites() -> void:
@@ -840,7 +879,9 @@ func _pose_sprites() -> void:
 	elif _scout_daze > 0.0:
 		scout_pose = &"crouch"
 	_scout_visual.pose(_scout_heading, scout_pose, _animation_age, camera)
-	if _guard_down > 0.0:
+	if _knockout == Knockout.POWDER:
+		_guard_visual.pose_powder_reaction(_guard_heading, camera, POWDER_KNOCKOUT_TIME - _guard_down, _powder_slump())
+	elif _knockout == Knockout.QUILT:
 		var from_contact := QUILT_KNOCKOUT_TIME - _guard_down - QUILT_CONTACT_TIME
 		var rise := 1.0 - clampf(_guard_down / QUILT_RISE_TIME, 0.0, 1.0)
 		_guard_visual.pose_quilt_reaction(_guard_heading, camera, _guard_topple(), from_contact, rise)
@@ -894,7 +935,7 @@ func _update_hud() -> void:
 					if _near(link.from, 0.21) or _near(link.to, 0.20):
 						message = "Move toward the climb"
 						break
-	controls.show_raid(seed_number, loot_count, loot_value, suspicion, _available_actions(), message)
+	controls.show_raid(seed_number, loot_count, loot_value, _powder_charges, suspicion, _available_actions(), message)
 	var cover := ""
 	var awareness := ""
 	if raid_state == RaidState.ACTIVE:
@@ -906,6 +947,8 @@ func _update_hud() -> void:
 			if _guard_down > 0.0:
 				if _guard_down < 1.0:
 					awareness = "Waking up"
+				elif _knockout == Knockout.POWDER:
+					awareness = "Drowsy" if POWDER_KNOCKOUT_TIME - _guard_down < POWDER_SLUMP_TIME else "Knocked out"
 				elif QUILT_KNOCKOUT_TIME - _guard_down >= QUILT_LAND_TIME:
 					awareness = "Knocked out"
 			elif _last_seen != Vector2.INF:
