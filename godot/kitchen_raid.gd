@@ -5,6 +5,7 @@ const RaidControls := preload("res://raid_controls.gd")
 const Characters := preload("res://raid_characters.gd")
 const RaidSenses := preload("res://raid_senses.gd")
 const GuardAttack := preload("res://guard_attack.gd")
+const RaidClimb := preload("res://raid_climb.gd")
 const FIXTURE := "res://fixtures/cottage-682-100.json"
 const CAMERA_OFFSET := Vector3(-3.7, 5.7, 5.6)
 const WALK_SPEED := 1.32
@@ -12,10 +13,7 @@ const GUARD_PATROL_SPEED := 0.64
 const GUARD_CHASE_SPEED := 0.92
 const SPOTTED_THRESHOLD := 0.66
 const ATTACK_FLOOR_HEIGHT := 0.12
-const CLIMB_SPEED := 0.96
-const CLIMB_REACH := 0.125
-const CLIMB_HOLD := 0.115
-const SURFACE_REACH := 0.055
+const SURFACE_REACH := RaidClimb.SURFACE_REACH
 const LOOT_REACH := 0.24
 const GUARD_CELL := 0.25
 const REST_WAYPOINT := 4
@@ -52,7 +50,7 @@ var scout_state := ScoutState.WALK
 var loot_count := 0
 var loot_value := 0
 var suspicion := 0.0
-var links: Array[Dictionary] = []
+var links := RaidClimb.kitchen_links()
 var hide_spots: Array[Dictionary] = []
 var loot: Array[Dictionary] = []
 
@@ -88,11 +86,7 @@ var _last_seen := Vector2.INF
 var _chase_time := 0.0
 var _unseen_time := 0.0
 var _observed_velocity := Vector2.ZERO
-var _climb_key := -1
-var _blocked_link := -1
-var _climb_hold := 0.0
-var _climb_path: Array[Vector3] = []
-var _climb_origin := Vector3.ZERO
+var _climb := RaidClimb.new()
 var _hide_index := -1
 var _hide_progress := 0.0
 var _requested_action := ""
@@ -106,14 +100,6 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	kitchen.furnish(layout)
-	links.assign([
-		{"from": Vector3(7.79, 0, 5.445), "over": Vector3(7.91, 0.47, 5.445),
-			"to": Vector3(8.14, KitchenSet.SEAT, 5.445), "direction": Vector2.RIGHT},
-		{"from": Vector3(8.34, KitchenSet.SEAT, 5.445), "over": Vector3(8.66, 0.79, 5.445),
-			"to": Vector3(8.87, KitchenSet.WORKTOP, 5.445), "direction": Vector2.RIGHT},
-		{"from": Vector3(11.33, 0, 6.68), "over": Vector3(11.33, 0.79, 6.39),
-			"to": Vector3(11.33, KitchenSet.WORKTOP, 6.15), "direction": Vector2.UP},
-	])
 	hide_spots.assign([
 		{"label": "Hide in mug", "base": KitchenSet.MUG, "rim": 0.116,
 			"approach": Vector3(11.10, KitchenSet.WORKTOP, 5.04)},
@@ -251,10 +237,7 @@ func start_raid(new_seed: int) -> void:
 	loot_count = 0
 	loot_value = 0
 	suspicion = 0.0
-	_climb_key = -1
-	_blocked_link = -1
-	_climb_hold = 0.0
-	_climb_path.clear()
+	_climb.reset()
 	_hide_index = -1
 	_requested_action = ""
 	scout.position = kitchen.entrance + Vector3(0.22, 0, 0.15)
@@ -304,10 +287,7 @@ func _place_loot() -> void:
 		Vector3(7.68, 0, 4.79), Vector3(9.54, 0, 5.32), Vector3(12.15, 0, 7.35),
 		Vector3(10.49, 0, 3.65),
 	], "Take crumb", 1, Color("#e2bc71"))
-	_add_loot(rng, [
-		Vector3(9.85, KitchenSet.WORKTOP, 5.67), Vector3(11.49, KitchenSet.WORKTOP, 6.17),
-		Vector3(11.48, KitchenSet.WORKTOP, 4.86),
-	], "Take amber sugar", 3, Color("#f6ad54"))
+	_add_loot(rng, KitchenSet.SUGAR_SPOTS, "Take amber sugar", 3, Color("#f6ad54"))
 	_add_loot(rng, [
 		Vector3(9.70, KitchenSet.WORKTOP, 5.05), Vector3(11.58, KitchenSet.WORKTOP, 5.93),
 	], "Take hidden keepsake", 5, Color("#83d3b8"), true)
@@ -353,7 +333,9 @@ func step(delta: float, input: Vector2) -> void:
 		ScoutState.WALK:
 			_walk(delta, input)
 		ScoutState.CLIMB:
-			_advance_climb(delta)
+			_climb.advance(scout, delta)
+			if not _climb.active:
+				scout_state = ScoutState.WALK
 		ScoutState.ENTER_HIDE, ScoutState.EXIT_HIDE:
 			_advance_hide(delta)
 	_scout_walking = scout_start.distance_squared_to(scout.position) > 0.000001
@@ -374,7 +356,10 @@ func step(delta: float, input: Vector2) -> void:
 
 
 func _walk(delta: float, input: Vector2) -> void:
-	if _try_climb(delta, input):
+	if _climb.try_start(scout, links, input, delta):
+		if _climb.active:
+			_scout_heading = _climb.heading
+			scout_state = ScoutState.CLIMB
 		return
 	if input.length_squared() > 0.01:
 		_scout_heading = input.normalized()
@@ -390,57 +375,6 @@ func _walk(delta: float, input: Vector2) -> void:
 	scout.move_and_slide()
 	if not kitchen.supports(scout.position):
 		scout.position = previous
-
-
-func _try_climb(delta: float, input: Vector2) -> bool:
-	if input.length() < 0.32:
-		_climb_key = -1
-		_climb_hold = 0.0
-		_blocked_link = -1
-		return false
-	for index in links.size():
-		var link := links[index]
-		if index == _blocked_link:
-			if not _near(link.from, CLIMB_REACH + 0.05) and not _near(link.to, CLIMB_REACH + 0.05):
-				_blocked_link = -1
-			continue
-		for reverse in [false, true]:
-			var entry: Vector3 = link.to if reverse else link.from
-			var direction: Vector2 = -link.direction if reverse else link.direction
-			if not _near(entry, CLIMB_REACH) or input.normalized().dot(direction) < 0.62:
-				continue
-			var key := index * 2 + int(reverse)
-			if _climb_key != key:
-				_climb_key = key
-				_climb_hold = 0.0
-			_climb_hold += delta
-			if _climb_hold >= CLIMB_HOLD:
-				_climb_origin = entry
-				_climb_path.assign([entry, link.over, link.from if reverse else link.to])
-				_blocked_link = index
-				_scout_heading = direction
-				scout_state = ScoutState.CLIMB
-			# Hold at the foothold during the short intent check.
-			return true
-	_climb_key = -1
-	_climb_hold = 0.0
-	return false
-
-
-func _advance_climb(delta: float) -> void:
-	var goal: Vector3 = _climb_path.front()
-	var motion := scout.position.move_toward(goal, CLIMB_SPEED * delta) - scout.position
-	if scout.test_move(scout.global_transform, motion):
-		scout.position = _climb_origin
-		_climb_path.clear()
-		scout_state = ScoutState.WALK
-		return
-	scout.position += motion
-	if scout.position.distance_squared_to(goal) < 0.000001:
-		scout.position = goal
-		_climb_path.pop_front()
-		if _climb_path.is_empty():
-			scout_state = ScoutState.WALK
 
 
 func _advance_hide(delta: float) -> void:

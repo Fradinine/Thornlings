@@ -2,6 +2,330 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 17, 2026 — Recover from a locked checkpoint after capture
+
+Getting caught still ends the raid. If the game cannot clear the checkpoint, it pauses to explain. On quit, you can retry clearing the checkpoint or choose **Quit anyway** after seeing that the saved raid may return next time.
+
+![The quit confirmation warns that the captured raid may return and focuses Retry clearing checkpoint](docs/changelog/godot-capture-checkpoint-recovery.jpg)
+
+In the Windows package, a real file lock reproduced the failure in cottage 682-100. Retrying after unlocking cleared the checkpoint and the next launch started fresh. The separate Quit anyway test preserved the checkpoint. An ordinary capture cleared its checkpoint directly. All five packaged raids, all four Godot test suites, and standalone startup passed. Physical-controller and Steam installation testing remain pending.
+
+## December 17, 2026 — Keep Windows build checks out of player profiles
+
+The Windows build now gives its headless checks a temporary player profile. A clean build preserved an existing checkpoint, raid setup, display and audio settings, and the startup log in a simulated player profile. The package passed all five raid checks and standalone startup. All four Godot smoke suites passed. A forced verification failure restored the caller’s Windows app data path and kept the build in staging. Steam installation testing remains pending.
+
+## December 17, 2026 — Check Windows startup before finishing the build
+
+Each Windows build now launches the exported game and checks that it reaches the cottage before creating the final release folder. If startup fails, the package stays in staging with a log path for troubleshooting.
+
+The new Windows build passed the standalone launch and all five packaged raids. All four Godot smoke suites passed. A test package that passed the packaged raid checks and then opened the wrong scene stayed in staging. Steam installation and Steam Deck hardware testing remain pending.
+
+## December 17, 2026 — Verify the standalone Windows launch
+
+The release check opens the packaged Windows game from a folder with spaces and verifies that it reaches the cottage in a fresh player profile. It saves the startup log for troubleshooting.
+
+The current build passed the standalone launch check, all five packaged raid checks, and all four Godot smoke suites. The launch check rejected a package with missing game data and a test package that opened a different scene. Steam installation and Steam Deck hardware testing remain pending.
+
+## December 16, 2026 — Mute game sound from Pause
+
+Choose **Mute sound** or **Unmute sound** in Pause. Thornlings remembers the choice across launches. The HUD still shows directional footstep cues when game sound is muted.
+
+![The pause menu shows the Unmute sound action after muting the game](docs/changelog/godot-pause-audio-setting.jpg)
+
+The Windows package verified controller mute, keyboard unmute, both settings across relaunches, and a visible footstep cue while muted. The standalone executable launched, all five packaged raid checks passed, and all four Godot smoke suites passed. Listening on physical output and Steam installation testing remain pending.
+
+## December 16, 2026 — Switch fullscreen with F11
+
+Press **F11** during a raid or in Pause to switch display modes. Thornlings remembers the selected mode and returns to your previous window size when leaving fullscreen.
+
+The Windows package passed the shortcut, key repeat, menu focus, and relaunch checks. The standalone executable accepted a native F11 key message from a folder with spaces in its path. All five packaged cottages and all four Godot smoke suites passed. Steam installation testing is pending.
+
+## December 16, 2026 — Keep the scout still when resuming with the stick held
+
+A stick tilt used to select **Resume** can no longer send the scout walking as soon as the menu closes. Release held movement controls to move again. If the controls are already idle, your next move works immediately.
+
+The 1280×800 Windows package passed simulated controller checks in 682-100 and 42-100 and a fresh keyboard movement check. The standalone executable launched, all five packaged raid checks passed, and all four Godot smoke suites passed. Physical-controller and Steam Input testing are pending.
+
+## December 16, 2026 — Protect loot before the first save
+
+**Retry** and **New raid** now ask before discarding loot in an active raid, including loot already unloaded at the green exit. **Cancel** is selected first and returns you to the same raid. An early retry with an empty pack and no secured loot stays immediate.
+
+![New raid asks before discarding loot secured at the exit in 42-100](docs/changelog/godot-unsaved-loot-confirmation.jpg)
+
+The Windows package passed tests with carried loot in 682-100 and secured loot in 42-100. It also passed the saved-checkpoint flow, all five packaged cottage raids, and all four Godot smoke suites. Steam installation testing is pending.
+
+## December 16, 2026 — Recover if a saved checkpoint blocks extraction
+
+If Windows blocks Thornlings from clearing a checkpoint, **End raid** pauses and explains the problem. Your secured loot stays in the current raid. Choose **Resume**, then **End raid** again once the file is available.
+
+![End raid paused at the green exit because the active checkpoint could not be cleared](docs/changelog/godot-extraction-checkpoint-recovery.jpg)
+
+The Windows build passed under a real file lock in cottages 682-100 and 42-100. Retrying finished the raid after unlocking, and relaunching started fresh. All five cottages and all four Godot smoke suites passed. Steam installation testing is pending.
+
+## December 16, 2026 — Give a fresh raid a search objective
+
+A fresh raid starts with **Find something to steal**. After you pick up loot, the HUD points you back to the green exit. At the exit it prompts you to unload, then lets you decide whether to leave or go back for more.
+
+![The empty-handed scout starts with a search objective at the green exit](docs/changelog/godot-first-raid-objective.jpg)
+
+![After picking up loot in the kitchen, the objective points back to the green exit](docs/changelog/godot-return-with-loot-objective.jpg)
+
+The rendered Windows package passed the route in cottages 682-100 and 42-100. The packed smoke suite checked the full loop in all five cottages, and all four source suites passed. First-time player comprehension and timing still need a playtest.
+
+## December 16, 2026 — Play through the exported raid before finalizing a Windows build
+
+The Windows builder now runs the generated raid smoke suite against the exported game data. This checks that the scout can reach loot, unload at the exit, and finish a raid with controller input. The suite also checks pursuit, capture, and pause and quit actions.
+
+The new package passed the raid suite, loaded all five cottages, and launched as a standalone Windows game. A deliberate test error kept a second package in staging. All four source smoke suites passed. Physical input and Steam installation testing are pending.
+
+## December 16, 2026 — Fill taller Windows displays
+
+The raid and HUD now use the full height of a 16:10 Windows window. The view keeps its proportions and the pause menu stays centered.
+
+![The raid uses the full 1280×800 frame](docs/changelog/godot-raid-1280x800.jpg)
+
+![The pause menu stays centered in the taller window](docs/changelog/godot-pause-1280x800.jpg)
+
+Verified the rendered frame, HUD bounds, and controller pause and resume at 1280×800 and after resizing to 800×450. The standalone Windows executable launched, all five cottages loaded, and all four source smoke suites passed. Steam Deck and Proton testing are pending.
+
+## December 16, 2026 — Confirm before discarding a saved raid
+
+With a saved checkpoint active, **Retry** and **New raid** ask before discarding it. **Cancel** returns to the current raid. Confirming **Retry** restarts the same cottage, while confirming **New raid** opens a different one.
+
+![New raid waits for confirmation, with Cancel selected and the current raid visible behind the prompt](docs/changelog/godot-saved-raid-restart-confirmation.jpg)
+
+The Windows package passed keyboard and simulated controller checks for cancel, confirm, and window close while the prompt was open. A locked checkpoint stayed intact and the raid could continue. All five cottages loaded and all four Godot smoke suites passed. Steam installation testing is pending.
+
+## December 16, 2026 — Use the left stick in pause menus
+
+Tilt the left stick up or down to select a Pause or Quit option, then press **A / Cross** to choose it. Return the stick to center between moves in the same direction. If the stick is held while opening a menu, the initial choice stays focused.
+
+The Windows package passed simulated stick navigation and confirmed quit at 1280×800. All five cottages loaded and all four Godot smoke suites passed. Physical-controller and Steam Input testing are pending.
+
+## December 16, 2026 — Show when a saved raid cannot load
+
+If Thornlings finds a damaged or incompatible checkpoint, it pauses before the fresh raid begins. Choose **Resume** to play in your preferred cottage. The original checkpoint remains on disk.
+
+![The startup notice explains that the saved raid could not be restored and a fresh raid is ready](docs/changelog/godot-checkpoint-startup-notice.jpg)
+
+The Windows package passed missing, valid, corrupt, and unsupported-version checkpoint checks. Keyboard and simulated controller input could start the fresh raid, and both unusable files stayed byte for byte intact. The standalone game launched and all four Godot smoke suites passed. Steam installation testing is pending.
+
+## December 15, 2026 — Recover when a checkpoint save fails
+
+If **Save and quit** cannot write your checkpoint, the raid stays paused with **Retry save** selected. You can cancel and return to the raid or choose **Quit without saving**. Any earlier checkpoint remains available.
+
+![After a locked file prevents saving, the quit confirmation focuses Retry save](docs/changelog/godot-checkpoint-save-recovery.jpg)
+
+Verified with a locked checkpoint file in an isolated Windows profile. Quitting without saving preserved the previous file byte for byte, and retrying after release saved the updated raid. All four Godot smoke suites passed. Steam installation testing is pending.
+
+## December 15, 2026 — Give the Windows preview a Thornlings icon
+
+The Windows executable and game window now show the goggled scout. Windows file details list the product as **Thornlings**. The preview uses `0.0.0.0` until a release version is assigned.
+
+![Goggled scout icon extracted from the running Windows game window](docs/changelog/godot-windows-scout-icon.png)
+
+Verified the file icon, running window icon, and file details on Windows. The standalone game launched, all five packaged cottages loaded, and all four Godot smoke suites passed. Steam installation is pending.
+
+## December 15, 2026 — Remember the Windows window size
+
+Resize the window, then quit normally to keep that size for your next launch. You can also switch to fullscreen and return to the same window size. If the saved window is too large for the current display, Thornlings fits it to the available space.
+
+![The raid reopened in its saved 1100×660 window](docs/changelog/godot-restored-window-size.jpg)
+
+The standalone Windows EXE restored a 1100×660 client area. The package also passed a fullscreen round trip across launches, legacy and invalid preference checks, and a test with a window larger than the screen. All four Godot smoke suites passed. Steam Deck testing is pending.
+
+## December 15, 2026 — Open and close the backpack from a controller
+
+Press **Y / Triangle** to open the backpack. **B / Circle** cancels a pending move or closes the pack. The HUD shows the applicable shortcuts when a controller is in use.
+
+![Y or Triangle opens the backpack without changing the selected action](docs/changelog/godot-controller-open-backpack.jpg)
+
+![B or Circle cancels the spoon placement preview and returns to the open pack](docs/changelog/godot-controller-cancel-backpack-move.jpg)
+
+The Windows package passed simulated controller and keyboard checks, and the standalone EXE launched. All five packaged cottages loaded and all four Godot smoke suites passed. Physical-controller and Steam Input tests are pending.
+
+## December 15, 2026 — Pause when switching away from the game
+
+Switch to another window or minimize Thornlings during a raid and the scout and human freeze in place. On return, select **Resume** to continue. A quit confirmation stays open if you were already looking at it.
+
+![The Windows raid waits at Resume after the game window is restored](docs/changelog/godot-window-focus-paused.jpg)
+
+The Windows package passed native minimize, restore, and window focus transfer checks. All four Godot smoke suites passed and the standalone EXE launched. Steam overlay and Steam Deck behavior are pending verification.
+
+## December 15, 2026 — Pause when the active controller disconnects
+
+If the controller you are using disconnects during a raid, the scout and human freeze in place. Reconnect and select **Resume**, or use the keyboard to continue. Disconnecting an unused controller leaves the raid running.
+
+![The raid is paused after a controller disconnect, with Resume ready to select](docs/changelog/godot-controller-disconnected.jpg)
+
+All four Godot smoke suites passed. The Windows executable launched from a separate folder, and the exported game passed simulated disconnect, reconnect, and keyboard resume checks. Physical-controller and Steam testing are pending.
+
+## December 15, 2026 — Confirm before closing the Windows game
+
+Use the window close button or **Alt+F4** to open the quit confirmation. **Cancel** returns to Pause. After unloading at the green exit, the confirmation offers **Save and quit**.
+
+![A close request at the green exit offers Save and quit](docs/changelog/godot-window-close-save.jpg)
+
+A native Windows close message left the standalone game waiting for a choice. In the exported game, the window-close path saved at the exit and restored the raid after relaunch. All four Godot smoke suites passed. Steam installation and Steam Deck testing are pending.
+
+## December 15, 2026 — Check the game data before finalizing a Windows build
+
+The Windows build command now opens the packaged game data and checks that the default scene is the playable cottage and every map loads with its patrol and loot art. A build takes its final folder name after these checks pass.
+
+The verified package launched from a second directory. A deliberately incomplete package stayed in staging with a missing-map error. All four Godot smoke suites passed. Steam installation and Steam Deck testing are pending.
+
+## December 15, 2026 — Save a raid at the green exit
+
+Unload your backpack at the green exit, open **Pause**, and confirm **Save and quit**. Relaunching returns your scout to the exit with secured loot, dropped items, and spent tools preserved. The human begins a fresh patrol.
+
+![Save and quit is ready after unloading one item at the exit](docs/changelog/godot-raid-save-confirmation.jpg)
+
+![A relaunch restores the same cottage and scout with one item secured and the powder spent](docs/changelog/godot-raid-checkpoint-restored.jpg)
+
+All four Godot smoke suites passed. A staged Windows pack check verified canceling, saving, restoring from another build folder, clearing the checkpoint after extraction, and ignoring invalid data. The standalone EXE launched cleanly. Physical-controller, Steam installation, and Steam Deck testing are pending.
+
+## December 14, 2026 — Package the Windows preview with Godot notices
+
+The Windows build command now puts the executable, game data, and Godot license notices in one folder. Launch **Thornlings.exe** from that folder to play the cottage raid.
+
+The packaged executable launched cleanly. The data loaded all five cottages and their loot art, the notes include the engine and component licenses, and all four Godot smoke suites passed. Game asset attribution and Steam installation checks are pending.
+
+## December 14, 2026 — Keep your scout and cottage between launches
+
+Choose a scout appearance or start a **New raid** and the Windows preview remembers both choices. The next launch opens a fresh attempt in the saved cottage with the same scout. A new profile starts with the Goggled scout in cottage 682-100.
+
+All four Godot smoke suites passed. The exported game restored both choices from a second install folder and fell back to defaults for unknown saved IDs. The rebuilt Windows executable launched cleanly. Steam installation and Steam Deck testing are pending.
+
+## December 14, 2026 — Confirm the highlighted controller action
+
+Use the D-pad to choose an action and **A / Cross** to confirm it. When no action is highlighted, **A / Cross** highlights the first choice. After unloading loot, this gives you a chance to see **End raid** before confirming it. You can still return for more loot.
+
+![One item is secured and the controller has highlighted End raid while the raid stays active](docs/changelog/godot-controller-end-raid.jpg)
+
+All four Godot smoke suites passed. A simulated controller completed a full loot pickup and extraction from cottage 682-100 using the exported game data. The rebuilt Windows executable launched cleanly. Physical-controller, Steam installation, and Steam Deck tests are pending.
+
+## December 14, 2026 — Remember the desktop display mode
+
+The Windows build remembers the last windowed or fullscreen choice from the pause menu. It restores the choice on the next launch, even if you move the build to another folder. New profiles start windowed.
+
+All four Godot smoke suites passed. The exported data restored fullscreen across separate launches, saved the switch back to windowed, and opened windowed with an invalid preference. The rebuilt standalone executable launched cleanly. Steam installation and Steam Deck testing are pending.
+
+## December 14, 2026 — Switch between windowed and fullscreen play
+
+Pause the Windows build and choose **Enter fullscreen**. Choose **Return to windowed** to restore the window, then resume the same raid. The display choice applies to the current session.
+
+![The keyboard and controller can focus Enter fullscreen in the pause menu](docs/changelog/godot-display-windowed.jpg)
+
+![The pause menu stays open in fullscreen and offers Return to windowed](docs/changelog/godot-display-fullscreen.jpg)
+
+All four Godot smoke suites passed. A test using the exported game data switched to fullscreen with simulated controller input, restored a 1280×800 window with the keyboard, and resumed the raid. The rebuilt Windows executable launched successfully. Physical-controller and Steam Deck testing are pending.
+
+## December 14, 2026 — Pause or quit from a raid
+
+Use **Pause**, **Escape**, or the controller's **Menu/Start** button to pause the cottage raid. **Resume** picks up where you left off. **Quit to desktop** asks for confirmation before closing the game.
+
+![The pause menu over the frozen raid with Resume focused](docs/changelog/godot-windows-pause.jpg)
+
+![The quit confirmation explains that the current raid will be lost and focuses Cancel](docs/changelog/godot-windows-quit.jpg)
+
+All four Godot smoke suites passed. Keyboard, controller, and touch inputs were simulated. The rebuilt Windows executable launched successfully, and the menu screenshots and confirmed exit came from the exported game data. Physical-controller and Steam installation tests are pending.
+
+## December 14, 2026 — Standalone Windows preview
+
+The Windows build opens directly into the generated cottage raid. The executable and its game data run together from a standalone folder. Desktop launch and the packaged cottage layouts passed local checks. Testing through Steam is pending.
+
+## December 14, 2026 — Find sugar on the kitchen worktop
+
+Climb up to collect the sugar. The cottage seed puts it on the tabletop or in one of two spots on the counter, and Retry brings it back to the same place. Pick it up when you're on the worktop, then bring it down to the green exit. The other four items are still available from the floor.
+
+![Sugar on the tabletop in cottage 42-100, with the Take sugar action visible](docs/changelog/godot-cottage-sugar-table.jpg)
+
+![Sugar beside the counter towel in cottage 682-100](docs/changelog/godot-cottage-sugar-counter.jpg)
+
+All four Godot smoke suites passed. The generated raid test collects the sugar in all five cottages, rejects a pickup from below, and carries sugar down to unload in 682-100. The screenshots show staged desktop play. Physical-device playtests are pending.
+
+## December 14, 2026 — Climb above the kitchen floor
+
+In a generated cottage, move toward the chair rungs to climb. Follow the tablecloth to the tabletop, cross the breadboard to the counter, and take the towel back down. Each climb works in both directions. The human can still see the Thornling up high, but his floor-level attacks cannot reach the raised route.
+
+![The Thornling climbs the cloth from the chair seat to the tabletop](docs/changelog/godot-cottage-climb-cloth.jpg)
+
+![The Thornling crosses the breadboard toward the counter](docs/changelog/godot-cottage-climb-breadboard.jpg)
+
+All four Godot smoke suites passed. The generated raid test traverses the route in all five layouts, including mirrored kitchens, checks floor attack reach and raised loot drops, and retries during a climb. The screenshots show staged desktop play. Physical-device playtests are pending.
+
+## December 14, 2026 — Unload loot and make another trip
+
+Bring loot to the green exit and choose **Unload pack**. It empties and closes the backpack, adds the items to the **Secured** total, and keeps the raid running. Head back inside for more loot or choose **End raid** at the exit once the backpack is empty. The final message counts everything you unloaded during that raid.
+
+![The green exit offers Unload pack while the backpack holds an apple and a spoon](docs/changelog/godot-cottage-exit-unload.jpg)
+
+![Both items are secured and the scout can head back inside or choose End raid](docs/changelog/godot-cottage-exit-secured.jpg)
+
+All four Godot smoke suites passed. The generated raid test unloads and extracts in all five cottages and verifies that two trips count toward the same total. The screenshots show a staged desktop raid. Physical-device playtests are pending.
+
+## December 14, 2026 — Drag pickups straight into the backpack
+
+Drag a loot button with your mouse or a finger to open the backpack and choose an exact slot. A click or tap still packs automatically, and the keyboard and controller pickup actions still work. Releasing over occupied cells drops the item with a clatter nearby humans can investigate. Return to the pickup button or release outside the grid to cancel quietly.
+
+![The apple previews an open two-by-two space before the scout picks it up](docs/changelog/godot-cottage-pickup-preview.jpg)
+
+![The cloth overlaps a packed apple and the HUD warns that releasing it will clatter](docs/changelog/godot-cottage-pickup-blocked.jpg)
+
+All four Godot smoke suites passed. The generated raid test exercises exact mouse and touch placement, blocked drops, quiet cancellation, and moving out of reach during a drag. The screenshots show a staged desktop raid. Physical-device playtests are pending.
+
+## December 14, 2026 — Drag packed loot with mouse or touch
+
+Drag an item inside the open backpack to preview a new spot. Release over a valid rectangle to place it. A blocked slot or interrupted drag leaves it where it was. On touch, one finger can move the Thornling with the left joystick while another rearranges the pack.
+
+![The cloth previews a new slot while the left joystick stays active](docs/changelog/godot-cottage-drag-touch.jpg)
+
+![The cloth has moved and the spoon fills the cleared column](docs/changelog/godot-cottage-drag-fits.jpg)
+
+All four Godot smoke suites passed. The screenshots are from staged desktop play with simulated touch. Dragging items from the pickup button and physical-device playtests are pending.
+
+## December 13, 2026 — Rearrange loot in the backpack
+
+Choose **Next item** and then **Move** for the highlighted loot. **Next slot** cycles through valid places for its shape, and **Place** confirms your choice. You can cancel quietly. The human keeps moving while you reorganize. Moving a folded cloth can open the full column a spoon needs.
+
+![The cloth previews a new space on the bottom row with controller prompts on the right](docs/changelog/godot-cottage-repack-preview.jpg)
+
+![The spoon fits in the newly cleared column after the cloth moves](docs/changelog/godot-cottage-repack-spoon.jpg)
+
+All four Godot smoke suites passed. They verify overlap rejection, slot previews, quiet cancellation, ongoing movement, and the newly usable spoon slot. The screenshots show staged desktop pickups with simulated controller input. Drag placement and physical-device playtests are pending.
+
+## December 13, 2026 — Dropping loot makes noise
+
+Open **Backpack**, use **Next item** to highlight what you want to leave behind, and select its **Drop** action. It frees those slots and puts the item where the Thornling is standing. A nearby human can wake and investigate the clatter. You can pick the item up again if you have room.
+
+![The spoon is highlighted in the backpack while the human rests across the doorway](docs/changelog/godot-cottage-drop-selection.jpg)
+
+![The dropped spoon can be picked up again as the human investigates the clatter](docs/changelog/godot-cottage-drop-clatter.jpg)
+
+All four Godot smoke suites passed. The new check verifies selection, drop, recollection, sound investigation through a doorway, and Retry. The screenshots show a staged desktop encounter. Manual placement and physical-device testing are pending.
+
+## December 13, 2026 — Shaped loot fills a real backpack
+
+The generated Godot raid uses the browser prototype's 4×3 backpack. Taking loot fills the first group of cells that fits. The apple fills a 2×2 square, the spoon needs a three-cell column, and folded cloth takes a two-cell row. Select **Backpack** to see the layout while the raid continues. An item stays on the floor if its shape cannot fit.
+
+![An apple, spoon, and folded cloth fill nine cells on the desktop backpack](docs/changelog/godot-cottage-backpack-packed.jpg)
+
+![The spoon remains available while the backpack has four empty cells but no clear column, shown with touch controls](docs/changelog/godot-cottage-backpack-fit.jpg)
+
+All four Godot smoke suites passed. The tests check overlapping and duplicate placements, the missing-column case, movement with the panel open, and Retry. The screenshots show staged desktop pickups and simulated touch. Manual placement and physical-device playtests are pending.
+
+## December 13, 2026 — See what you're stealing
+
+Apples, spoons, buttons, cloth, and sugar have their own Sprite Rig art in the generated Godot raid. Their frames follow the proportions of their backpack footprints. Look toward an item and get close to see its named pickup action.
+
+![The Thornling spots an apple and the right-side action reads Take apple](docs/changelog/godot-cottage-loot-apple.jpg)
+
+![The tall, narrow spoon keeps its shape and gives a separate Take spoon action](docs/changelog/godot-cottage-loot-spoon.jpg)
+
+![The short, wide folded cloth appears with Take cloth](docs/changelog/godot-cottage-loot-cloth.jpg)
+
+All four Godot smoke suites passed. They verify the art and proportions across all five maps and check that a sprite appears in view, disappears on pickup, and returns on Retry. The captures use staged pickups from the desktop build. Physical-device readability testing is pending.
+
 ## December 13, 2026 — Drop the quilt in generated kitchens
 
 Find the brass loop in the kitchen aisle. **Drop quilt** appears when the human passes beneath the quilt. Pull it to knock him out for six seconds and save your sleep powder for later. The quilt stays down after he wakes. Retry puts it back in the same place.

@@ -53,7 +53,11 @@ func _ready() -> void:
 	_guard = Characters.new()
 	add_child(_guard)
 	_guard.load_sheet("guard", Characters.GUARD_HEIGHT)
-	show_layout(0)
+	show_layout(_initial_layout_index())
+
+
+func _initial_layout_index() -> int:
+	return 0
 
 
 func _read_json(path: String) -> Variant:
@@ -124,7 +128,7 @@ func show_layout(index: int) -> void:
 		_add_box($Geometry, position_on_floor, size, BASKET_COLOR, true)
 
 	for item: Array in layout.items:
-		loot_markers.append(_add_marker(item, LOOT_COLOR, 0.22 if show_inspection else 0.08))
+		loot_markers.append(_add_loot_marker(item))
 	_add_marker(layout.exit, EXIT_COLOR, 0.42)
 
 	var camera: Camera3D = $Camera3D
@@ -191,6 +195,10 @@ func _draw_patrol_route() -> void:
 	route.mesh = trail
 	route.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	$Markers.add_child(route)
+
+
+func _add_loot_marker(item: Array) -> MeshInstance3D:
+	return _add_marker(item, LOOT_COLOR, 0.22 if show_inspection else 0.08)
 
 
 func _add_marker(point: Array, color: Color, width: float) -> MeshInstance3D:

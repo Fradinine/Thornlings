@@ -1,12 +1,15 @@
 extends Node3D
 
 const KitchenSet := preload("res://kitchen_set.gd")
+const RaidClimb := preload("res://raid_climb.gd")
+const FLOOR_HEIGHT := 0.018
 const TEMPLATE_ROOM := Rect2(7, 3, 6, 5)
 const TEMPLATE_PATROL := Vector3(8.82, 0, 6.82)
 
 var kitchen_area: Rect2
 var entrance: Vector3
 var mirrored := false
+var climbs: Array[Dictionary] = []
 
 
 func furnish(layout: Dictionary) -> void:
@@ -27,6 +30,7 @@ func furnish(layout: Dictionary) -> void:
 			entrance = Vector3(door.x, 0, door.y + 0.5)
 			mirrored = is_equal_approx(entrance.x, kitchen_area.end.x)
 			_build_fitted_furniture()
+			_fit_climbs()
 			return
 	push_error("The cottage kitchen needs a doorway on either side of its room.")
 
@@ -43,6 +47,24 @@ func fitted_area(area: Rect2) -> Rect2:
 	var first := fitted_point(Vector3(area.position.x, 0, area.position.y))
 	var last := fitted_point(Vector3(area.end.x, 0, area.end.y))
 	return Rect2(Vector2(first.x, first.z), Vector2(last.x - first.x, last.z - first.z)).abs()
+
+
+func supports_raised(point: Vector3) -> bool:
+	var offset := (Vector2(point.x, point.z) - kitchen_area.position) / kitchen_area.size
+	if mirrored:
+		offset.x = 1.0 - offset.x
+	var template := TEMPLATE_ROOM.position + offset * TEMPLATE_ROOM.size
+	return KitchenSet.supports_raised(Vector3(template.x, point.y, template.y))
+
+
+func _fit_climbs() -> void:
+	for link in RaidClimb.kitchen_links():
+		var start := fitted_point(link.from)
+		var finish := fitted_point(link.to)
+		if is_zero_approx(start.y):
+			start.y = FLOOR_HEIGHT
+		var direction := Vector2(finish.x - start.x, finish.z - start.z).normalized()
+		climbs.append({"from": start, "over": fitted_point(link.over), "to": finish, "direction": direction})
 
 
 func patrol_position(point: Vector2) -> Vector2:
