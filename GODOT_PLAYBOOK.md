@@ -124,3 +124,9 @@ Open `cottage.tscn` and press **F6** to watch the route after rolling a layout. 
 Open [cottage_raid.tscn](godot/cottage_raid.tscn) and press **F6**. This scene uses the preview's fitted geometry and patrol, the painted characters, and the shared raid controls and sight filter. Take a floor item, then return to the green mat to extract. The rendered wall caps are shorter where they would hide the scout, and the wall collision stays at the full height used by the preview.
 
 Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to repeat the round trip in each cottage. The test drives scout movement and the same contextual action signal used by the buttons. Keep these routes passing when bringing over climbing, pursuit, and equipment.
+
+### 2026-12-10 · HUD input switching
+
+Update the HUD from input events. Treat deliberate left-stick movement and pressed controller buttons as controller input. Filter emulated pointer events using `InputEvent.DEVICE_ID_EMULATION` and keep the same action buttons when changing their captions and sizes. Hit-test a first touch before resizing its target, and let the GUI finish a mouse click before reflowing the buttons. [Godot InputEvent reference](https://docs.godotengine.org/en/stable/classes/class_inputevent.html)
+
+Run `godot --headless --path godot --fixed-fps 60 --script res://tests/raid_controls_smoke.gd` to exercise changes between keyboard, controller, touch, and mouse. The kitchen suite covers a context action pressed by a second finger while the first finger keeps the joystick active.
