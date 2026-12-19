@@ -332,3 +332,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T17 / T24 / T32 | The generated cottage preview fits the chair, table, counter, breadboard, and cloths into each kitchen. Door orientation determines the mirror, and the kitchen patrol marker moves into the aisle. The table, seat, and counter use the prototype's heights.
 - Verification | Both smoke suites passed. The cottage test checks furniture bounds, the chair and worktop heights, both breadboard seams, and a clear entry-to-patrol segment in all five layouts. Desktop captures show both orientations. Connecting the fitted rooms to live raids and the separate climbing work is pending.
+
+## Godot cross-room patrol — December 10, 2026
+
+- T07 / T17 / T24 | The cottage preview now builds a guard route around walls, baskets, and room-relative furniture. The human walks through every room and pauses at the route's stops.
+- Verification | Both Godot smoke suites passed. The cottage test checks every route's room coverage, guard-width clearance against colliders, and repeatability. Desktop captures show the human crossing the kitchen doors of 682-100 and 42-100. Live pursuit across these rooms is pending.

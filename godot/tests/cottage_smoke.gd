@@ -2,6 +2,7 @@ extends SceneTree
 
 const KitchenSet := preload("res://kitchen_set.gd")
 const CottageKitchen := preload("res://cottage_kitchen.gd")
+const CottagePatrol := preload("res://cottage_patrol.gd")
 
 
 func _initialize() -> void:
@@ -15,7 +16,10 @@ func _check_cottage() -> void:
 	await scene_changed
 
 	var cottage := current_scene as Node3D
+	cottage.set_physics_process(false)
 	var initial: Dictionary = cottage.get("layout")
+	var patrol: CottagePatrol = cottage.get("patrol")
+	var initial_route := patrol.points.duplicate()
 	if initial.get("code") != "682-100":
 		_fail("Expected cottage map code 682-100.")
 		return
@@ -54,17 +58,24 @@ func _check_cottage() -> void:
 	picker.item_selected.emit(0)
 	await physics_frame
 	await physics_frame
-	if cottage.get("layout") != initial or not _check_geometry(cottage, initial):
-		_fail("Revisiting a map code must restore its geometry.")
+	if cottage.get("layout") != initial or patrol.points != initial_route or not _check_geometry(cottage, initial):
+		_fail("Revisiting a map code must restore its geometry and patrol.")
 		return
-	print("Cottage preview passed: %d codes, %d footprints, fitted furniture and clear routes, and deterministic reloads." %
+	var guard: Node3D = cottage.get("_guard")
+	var before := guard.position
+	for frame in range(90):
+		cottage.call("_physics_process", 1.0 / 60.0)
+	if guard.position.distance_to(before) < 0.25:
+		_fail("The guard should resume walking after the opening patrol pause.")
+		return
+	print("Cottage preview passed: %d codes, %d footprints, clear cross-room patrols, and deterministic reloads." %
 		[picker.item_count, footprints.size()])
 	quit()
 
 
 func _check_geometry(cottage: Node3D, layout: Dictionary) -> bool:
-	if cottage.get_node("Markers").get_child_count() != layout.items.size() + layout.patrol.size() + 1:
-		_fail("Expected a marker for every loot item, patrol point, and the exit.")
+	if cottage.get_node("Markers").get_child_count() != layout.items.size() + layout.patrol.size() + 2:
+		_fail("Expected loot, patrol, and exit markers plus the patrol route.")
 		return false
 	var bodies := cottage.get_node("Geometry").find_children("*", "StaticBody3D", true, false)
 	if bodies.size() != layout.solids.size() + 1:
@@ -93,7 +104,7 @@ func _check_geometry(cottage: Node3D, layout: Dictionary) -> bool:
 			_fail("Blocked doorway at %s." % center)
 			return false
 
-	return _check_kitchen(cottage, layout, space)
+	return _check_kitchen(cottage, layout, space) and _check_patrol(cottage, layout, space)
 
 
 func _check_kitchen(cottage: Node3D, layout: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
@@ -133,6 +144,36 @@ func _check_kitchen(cottage: Node3D, layout: Dictionary, space: PhysicsDirectSpa
 			_fail("Kitchen furniture blocks the route from the entry to the patrol point.")
 			return false
 	print("Cottage %s passed walls, doorways, and furniture fit." % layout.code)
+	return true
+
+
+func _check_patrol(cottage: Node3D, layout: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
+	var patrol: CottagePatrol = cottage.get("patrol")
+	if patrol.points.size() < 2 or not patrol.points[0].is_equal_approx(patrol.points[-1]) \
+			or patrol.stops.size() != layout.patrol.size():
+		_fail("The patrol should form a closed loop with one stop per waypoint.")
+		return false
+	var visited := {}
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.34, 1.66, 0.34)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = KitchenSet.BODY
+	for index in range(1, patrol.points.size()):
+		var previous := patrol.points[index - 1]
+		var next := patrol.points[index]
+		for point: Vector2 in [previous, previous.lerp(next, 0.5), next]:
+			query.transform = Transform3D(Basis.IDENTITY, Vector3(point.x, 0.88, point.y))
+			if not space.intersect_shape(query, 1).is_empty():
+				_fail("Guard-width patrol blocked in cottage %s at %s." % [layout.code, point])
+				return false
+		for room: Dictionary in layout.rooms:
+			if Rect2(room.x, room.y, room.w, room.h).has_point(next):
+				visited[room.id] = true
+	if visited.size() != layout.rooms.size():
+		_fail("The guard's route should visit every room.")
+		return false
+	print("Cottage %s passed the patrol clearance and room coverage checks." % layout.code)
 	return true
 
 

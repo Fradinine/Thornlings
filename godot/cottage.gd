@@ -1,6 +1,9 @@
 extends Node3D
 
 const CottageKitchen := preload("res://cottage_kitchen.gd")
+const CottagePatrol := preload("res://cottage_patrol.gd")
+const Characters := preload("res://raid_characters.gd")
+const PATROL_SPEED := 0.64
 const COTTAGE_PATH := "res://fixtures/cottage-682-100.json"
 const VARIANTS_PATH := "res://fixtures/cottage-variants.json"
 const FLOOR_COLOR := Color(0.44, 0.34, 0.22)
@@ -21,7 +24,13 @@ const ROOM_COLORS := {
 
 var layout: Dictionary
 var kitchen: CottageKitchen
+var patrol := CottagePatrol.new()
 var _layouts: Array[Dictionary] = []
+var _guard: Characters
+var _guard_heading := Vector2.RIGHT
+var _patrol_index := 1
+var _patrol_pause := 0.0
+var _patrol_age := 0.0
 
 
 func _ready() -> void:
@@ -38,6 +47,9 @@ func _ready() -> void:
 	_roll_button.disabled = _layouts.size() < 2
 	_map_picker.item_selected.connect(show_layout)
 	_roll_button.pressed.connect(_roll_layout)
+	_guard = Characters.new()
+	add_child(_guard)
+	_guard.load_sheet("guard", Characters.GUARD_HEIGHT)
 	show_layout(0)
 
 
@@ -104,15 +116,71 @@ func show_layout(index: int) -> void:
 
 	for item: Array in layout.items:
 		_add_marker(item, LOOT_COLOR, 0.22)
-	for waypoint: Array in layout.patrol:
-		var position := kitchen.patrol_position(Vector2(waypoint[0], waypoint[1]))
-		_add_marker([position.x, position.y], PATROL_COLOR, 0.14)
 	_add_marker(layout.exit, EXIT_COLOR, 0.42)
 
 	var camera: Camera3D = $Camera3D
 	camera.position = center + Vector3(9, 12, 9)
 	camera.look_at(center)
 	camera.size = maxf(width, depth) * 1.15
+	_start_patrol(camera)
+
+
+func _start_patrol(camera: Camera3D) -> void:
+	_guard.visible = patrol.build(layout, kitchen)
+	if not _guard.visible:
+		return
+	for index in patrol.stops:
+		var stop := patrol.points[index]
+		_add_marker([stop.x, stop.y], PATROL_COLOR, 0.14)
+	_draw_patrol_route()
+	var first := patrol.points[0]
+	_guard.position = Vector3(first.x, 0.018, first.y)
+	_guard_heading = first.direction_to(patrol.points[1])
+	_patrol_index = 1
+	_patrol_pause = 0.65
+	_patrol_age = 0.0
+	_guard.pose(_guard_heading, &"idle", 0.0, camera)
+
+
+func _physics_process(delta: float) -> void:
+	if _guard == null or not _guard.visible:
+		return
+	var camera: Camera3D = $Camera3D
+	if _patrol_pause > 0.0:
+		_patrol_pause = maxf(0.0, _patrol_pause - delta)
+		_guard.pose(_guard_heading, &"idle", 0.0, camera)
+		return
+	var current := Vector2(_guard.position.x, _guard.position.z)
+	var destination := patrol.points[_patrol_index]
+	_guard_heading = current.direction_to(destination)
+	var step := current.move_toward(destination, PATROL_SPEED * delta)
+	_guard.position = Vector3(step.x, _guard.position.y, step.y)
+	_patrol_age += delta
+	_guard.pose(_guard_heading, &"walk", _patrol_age, camera)
+	if step.is_equal_approx(destination):
+		if patrol.stops.has(_patrol_index):
+			_patrol_pause = 0.65
+		_patrol_index = _patrol_index + 1 if _patrol_index < patrol.points.size() - 1 else 1
+
+
+func _draw_patrol_route() -> void:
+	var trail := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = PATROL_COLOR.lightened(0.13)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	trail.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
+	for index in range(1, patrol.points.size()):
+		var start := patrol.points[index - 1]
+		var end := patrol.points[index]
+		var side := start.direction_to(end).orthogonal() * 0.022
+		for point: Vector2 in [start + side, start - side, end + side, end + side, start - side, end - side]:
+			trail.surface_add_vertex(Vector3(point.x, 0.025, point.y))
+	trail.surface_end()
+	var route := MeshInstance3D.new()
+	route.mesh = trail
+	route.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	$Markers.add_child(route)
 
 
 func _add_marker(point: Array, color: Color, width: float) -> void:
