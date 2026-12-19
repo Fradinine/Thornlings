@@ -2,6 +2,7 @@ extends Node3D
 
 const CottageKitchen := preload("res://cottage_kitchen.gd")
 const CottagePatrol := preload("res://cottage_patrol.gd")
+const KitchenSet := preload("res://kitchen_set.gd")
 const Characters := preload("res://raid_characters.gd")
 const PATROL_SPEED := 0.64
 const COTTAGE_PATH := "res://fixtures/cottage-682-100.json"
@@ -21,10 +22,12 @@ const ROOM_COLORS := {
 
 @onready var _map_picker: OptionButton = $Overlay/Controls/Actions/MapCode
 @onready var _roll_button: Button = $Overlay/Controls/Actions/RollLayout
+@export var show_inspection := true
 
 var layout: Dictionary
 var kitchen: CottageKitchen
 var patrol := CottagePatrol.new()
+var loot_markers: Array[MeshInstance3D] = []
 var _layouts: Array[Dictionary] = []
 var _guard: Characters
 var _guard_heading := Vector2.RIGHT
@@ -74,6 +77,7 @@ func show_layout(index: int) -> void:
 		return
 	_map_picker.select(index)
 	layout = _layouts[index]
+	loot_markers.clear()
 	for group: Node3D in [$Geometry, $Markers]:
 		for child in group.get_children():
 			group.remove_child(child)
@@ -95,6 +99,8 @@ func show_layout(index: int) -> void:
 		var room_center := Vector3(room.x + room.w * 0.5, 0.009, room.y + room.h * 0.5)
 		_add_box($Geometry, room_center, Vector3(room.w - 0.04, 0.018, room.h - 0.04),
 			ROOM_COLORS.get(room.kind, FLOOR_COLOR))
+		if not show_inspection:
+			continue
 		var label := Label3D.new()
 		label.text = room.name
 		label.font_size = 30
@@ -108,14 +114,17 @@ func show_layout(index: int) -> void:
 		$Geometry.add_child(label)
 
 	for wall: Array in layout.walls:
-		_add_box($Geometry, Vector3(wall[0], 0.45, wall[1]), Vector3(wall[2], 0.9, wall[3]), WALL_COLOR, true)
+		var far_wall := is_equal_approx(float(wall[0]), width) or is_zero_approx(float(wall[1]))
+		var visible_height := 0.90 if show_inspection or far_wall else 0.21
+		_add_box($Geometry, Vector3(wall[0], visible_height * 0.5, wall[1]),
+			Vector3(wall[2], visible_height, wall[3]), WALL_COLOR, true, 0.90)
 	for basket: Dictionary in layout.hidingSpots:
 		var position_on_floor := Vector3(basket.x, 0.27, basket.z)
 		var size := Vector3(basket.width, 0.54, basket.depth)
 		_add_box($Geometry, position_on_floor, size, BASKET_COLOR, true)
 
 	for item: Array in layout.items:
-		_add_marker(item, LOOT_COLOR, 0.22)
+		loot_markers.append(_add_marker(item, LOOT_COLOR, 0.22 if show_inspection else 0.08))
 	_add_marker(layout.exit, EXIT_COLOR, 0.42)
 
 	var camera: Camera3D = $Camera3D
@@ -129,10 +138,11 @@ func _start_patrol(camera: Camera3D) -> void:
 	_guard.visible = patrol.build(layout, kitchen)
 	if not _guard.visible:
 		return
-	for index in patrol.stops:
-		var stop := patrol.points[index]
-		_add_marker([stop.x, stop.y], PATROL_COLOR, 0.14)
-	_draw_patrol_route()
+	if show_inspection:
+		for index in patrol.stops:
+			var stop := patrol.points[index]
+			_add_marker([stop.x, stop.y], PATROL_COLOR, 0.14)
+		_draw_patrol_route()
 	var first := patrol.points[0]
 	_guard.position = Vector3(first.x, 0.018, first.y)
 	_guard_heading = first.direction_to(patrol.points[1])
@@ -143,7 +153,7 @@ func _start_patrol(camera: Camera3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _guard == null or not _guard.visible:
+	if _guard == null or patrol.points.size() < 2:
 		return
 	var camera: Camera3D = $Camera3D
 	if _patrol_pause > 0.0:
@@ -183,27 +193,36 @@ func _draw_patrol_route() -> void:
 	$Markers.add_child(route)
 
 
-func _add_marker(point: Array, color: Color, width: float) -> void:
-	_add_box($Markers, Vector3(point[0], 0.06, point[1]), Vector3(width, 0.12, width), color)
+func _add_marker(point: Array, color: Color, width: float) -> MeshInstance3D:
+	var height := 0.12 if show_inspection else minf(width * 0.36, 0.022)
+	if not show_inspection and color == EXIT_COLOR:
+		height = 0.008
+	return _add_box($Markers, Vector3(point[0], height * 0.5 + 0.018, point[1]),
+		Vector3(width, height, width), color)
 
 
-func _add_box(parent: Node3D, position_in_cottage: Vector3, size: Vector3, color: Color, solid := false) -> void:
+func _add_box(parent: Node3D, position_in_cottage: Vector3, size: Vector3, color: Color,
+		solid := false, collision_height := -1.0) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	mesh.material = material
-
 	var box := MeshInstance3D.new()
 	box.mesh = mesh
+	box.material_override = material
 	box.position = position_in_cottage
 	parent.add_child(box)
 
 	if solid:
 		var body := StaticBody3D.new()
+		body.collision_layer = KitchenSet.SOLID
 		var shape := BoxShape3D.new()
 		shape.size = size
+		if collision_height > 0.0:
+			body.position.y = (collision_height - size.y) * 0.5
+			shape.size.y = collision_height
 		var collision := CollisionShape3D.new()
 		collision.shape = shape
 		body.add_child(collision)
 		box.add_child(body)
+	return box

@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cottage.tscn" id="1"]
+[ext_resource type="Script" path="res://cottage_raid.gd" id="2"]
+
+[node name="CottageRaid" instance=ExtResource("1")]
+script = ExtResource("2")
+show_inspection = false

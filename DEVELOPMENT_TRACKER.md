@@ -337,3 +337,8 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 
 - T07 / T17 / T24 | The cottage preview now builds a guard route around walls, baskets, and room-relative furniture. The human walks through every room and pauses at the route's stops.
 - Verification | Both Godot smoke suites passed. The cottage test checks every route's room coverage, guard-width clearance against colliders, and repeatability. Desktop captures show the human crossing the kitchen doors of 682-100 and 42-100. Live pursuit across these rooms is pending.
+
+## Godot playable generated cottages — December 10, 2026
+
+- T07 / T10 / T17 / T32 | Added a ground-level raid scene using the fitted cottages and their cross-room patrols. The scout can take loot, hide, evade a telegraphed grab, and extract. Retry repeats the map and New Raid chooses a different one. Gameplay playbook P1 and P6.
+- Verification | Three Godot smoke suites passed. The generated raid test walked from the entrance to kitchen loot and back in all five layouts with the human patrolling. It also checked hiding, capture, retry, and reroll. Desktop captures show both kitchen orientations. Raised routes, chase, and equipment are still pending in this scene.
