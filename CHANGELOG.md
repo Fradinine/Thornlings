@@ -2,6 +2,18 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 9, 2026 — Furniture fades around the Thornling
+
+- The fixed three-quarter camera shows more of the floor in the direction of travel. The goggled Thornling projects to about 37 pixels tall at 960×540 and has a small foot outline to help you see its position.
+- Furniture and wall sections fade when they block the camera's view of the Thornling. They return to full opacity as the Thornling moves clear. Faded furniture still blocks sight and movement. **In cover** appears when shelter blocks the human's view, and **Hidden** marks a scout inside the mug or basket.
+- A visible human shows **Investigating** after hearing a noise, **Spotted** while pursuing a scout in sight, or **Searching** while following up on a lost sighting. The grayscale view and directional footstep cue still work.
+
+![The Thornling and its foot outline are visible through the faded tabletop, with the In cover label beneath them](docs/changelog/godot-camera-cover.jpg)
+
+![The human reaches toward the Thornling, with the Spotted cue and grab warning visible](docs/changelog/godot-camera-spotted.jpg)
+
+Both Godot smoke suites passed. A rendered desktop raid verified the fade, the [loose spoon investigation](docs/changelog/godot-camera-investigating.jpg), and a successful grab dodge. Physical phone testing is pending.
+
 ## December 9, 2026 — 2b sprites and the guard chase
 
 - The kitchen uses the 2b animation preview sprites. The appearance button cycles through the six Thornlings. The goggled scout and guard use their directional walk animation, and the guard uses the original grab and stomp poses.

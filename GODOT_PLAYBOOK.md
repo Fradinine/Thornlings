@@ -78,3 +78,9 @@ Keep actor visibility and interaction reach in the simulation. The grade colors 
 The [character sprite loader](godot/raid_characters.gd) uses the 2b animation preview's original PNG sheets. `AnimatedSprite3D` uses an alpha cut so the visible pixels write depth for the grayscale sight grade. Align the painted foot row to the actor using the camera's up vector. Appearance changes leave movement and collision on the same scout actor.
 
 The [guard attack timings](godot/guard_attack.gd) lock a ground target at windup and reach the painted contact frame exactly when gameplay checks that target. Keep the warning ring visible during the windup. Daze slows the scout temporarily, and a grab capture ends the raid. Estimate future scout movement only from recent visible positions and use the last confirmed position when line of sight breaks.
+
+### 2026-12-09 · Camera occlusion and the grayscale pass
+
+In Godot 4.7.2 Compatibility, the grayscale filter samples the opaque scene. Use the [camera fade shader](godot/camera_fade.gdshader) to discard pixels from foreground scenery in that pass, so both the faded object and the scene behind it receive the vision grade. The fade uses the visual mesh bounds and parallel orthographic rays across the projected sprite. This keeps the fade independent of the full-height wall colliders and the gameplay sight checks. Cache transforms after furnishing, and refresh them if scenery starts moving. [Godot screen-reading shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html)
+
+Test beneath the tabletop, then above it. The fade should reveal the scout underneath and restore the tabletop when the scout stands on it. Run a rendered check for the dither and grayscale together. Headless checks verify the material transition, sight blocking, and which awareness labels can appear.

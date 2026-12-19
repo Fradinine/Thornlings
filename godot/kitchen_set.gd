@@ -18,6 +18,36 @@ const WORKTOP := 0.74
 const SEAT := 0.43
 const MUG := Vector3(11.25, WORKTOP, 5.04)
 const BASKET := Vector3(12.54, 0, 7.48)
+const CAMERA_FADE := preload("res://camera_fade.gdshader")
+
+
+class CameraOccluder:
+	var visual: MeshInstance3D
+	var local_from_world: Transform3D
+	var bounds: AABB
+	var opaque: StandardMaterial3D
+	var fade: ShaderMaterial
+	var opacity := 1.0
+
+	func _init(mesh: MeshInstance3D) -> void:
+		visual = mesh
+		local_from_world = mesh.global_transform.affine_inverse()
+		bounds = mesh.get_aabb()
+		opaque = mesh.material_override
+
+	func set_opacity(value: float) -> void:
+		if is_equal_approx(value, opacity):
+			return
+		opacity = value
+		if opacity >= 1.0:
+			visual.material_override = opaque
+			return
+		if fade == null:
+			fade = ShaderMaterial.new()
+			fade.shader = CAMERA_FADE
+			fade.set_shader_parameter("surface_color", opaque.albedo_color)
+		fade.set_shader_parameter("opacity", opacity)
+		visual.material_override = fade
 
 var floor_area: Rect2
 var kitchen_area: Rect2
@@ -26,6 +56,8 @@ var exit: Vector3
 var human_obstacles: Array[Rect2] = []
 var noise_objects: Array[Dictionary] = []
 var _materials: Dictionary = {}
+var _first_occluder := 0
+var _camera_occluders: Array[CameraOccluder] = []
 
 
 func furnish(layout: Dictionary) -> void:
@@ -43,6 +75,42 @@ func furnish(layout: Dictionary) -> void:
 	_build_furniture()
 	_build_hiding_spots()
 	_build_noise_objects()
+	# Capture the final visual transforms, including rotated cloth and scaled rims.
+	for child in get_children().slice(_first_occluder):
+		if child is MeshInstance3D and not child.is_in_group(&"noise_markers"):
+			_camera_occluders.append(CameraOccluder.new(child))
+
+
+func update_camera_occlusion(camera: Camera3D, feet: Vector3, height: float,
+		scout_visible: bool, delta: float) -> void:
+	var basis := camera.global_basis
+	var ray_offset := basis.z * basis.z.dot(camera.global_position - feet)
+	var projected_height := height * basis.y.y
+	var torso := feet + basis.y * projected_height * 0.52
+	var shoulder := basis.x * height * 0.19
+	var samples := [
+		feet + basis.y * projected_height * 0.12,
+		torso, torso - shoulder, torso + shoulder,
+		feet + basis.y * projected_height * 0.92,
+	]
+	for occluder in _camera_occluders:
+		var obscures_scout := false
+		if scout_visible:
+			var local_offset := occluder.local_from_world.basis * ray_offset
+			for sample: Vector3 in samples:
+				var local_point := occluder.local_from_world * sample
+				if occluder.bounds.intersects_segment(local_point + local_offset, local_point) != null:
+					obscures_scout = true
+					break
+		var target := 0.16 if obscures_scout else 1.0
+		var speed := 13.0 if obscures_scout else 5.0
+		occluder.set_opacity(move_toward(occluder.opacity, target, speed * delta))
+
+
+func under_furniture(point: Vector3) -> bool:
+	var horizontal := Vector2(point.x, point.z)
+	return (point.y < WORKTOP - 0.16 and TABLE.has_point(horizontal)) \
+		or (point.y < SEAT - 0.14 and CHAIR.has_point(horizontal))
 
 
 func supports(point: Vector3) -> bool:
@@ -68,6 +136,7 @@ func _build_room(layout: Dictionary) -> void:
 			box(self, stone, Vector3(0.488, 0.05, 0.488), stones[(column * 3 + row * 7 + row / 3) % stones.size()])
 	box(self, exit - Vector3(0, 0.055, 0), Vector3(0.98, 0.11, 0.89), LIGHT_OAK)
 	box(self, exit + Vector3(0, 0.004, 0), Vector3(0.46, 0.009, 0.50), Color("#678171"))
+	_first_occluder = get_child_count()
 	for wall: Array in layout.walls:
 		var rect := Rect2(float(wall[0]) - float(wall[2]) * 0.5, float(wall[1]) - float(wall[3]) * 0.5,
 			wall[2], wall[3]).intersection(kitchen_area.grow(0.08))
@@ -163,7 +232,8 @@ func _noise_object(label: String, point: Vector3, radius: float, kind: String) -
 	if kind == "spoon":
 		bounds = Vector3(0.12, 0.038, 0.16)
 	_collider(point + Vector3.UP * bounds.y * 0.5, bounds, BODY)
-	_ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
+	var warning := _ring(point + Vector3.UP * 0.012, radius - 0.009, radius, 0.006, mark)
+	warning.add_to_group(&"noise_markers")
 	match kind:
 		"spoon":
 			var silver := Color("#b9c4c6")

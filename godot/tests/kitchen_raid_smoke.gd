@@ -94,10 +94,29 @@ func _hiding_and_sight() -> void:
 	raid.start_raid(682)
 	raid.guard.position = Vector3(9.54, 0, 6.30)
 	raid._look_guard(Vector2.UP)
-	raid.scout.position = Vector3(9.54, 0, 5.32)
+	raid.scout.position = Vector3(9.54, 0, 5.25)
 	await physics_frame
 	_expect(not raid._guard_sees(), "Table blocks sight of the scout underneath")
+	raid._update_camera(1.0)
+	raid._update_camera_occlusion(DT)
+	var tabletop_fades := false
+	for occluder in raid.kitchen._camera_occluders:
+		var point := occluder.visual.position
+		if SET.TABLE.has_point(raid._flat(point)) and is_equal_approx(point.y, SET.WORKTOP - 0.035):
+			tabletop_fades = tabletop_fades or occluder.opacity < 1.0
+	_expect(tabletop_fades, "A tabletop piece between the scout and the camera starts fading")
+	_expect(not raid._guard_sees(), "Camera fading preserves the table's sight blocker")
+	raid._update_hud()
+	_expect(raid.controls._cover.visible and raid.controls._cover.text == "In cover", "Sheltered scout gets a cover cue")
 	raid.scout.position.y = SET.WORKTOP
+	raid._update_camera(1.0)
+	raid._update_camera_occlusion(0.3)
+	raid._update_hud()
+	_expect(not raid.controls._cover.visible, "Scout on the worktop has no cover cue")
+	for occluder in raid.kitchen._camera_occluders:
+		var point := occluder.visual.position
+		if SET.TABLE.has_point(raid._flat(point)) and is_equal_approx(point.y, SET.WORKTOP - 0.035):
+			_expect(is_equal_approx(occluder.opacity, 1.0), "Tabletop restores opacity when it is below the scout")
 	_expect(raid._guard_sees(), "Scout is visible on the same table from above")
 	raid.scout.position = raid.hide_spots[0].approach
 	raid.guard.position = Vector3(11.26, 0, 6.58)
@@ -345,7 +364,7 @@ func _stealth_senses() -> void:
 	var scout_size := raid.camera.unproject_position(raid.scout.position).distance_to(
 		raid.camera.unproject_position(raid.scout.position + Vector3.UP * raid.Characters.SCOUT_HEIGHT))
 	var fraction := scout_size / root.get_visible_rect().size.y
-	_expect(fraction >= 0.085 and fraction < 0.10, "The scout spans roughly 9 percent of the frame height")
+	_expect(fraction >= 0.065 and fraction < 0.075, "The scout spans roughly 7 percent of the frame height")
 	print("Scout vertical projection: %.1f%% of viewport height" % (100.0 * fraction))
 
 	raid.guard.position = Vector3(8.33, 0, 5.94)
@@ -356,9 +375,20 @@ func _stealth_senses() -> void:
 	raid._update_senses()
 	_expect(raid._scout_sees_guard() and raid._guard_visual.visible, "Scout sees the guard in a clear forward view")
 	_expect(crumb.visual.visible and raid._action("loot-0").kind == "loot", "Forward loot is visible and selectable")
+	raid._hear_noise(crumb.point)
+	raid._update_hud()
+	_expect(raid.controls._guard_awareness.visible and raid.controls._guard_awareness.text.strip_edges() == "Investigating",
+		"A visible guard investigating a sound gets a distinct cue")
+	raid._look_guard(Vector2.LEFT)
+	await _hold(Vector2.ZERO, 32)
+	raid._update_hud()
+	_expect(raid.controls._guard_awareness.visible and raid.controls._guard_awareness.text.strip_edges() == "Spotted",
+		"A visible guard who sees the scout gets the spotted cue")
 	raid._scout_heading = Vector2.LEFT
 	raid._update_senses()
+	raid._update_hud()
 	_expect(not raid._scout_sees_guard() and not raid._guard_visual.visible, "The guard disappears behind the scout")
+	_expect(not raid.controls._guard_awareness.visible, "An unseen guard gets no awareness badge")
 	_expect(not crumb.visual.visible and raid._action("loot-0").kind.is_empty(), "Unseen loot and its button are hidden")
 	raid.scout.position = Vector3(7.39, 0, 5.00)
 	raid.guard.position = Vector3(6.65, 0, 5.00)

@@ -301,3 +301,9 @@ Next phone playtest (Ian) covers thumb placement and simultaneous joystick and b
 - T07 / T12 / T25 | Patrol speed is 0.64 units/s and pursuit is 0.92, below the scout's 1.32. Prediction uses the scout's visible movement and grows over a sustained chase. Losing sight returns the guard to the last seen position.
 - Capture is the raid's only failure. A grab reaches a locked target after a 0.78-second windup. A stomp lands after 0.88 seconds and briefly slows scouts in its radius. The ground attacks can be dodged.
 - Verification | Godot 4.7.2 passed both raid suites, including a grab escape, a successful capture, a dodged stomp, daze without failure, lost sight, and all six imported appearances. The two captures were rendered with Compatibility.
+
+## Godot camera visibility and guard cues — December 9, 2026
+
+- T04 / T16 | Use a 1.22-unit vertical view, a small facing lead, and a foot outline at the scout's projected position. Furniture pieces and wall sections fade on camera overlap and recover when clear.
+- T08 / T10 | Cover and awareness cues explain what players can act on. Shelter displays **In cover** when it blocks the human's view. A visible human can show **Investigating**, **Spotted**, or **Searching**. The material fade preserves the physical and sight blockers. Gameplay playbook P5 and P6.
+- Verification | Both Godot smoke suites passed. A Compatibility desktop run captured the table fade, a spoon investigation, and a grab windup the scout dodged. Next, run the shelter, spoon, and grab sequence on a physical phone.
