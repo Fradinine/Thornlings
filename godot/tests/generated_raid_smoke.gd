@@ -47,14 +47,23 @@ func _run() -> void:
 	await _repeat_exit_unload()
 	for index in raid._map_picker.item_count:
 		await _raised_kitchen_route(index)
+	await _controller_round_trip()
+	await _controller_disconnect()
+	if OS.has_feature("pc"):
+		await _pause_on_focus_loss()
+	_check_pause_stick()
+	await _check_held_movement_on_resume()
+	await _pause_and_quit()
 	if failures == 0:
-		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, and capture.")
+		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, analog pause navigation, and checkpoint failure choices.")
 	quit(0 if failures == 0 else 1)
 
 
 func _loot_and_extract() -> void:
 	var code: String = raid.layout.code
 	var exit := raid._ground(raid.layout.exit)
+	_expect(raid.controls._message.text == "Find something to steal",
+		"The empty raid starts with a search objective in " + code)
 	var item_index := -1
 	for index in raid._loot_positions.size():
 		var point := raid._loot_positions[index]
@@ -74,9 +83,13 @@ func _loot_and_extract() -> void:
 	if not _expect(await _follow_path(exit), "Scout must return to the exit in " + code):
 		return
 	_expect(not raid.controls._action_ids.has("exit"), "End raid waits for unloading in " + code)
+	_expect(raid.controls._message.text == "Unload here to free space in the backpack",
+		"The return to the exit prompts the player to unload in " + code)
 	await _press_action("unload")
 	_expect(not raid.escaped and not raid.captured and raid.carried == 0
 		and raid._secured_loot.has(item_index), "Unloading keeps the raid live in " + code)
+	_expect(raid.controls._message.text == "Loot secured · return for more or end the raid",
+		"After unloading, the player can leave or look for more loot in " + code)
 	await _press_action("exit")
 	_expect(raid.escaped and not raid.captured and raid.controls._message.text == "Escaped with 1 item",
 		"Scout must extract with secured loot in " + code)
@@ -91,7 +104,7 @@ func _loot_and_extract() -> void:
 	print("Kitchen loot and retrace verified for ", code)
 
 
-func _follow_path(target: Vector3) -> bool:
+func _follow_path(target: Vector3, controller := false) -> bool:
 	var start := Vector2(raid.scout.position.x, raid.scout.position.z)
 	var finish := Vector2(target.x, target.z)
 	var points := raid.patrol._grid.get_point_path(
@@ -99,20 +112,32 @@ func _follow_path(target: Vector3) -> bool:
 	if points.is_empty():
 		return false
 	for point in points:
-		if not await _walk_to(Vector3(point.x, target.y, point.y)):
+		if not await _walk_to(Vector3(point.x, target.y, point.y), controller):
 			return false
-	return await _walk_to(target)
+	return await _walk_to(target, controller)
 
 
-func _walk_to(target: Vector3) -> bool:
+func _walk_to(target: Vector3, controller := false) -> bool:
 	for frame in 72:
 		var offset := target - raid.scout.position
 		if offset.length() < 0.028:
+			if controller:
+				_set_raid_stick(Vector2.ZERO)
 			return true
 		if raid.captured:
 			break
 		await physics_frame
-		raid.step(DT, Vector2(offset.x, offset.z).normalized())
+		var heading := Vector2(offset.x, offset.z).normalized()
+		if controller:
+			var camera := raid.get_node("Camera3D") as Camera3D
+			var right := Vector2(camera.basis.x.x, camera.basis.x.z).normalized()
+			var down := Vector2(camera.basis.z.x, camera.basis.z.z).normalized()
+			_set_raid_stick(Vector2(heading.dot(right), heading.dot(down)))
+			raid._physics_process(DT)
+		else:
+			raid.step(DT, heading)
+	if controller:
+		_set_raid_stick(Vector2.ZERO)
 	print("Walk target ", target, " missed from ", raid.scout.position, ", caught ", raid.captured)
 	return false
 
@@ -552,7 +577,7 @@ func _visible_loot_pickup() -> void:
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.carried == 1 and not raid.loot_markers[0].visible and not raid.controls._action_ids.has("loot-0"),
 		"Picking up the item removes its sprite and action once.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid.loot_markers[0].mesh is QuadMesh,
 		"Retry restores the item with the same art.")
 
@@ -607,7 +632,7 @@ func _backpack_capacity() -> void:
 	raid.step(DT, Vector2.ZERO)
 	_expect(not raid._backpack_panel.visible, "Controller confirm closes the backpack.")
 
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid._backpack.used_cells() == 0 and not raid._backpack_panel.visible,
 		"Retry empties and closes the backpack.")
 
@@ -671,7 +696,7 @@ func _dropped_loot() -> void:
 			crossed = true
 			break
 	_expect(crossed and not raid.captured, "The human follows the clatter through the kitchen doorway.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and raid._loot_positions[1] == original and raid._heard_at == Vector2.INF,
 		"Retry puts the item back at its seeded location and clears the sound.")
 
@@ -720,6 +745,14 @@ func _move_packed_loot() -> void:
 		"A touch cancel keeps the item in place without a clatter.")
 
 	await _press_action("move-packed-3")
+	_send_pad_button(JOY_BUTTON_B)
+	await physics_frame
+	raid.step(DT, Vector2.ZERO)
+	_expect(raid._backpack_panel.visible and not raid._backpack_panel.move_preview.has_area()
+		and raid._backpack.placements[3] == original and is_zero_approx(raid._noise_notice),
+		"The controller back button cancels a move before closing the backpack.")
+
+	await _press_action("move-packed-3")
 	raid._guard_resting = false
 	raid._patrol_pause = 0.0
 	var guard_at := raid._guard.position
@@ -745,7 +778,7 @@ func _move_packed_loot() -> void:
 	_expect(raid._backpack.placements.get(1) == Rect2i(3, 0, 1, 3) and raid.carried == 4,
 		"The spoon fits into the column freed up by moving the cloth.")
 	await _press_action("move-packed-3")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and not raid._backpack_panel.move_preview.has_area()
 		and raid._pack_move_options.is_empty(), "Retry clears an in-progress placement.")
 
@@ -807,7 +840,7 @@ func _pointer_repack() -> void:
 	pack.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_expect(not pack.pointer_active() and raid._backpack.placements[3] == Rect2i(0, 2, 2, 1),
 		"Focus loss cancels an active drag without moving the item.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(raid.carried == 0 and not pack.pointer_active(), "Retry clears the pack and drag state.")
 
 
@@ -954,6 +987,8 @@ func _repeat_exit_unload() -> void:
 	await physics_frame
 	raid.step(DT, Vector2.ZERO)
 	_expect(raid.carried == 1 and raid._secured_loot.is_empty(), "A queued unload still needs a nearby exit.")
+	_expect(raid.controls._message.text == "Bring loot to the green exit",
+		"With loot in the pack, the objective guides the scout back to the exit.")
 	raid.scout.position = exit
 	raid._update_view(1.0, false, DT)
 	await _press_action("backpack")
@@ -1060,7 +1095,7 @@ func _raised_kitchen_route(index: int) -> void:
 		await physics_frame
 		raid.step(DT, chair.direction)
 	_expect(raid._climb.active, "The final climb starts before Retry.")
-	raid.controls.retry_requested.emit()
+	_confirm_unsaved_retry()
 	_expect(not raid._climb.active and raid.scout.position.is_equal_approx(raid._ground(raid.layout.exit)),
 		"Retry clears an active climb and places the scout at the exit.")
 	_expect(raid._loot_positions[SUGAR_INDEX].is_equal_approx(sugar) and raid._loot_in_world(SUGAR_INDEX),
@@ -1095,6 +1130,409 @@ func _climb_fitted_link(index: int, reverse: bool) -> bool:
 		if not raid._climb.active:
 			return raid.scout.position.is_equal_approx(target)
 	return false
+
+
+func _controller_round_trip() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	var exit := raid._ground(raid.layout.exit)
+	if not _expect(await _follow_path(raid._loot_positions[1], true), "The left stick reaches the kitchen spoon."):
+		return
+	if not _expect(await _press_with_controller("loot-1") and raid.carried == 1, "The controller picks up the spoon."):
+		return
+	var backpack_button := raid.controls._action_ids.find("backpack")
+	if not _expect(backpack_button >= 0 and raid.controls._action_buttons[backpack_button].text.begins_with("Y / △"),
+		"The closed backpack shows the controller shortcut."):
+		return
+	_send_pad_button(JOY_BUTTON_Y)
+	await physics_frame
+	raid._physics_process(DT)
+	backpack_button = raid.controls._action_ids.find("backpack")
+	_expect(raid._backpack_panel.visible and backpack_button >= 0
+		and raid.controls._action_buttons[backpack_button].text.begins_with("B / ○"),
+		"Y opens the backpack and its contextual label shows B to close.")
+	_send_pad_button(JOY_BUTTON_B)
+	await physics_frame
+	raid._physics_process(DT)
+	_expect(not raid._backpack_panel.visible and raid.carried == 1 and is_zero_approx(raid._noise_notice),
+		"B closes the backpack without dropping the spoon.")
+	if not _expect(await _follow_path(exit, true), "The left stick returns to the green exit."):
+		return
+	if not _expect(await _press_with_controller("unload") and raid._secured_loot.has(1) and raid.carried == 0,
+			"The controller unloads the spoon."):
+		return
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	var exit_index := raid.controls._action_ids.find("exit")
+	if not _expect(not raid.escaped and exit_index >= 0, "A fresh A press after unloading does not end the raid."):
+		return
+	_expect(raid.controls._action_buttons[exit_index].has_focus(), "A highlights End raid before activating it.")
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	_expect(raid.escaped and raid._secured_loot.has(1), "The next deliberate A press completes the raid.")
+
+
+func _set_raid_stick(direction: Vector2) -> void:
+	var axis_x := InputEventJoypadMotion.new()
+	axis_x.axis = JOY_AXIS_LEFT_X
+	axis_x.axis_value = direction.x
+	Input.parse_input_event(axis_x)
+	var axis_y := InputEventJoypadMotion.new()
+	axis_y.axis = JOY_AXIS_LEFT_Y
+	axis_y.axis_value = direction.y
+	Input.parse_input_event(axis_y)
+	Input.flush_buffered_events()
+
+
+func _press_with_controller(id: String) -> bool:
+	var index := raid.controls._action_ids.find(id)
+	if index < 0:
+		return false
+	var target := raid.controls._action_buttons[index]
+	for attempt in raid.controls._controls_in_order().size():
+		if target.has_focus():
+			break
+		_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	if not target.has_focus():
+		return false
+	_send_pad_button(JOY_BUTTON_A)
+	await physics_frame
+	raid._physics_process(DT)
+	return true
+
+
+func _controller_disconnect() -> void:
+	raid.show_layout(0)
+	raid.set_physics_process(true)
+	var menu := raid._pause_menu
+	var stick := InputEventJoypadMotion.new()
+	stick.device = 2
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.8
+	root.push_input(stick, true)
+	Input.joy_connection_changed.emit(3, false)
+	_expect(not paused, "Disconnecting an unused controller leaves the raid running.")
+
+	var age := raid._age
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused and menu._resume.has_focus() and menu._detail.visible
+		and menu._detail.text.begins_with("Controller disconnected."), "Losing the active stick pauses with an explanation.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age), "The raid freezes after a controller disconnect.")
+	Input.joy_connection_changed.emit(2, true)
+	_expect(paused, "Reconnecting the controller leaves Resume up to the player.")
+	_send_pad_button(JOY_BUTTON_A, 2)
+	_expect(not paused, "A reconnected controller can resume the raid.")
+	root.push_input(stick, true)
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused, "Movement on a reused controller ID counts as fresh input.")
+	_menu_key(KEY_ENTER)
+	_expect(not paused, "The keyboard can resume after the controller disconnects.")
+
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN, 2)
+	_menu_key(KEY_F8)
+	Input.joy_connection_changed.emit(2, false)
+	_expect(not paused, "A controller disconnect leaves keyboard play uninterrupted.")
+	raid.set_physics_process(false)
+
+
+func _pause_on_focus_loss() -> void:
+	raid.show_layout(0)
+	raid.set_physics_process(true)
+	var menu := raid._pause_menu
+	var age := raid._age
+	raid._requested = "backpack"
+	root.focus_exited.emit()
+	_expect(paused and menu._resume.has_focus() and menu._detail.visible
+		and menu._detail.text.begins_with("Game window inactive."), "Switching away opens a focused pause menu.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age) and raid._requested.is_empty(),
+		"An unfocused raid freezes and clears pending interactions.")
+	root.focus_entered.emit()
+	_expect(paused, "Returning to the window leaves the raid paused.")
+	_menu_key(KEY_ENTER)
+	await physics_frame
+	await physics_frame
+	_expect(not paused and raid._age > age, "Resume continues the raid after focus returns.")
+	raid.set_physics_process(false)
+
+	root.close_requested.emit()
+	root.focus_exited.emit()
+	_expect(paused and menu._confirming, "Losing focus preserves the quit confirmation.")
+	_pause_key()
+	_pause_key()
+	raid.escaped = true
+	root.focus_exited.emit()
+	_expect(not paused, "Losing focus leaves the completed raid result visible.")
+
+
+func _check_pause_stick() -> void:
+	raid.show_layout(0)
+	var menu := raid._pause_menu
+	_send_menu_stick(0.8)
+	_send_pad_button(JOY_BUTTON_START, 4)
+	_send_menu_stick(0.9)
+	_expect(paused and menu._resume.has_focus(), "A stick held while opening Pause leaves Resume focused.")
+	_send_menu_stick(0.0)
+	_send_menu_stick(0.30)
+	_expect(menu._resume.has_focus(), "A small stick movement does not change focus.")
+
+	_send_menu_stick(0.8)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus(), "The left stick reaches the display setting.")
+		_send_menu_stick(0.4)
+		_send_menu_stick(0.95)
+		_expect(menu._display_mode.has_focus(), "Holding the stick does not scroll through more choices.")
+		_send_menu_stick(0.0)
+		_send_menu_stick(0.8)
+	_expect(menu._audio_mute.has_focus(), "The left stick reaches the sound setting.")
+	_send_menu_stick(0.0)
+	_send_menu_stick(0.8)
+	_expect(menu._quit.has_focus() and not menu._confirming, "A new stick tilt highlights Quit.")
+	_send_pad_button(JOY_BUTTON_A, 4)
+	_send_menu_stick(0.95)
+	_expect(menu._confirming and menu._resume.has_focus(), "A held tilt cannot skip Cancel in the confirmation.")
+	_send_menu_stick(0.0)
+	_send_menu_stick(0.8)
+	_expect(menu._quit.has_focus(), "A fresh tilt reaches the confirmation button.")
+	_send_menu_stick(0.0)
+	_send_pad_button(JOY_BUTTON_B, 4)
+	_send_pad_button(JOY_BUTTON_B, 4)
+	_expect(not paused, "Controller B returns to the raid from the confirmation.")
+
+
+func _send_menu_stick(strength: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 4
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = strength
+	root.push_input(event, true)
+
+
+func _check_held_movement_on_resume() -> void:
+	raid.show_layout(0)
+	await physics_frame
+	await physics_frame
+	_send_pad_button(JOY_BUTTON_START)
+	_set_raid_stick(Vector2(0.0, 0.85))
+	_set_raid_stick(Vector2(0.0, -0.85))
+	_expect(raid._pause_menu._resume.has_focus(), "The stick navigates back to Resume.")
+	var start := raid.scout.position
+	_send_pad_button(JOY_BUTTON_A)
+	raid._physics_process(DT)
+	_expect(not paused and raid.scout.position.is_equal_approx(start), "A held stick cannot move the scout on Resume.")
+	_set_raid_stick(Vector2.ZERO)
+	raid._physics_process(DT)
+	_set_raid_stick(Vector2(0.0, -0.85))
+	raid._physics_process(DT)
+	_expect(not raid.scout.position.is_equal_approx(start), "A new tilt moves the scout after returning to neutral.")
+	_set_raid_stick(Vector2.ZERO)
+
+
+func _pause_and_quit() -> void:
+	raid.show_layout(0)
+	var menu := raid._pause_menu
+	raid.set_physics_process(true)
+	var age := raid._age
+	_pause_key()
+	_expect(paused and menu.visible and menu._resume.has_focus() and not menu._detail.visible,
+		"Escape opens a focused pause menu without a disconnect notice.")
+	await physics_frame
+	await physics_frame
+	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
+	_menu_key(KEY_DOWN)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus(), "The down arrow reaches the display setting.")
+		_menu_key(KEY_DOWN)
+	_expect(menu._audio_mute.has_focus(), "The down arrow reaches the sound setting.")
+	var initial_mute := AudioServer.is_bus_mute(0)
+	_menu_key(KEY_ENTER)
+	_expect(paused and menu._audio_mute.has_focus() and AudioServer.is_bus_mute(0) != initial_mute,
+		"Enter toggles the game audio and keeps Pause focused.")
+	_menu_key(KEY_ENTER)
+	_expect(AudioServer.is_bus_mute(0) == initial_mute, "Toggling the sound again restores the original setting.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
+	_menu_key(KEY_ENTER)
+	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
+	_pause_key()
+	_expect(not menu._confirming and paused, "Escape backs out of confirmation.")
+	_pause_key()
+	await physics_frame
+	await physics_frame
+	_expect(not paused and not menu.visible and raid._age > age, "Escape resumes the same raid.")
+	raid.set_physics_process(false)
+
+	_send_pad_button(JOY_BUTTON_START)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	if menu._display_mode != null:
+		_expect(menu._display_mode.has_focus() and not menu._display_mode.text.is_empty(),
+			"Controller focus reaches the desktop display setting.")
+		_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_expect(menu._audio_mute.has_focus(), "A controller can select the sound setting.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_expect(menu._quit.has_focus(), "A controller can select Quit to desktop.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(paused and menu._confirming and menu._resume.has_focus(), "Quit asks for confirmation and focuses Cancel.")
+	_expect((menu._display_mode == null or not menu._display_mode.visible) and not menu._audio_mute.visible,
+		"The quit confirmation only offers Cancel and Quit.")
+	_send_pad_button(JOY_BUTTON_B)
+	_expect(paused and not menu._confirming, "Controller B cancels the quit confirmation.")
+	_send_pad_button(JOY_BUTTON_B)
+	_expect(not paused, "Controller B resumes from the pause menu.")
+
+	var viewport := Rect2(Vector2.ZERO, raid.controls.size)
+	var touch_button := raid.controls._pause.get_global_rect()
+	_expect(viewport.encloses(touch_button), "The Pause button fits on screen.")
+	_pack_touch(7, touch_button.get_center(), true)
+	_pack_touch(7, touch_button.get_center(), false)
+	_expect(paused and menu.visible, "The visible Pause button opens the menu on touch.")
+	var tap := menu._resume.get_global_rect().get_center()
+	_pack_touch(7, tap, true)
+	_pack_touch(7, tap, false)
+	_expect(not paused, "A touch on Resume closes the pause menu.")
+
+	var requested: Array[bool] = []
+	menu.quit_requested.disconnect(quit)
+	menu.quit_requested.connect(func() -> void: requested.append(true))
+	if OS.has_feature("pc"):
+		_expect(not auto_accept_quit, "Desktop close requests use the raid confirmation.")
+		root.close_requested.emit()
+		_expect(paused and menu._confirming and menu._resume.has_focus(),
+			"The window close request pauses with Cancel focused.")
+		root.close_requested.emit()
+		_expect(requested.is_empty() and menu._confirming, "Repeated window close requests leave the choice open.")
+		_send_pad_button(JOY_BUTTON_B)
+		_expect(paused and not menu._confirming, "Cancel returns from the window close prompt to Pause.")
+		_send_pad_button(JOY_BUTTON_B)
+		_expect(not paused, "Resume restores the raid after canceling a window close.")
+	_send_pad_button(JOY_BUTTON_START)
+	_send_pad_button(JOY_BUTTON_DPAD_UP)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.is_empty(), "Selecting Quit once keeps the executable running.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested == [true], "The confirmed Quit button requests a clean process exit.")
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+	_check_failed_save(requested)
+	_check_failed_capture_clear(requested)
+	_check_restart_confirmation()
+
+
+func _confirm_unsaved_retry() -> void:
+	raid.controls.retry_requested.emit()
+	var menu := raid._pause_menu
+	_expect(paused and menu._resume.has_focus() and menu._detail.text == "You will lose the loot from this raid.",
+		"Retry warns about discarding the current loot and focuses Cancel.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+
+
+func _check_restart_confirmation() -> void:
+	var menu := raid._pause_menu
+	var attempts: Array[bool] = []
+	var restart := func() -> bool:
+		attempts.append(true)
+		return true
+	menu.request_restart("Start new raid", restart, "Your saved checkpoint will be discarded.")
+	_expect(paused and menu._resume.has_focus(), "Checkpoint restart defaults to Cancel.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and attempts.is_empty(), "Cancel returns to the raid without restarting.")
+	menu.request_restart("Retry raid", restart, "Your saved checkpoint will be discarded.")
+	if OS.has_feature("pc"):
+		root.close_requested.emit()
+		_expect(menu._heading.text == "Quit the game?" and menu._resume.has_focus() and attempts.is_empty(),
+			"A desktop close request replaces a restart confirmation without executing it.")
+		_send_pad_button(JOY_BUTTON_B)
+		_send_pad_button(JOY_BUTTON_B)
+		menu.request_restart("Retry raid", restart, "Your saved checkpoint will be discarded.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and attempts == [true], "Affirming a restart invokes it once and resumes play.")
+
+
+func _check_failed_save(requested: Array[bool]) -> void:
+	var menu := raid._pause_menu
+	var save_results: Array[bool] = [false, true, false]
+	menu.open()
+	menu.save_checkpoint = func() -> bool: return save_results.pop_front()
+	menu.request_quit()
+	_expect(not menu._quit_without_saving.visible, "The normal save confirmation offers Save and quit.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(paused and requested.size() == 1 and menu._quit.has_focus()
+		and menu._quit.text == "Retry save" and menu._quit_without_saving.visible,
+		"A failed save keeps the game open and focuses Retry save.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == 2, "A successful retry requests a normal quit.")
+
+	_send_pad_button(JOY_BUTTON_B)
+	_expect(paused and not menu._quit_without_saving.visible, "Cancel clears the save failure choices.")
+	menu.request_quit()
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_expect(menu._quit_without_saving.has_focus(), "A controller can reach Quit without saving after a failure.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == 3 and save_results.is_empty(), "Quit without saving exits without another save attempt.")
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+
+
+func _check_failed_capture_clear(requested: Array[bool]) -> void:
+	var menu := raid._pause_menu
+	var initial_quits := requested.size()
+	var clear_results: Array[bool] = [false, true, false]
+	menu.open()
+	menu.clear_checkpoint_on_quit = func() -> bool: return clear_results.pop_front()
+	menu.request_quit()
+	_expect(menu._resume.has_focus() and menu._quit.text == "Clear checkpoint and quit",
+		"Quitting a captured raid asks to clear its pending checkpoint.")
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(paused and requested.size() == initial_quits and menu._quit.has_focus()
+		and menu._quit.text == "Retry clearing checkpoint" and menu._quit_without_saving.text == "Quit anyway"
+		and menu._detail.text.contains("may return"), "A failed clear explains the stale save and focuses Retry.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == initial_quits + 1, "A successful clear can quit.")
+	_send_pad_button(JOY_BUTTON_B)
+	menu.request_quit()
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_send_pad_button(JOY_BUTTON_DPAD_DOWN)
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(requested.size() == initial_quits + 2 and clear_results.is_empty(),
+		"Choosing Quit anyway exits without attempting another clear.")
+	_send_pad_button(JOY_BUTTON_B)
+	_send_pad_button(JOY_BUTTON_B)
+
+
+func _pause_key() -> void:
+	_menu_key(KEY_ESCAPE)
+
+
+func _menu_key(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = true
+	root.push_input(event, true)
+	event.pressed = false
+	root.push_input(event, true)
+
+
+func _send_pad_button(button: JoyButton, device := 0) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event, true)
 
 
 func _expect(condition: bool, description: String) -> bool:

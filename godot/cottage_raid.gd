@@ -1,6 +1,11 @@
 extends "res://cottage.gd"
 
 const RaidControls := preload("res://raid_controls.gd")
+const RaidPauseMenu := preload("res://raid_pause_menu.gd")
+const UserConfig := preload("res://user_config.gd")
+const RAID_SETUP_PATH := "user://raid_setup.cfg"
+const RAID_CHECKPOINT_PATH := "user://raid_checkpoint.cfg"
+const RAID_CHECKPOINT_VERSION := 1
 const RaidBackpack := preload("res://raid_backpack.gd")
 const BackpackPanel := preload("res://raid_backpack_panel.gd")
 const RaidSenses := preload("res://raid_senses.gd")
@@ -46,6 +51,29 @@ class CottageControls extends RaidControls:
 			return
 		super._input(event)
 
+	func _action_caption(index: int) -> String:
+		var caption := super._action_caption(index)
+		if input_mode == InputMode.CONTROLLER:
+			match _action_ids[index]:
+				"backpack":
+					return ("B / ○   " if backpack_panel.visible else "Y / △   ") + caption
+				"cancel-pack-move":
+					return "B / ○   " + caption
+		return caption
+
+	func _gamepad_action(index: JoyButton) -> void:
+		var action: String
+		if index == JOY_BUTTON_Y:
+			action = "backpack"
+		elif index == JOY_BUTTON_B and backpack_panel.visible:
+			action = "cancel-pack-move" if backpack_panel.move_preview.has_area() else "backpack"
+		else:
+			super._gamepad_action(index)
+			return
+		if not backpack_panel.pointer_active() and _action_ids.has(action):
+			interact_requested.emit(action)
+			get_viewport().set_input_as_handled()
+
 	func _start_pickup_pointer(event: InputEvent) -> bool:
 		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return false
@@ -72,6 +100,8 @@ class CottageControls extends RaidControls:
 
 var scout: CharacterBody3D
 var controls: CottageControls
+var _pause_menu: RaidPauseMenu
+var _previous_auto_accept_quit := true
 var carried: int:
 	get:
 		return _backpack.placements.size()
@@ -82,6 +112,7 @@ var _senses: RaidSenses
 var _occlusion := KitchenSet.new()
 var _heading := Vector2.UP
 var _age := 0.0
+var _wait_for_movement_release := false
 var _loot_positions := PackedVector3Array()
 var _secured_loot: Dictionary[int, bool] = {}
 var _backpack := RaidBackpack.new()
@@ -103,6 +134,10 @@ var _quilt_pull := Vector3.ZERO
 var _quilt_drop := Vector3.ZERO
 var _warning: MeshInstance3D
 var _appearance := 0
+var _starting_layout_code := ""
+var _startup_checkpoint: ConfigFile
+var _checkpoint_unavailable := false
+var _has_checkpoint := false
 var suspicion := 0.0
 var _last_seen := Vector2.INF
 var _seen_velocity := Vector2.ZERO
@@ -123,6 +158,7 @@ var _guard_resting := false
 func _ready() -> void:
 	$Overlay.hide()
 	_bind_inputs()
+	_load_raid_setup()
 	scout = CharacterBody3D.new()
 	scout.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	scout.collision_layer = 0
@@ -154,15 +190,204 @@ func _ready() -> void:
 	_backpack_panel.hide()
 	controls = CottageControls.new()
 	controls.backpack_panel = _backpack_panel
+	controls.allow_pause = true
 	canvas.add_child(controls)
-	controls.retry_requested.connect(func() -> void: show_layout(_map_picker.selected))
-	controls.new_raid_requested.connect(_roll_layout)
+	_pause_menu = RaidPauseMenu.new()
+	canvas.add_child(_pause_menu)
+	controls.pause_requested.connect(_pause_menu.open)
+	controls.controller_disconnected.connect(func() -> void:
+		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
+	_pause_menu.resumed.connect(func() -> void: _wait_for_movement_release = _movement_held())
+	_pause_menu.quit_requested.connect(get_tree().quit)
+	if OS.has_feature("pc"):
+		_previous_auto_accept_quit = get_tree().auto_accept_quit
+		get_tree().auto_accept_quit = false
+		get_window().close_requested.connect(_pause_menu.request_quit)
+		get_window().focus_exited.connect(_pause_on_focus_loss)
+	_pause_menu.opened.connect(func() -> void:
+		controls.clear_touch()
+		_backpack_panel.cancel_pointer_drag()
+		_requested = ""
+		_released_pickup = -1
+		_pause_menu.checkpoint_saved = _has_checkpoint
+		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable()
+		_pause_menu.clear_checkpoint_on_quit = _clear_checkpoint if captured and _has_checkpoint else Callable())
+	controls.retry_requested.connect(_request_raid_restart.bind("Retry raid", _retry_raid))
+	controls.new_raid_requested.connect(_request_raid_restart.bind("Start new raid", _new_raid))
 	controls.interact_requested.connect(func(id: String) -> void: _requested = id)
 	controls.appearance_requested.connect(func() -> void:
 		_appearance = (_appearance + 1) % Characters.SCOUTS.size()
-		_load_appearance())
+		_load_appearance()
+		_save_raid_setup())
 	_load_appearance()
 	super._ready()
+	if _startup_checkpoint != null:
+		_restore_checkpoint()
+		_startup_checkpoint = null
+	elif _checkpoint_unavailable and not layout.is_empty():
+		_pause_menu.open("Could not restore your saved raid.\nA fresh raid is ready.")
+
+
+func _exit_tree() -> void:
+	if OS.has_feature("pc"):
+		get_window().close_requested.disconnect(_pause_menu.request_quit)
+		get_window().focus_exited.disconnect(_pause_on_focus_loss)
+		get_tree().auto_accept_quit = _previous_auto_accept_quit
+
+
+func _pause_on_focus_loss() -> void:
+	if not escaped and not captured:
+		_pause_menu.open("Game window inactive.\nSelect Resume when you're ready.")
+
+
+func _load_raid_setup() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	if config.load(RAID_SETUP_PATH) != OK:
+		return
+	var code: Variant = config.get_value("raid", "cottage", "")
+	if code is String:
+		_starting_layout_code = code
+	_restore_scout(config.get_value("raid", "scout", ""))
+
+
+func _restore_scout(scout_id: Variant) -> void:
+	if scout_id is String:
+		for index in Characters.SCOUTS.size():
+			if Characters.SCOUTS[index][1] == scout_id:
+				_appearance = index
+				break
+
+
+func _initial_layout_index() -> int:
+	if DisplayServer.get_name() != "headless" and FileAccess.file_exists(RAID_CHECKPOINT_PATH):
+		var config := ConfigFile.new()
+		if config.load(RAID_CHECKPOINT_PATH) == OK:
+			for index in _layouts.size():
+				if _checkpoint_matches(config, _layouts[index]):
+					_startup_checkpoint = config
+					return index
+		_checkpoint_unavailable = true
+	for index in _layouts.size():
+		if _layouts[index].code == _starting_layout_code:
+			return index
+	return super._initial_layout_index()
+
+
+func _request_raid_restart(label: String, restart: Callable) -> void:
+	var has_unsaved_loot := not escaped and not captured and (carried > 0 or not _secured_loot.is_empty())
+	if _has_checkpoint or has_unsaved_loot:
+		var detail := "Your saved checkpoint will be discarded." if _has_checkpoint \
+			else "You will lose the loot from this raid."
+		_pause_menu.request_restart(label, restart, detail)
+	else:
+		restart.call()
+
+
+func _retry_raid() -> bool:
+	if not _clear_checkpoint():
+		return false
+	show_layout(_map_picker.selected)
+	return true
+
+
+func _new_raid() -> bool:
+	if not _clear_checkpoint():
+		return false
+	_roll_layout()
+	_save_raid_setup()
+	return true
+
+
+func _save_raid_setup() -> void:
+	if layout.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var config := ConfigFile.new()
+	config.set_value("raid", "cottage", layout.code)
+	config.set_value("raid", "scout", Characters.SCOUTS[_appearance][1])
+	var error := UserConfig.save(config, RAID_SETUP_PATH)
+	if error != OK:
+		push_warning("Could not save the raid setup: %s" % error_string(error))
+
+
+func _checkpoint_matches(config: ConfigFile, cottage: Dictionary) -> bool:
+	var version: Variant = config.get_value("raid", "version", 0)
+	var code: Variant = config.get_value("raid", "cottage", "")
+	if not version is int or version != RAID_CHECKPOINT_VERSION or not code is String or code != cottage.code:
+		return false
+	var items: Variant = config.get_value("raid", "secured", PackedInt32Array())
+	var positions: Variant = config.get_value("raid", "positions", PackedVector3Array())
+	var powder: Variant = config.get_value("raid", "powder", -1)
+	var quilt_spent: Variant = config.get_value("raid", "quilt_spent", "")
+	var item_count: int = cottage.items.size()
+	if not items is PackedInt32Array or items.is_empty() or items.size() > item_count \
+			or not positions is PackedVector3Array or positions.size() != item_count \
+			or not powder is int or powder < 0 or powder > 1 or not quilt_spent is bool:
+		return false
+	var seen := {}
+	for index: int in items:
+		if index < 0 or index >= item_count or seen.has(index):
+			return false
+		seen[index] = true
+	for point: Vector3 in positions:
+		if not point.is_finite() or point.x < 0.0 or point.x > cottage.width \
+				or point.z < 0.0 or point.z > cottage.depth or point.y < 0.0 or point.y > KitchenSet.WORKTOP + 0.001:
+			return false
+	return true
+
+
+func _can_save_checkpoint() -> bool:
+	return DisplayServer.get_name() != "headless" and not escaped and not captured \
+		and not layout.is_empty() and _at_exit() and carried == 0 and not _secured_loot.is_empty()
+
+
+func _save_checkpoint() -> bool:
+	if not _can_save_checkpoint():
+		return false
+	var config := ConfigFile.new()
+	config.set_value("raid", "version", RAID_CHECKPOINT_VERSION)
+	config.set_value("raid", "cottage", layout.code)
+	config.set_value("raid", "scout", Characters.SCOUTS[_appearance][1])
+	config.set_value("raid", "secured", PackedInt32Array(_secured_loot.keys()))
+	config.set_value("raid", "positions", _loot_positions)
+	config.set_value("raid", "powder", _powder_charges)
+	config.set_value("raid", "quilt_spent", is_instance_valid(_quilt) and not _quilt.hanging_quilt.visible)
+	var error := UserConfig.save(config, RAID_CHECKPOINT_PATH)
+	if error != OK:
+		push_warning("Could not save the raid checkpoint: %s" % error_string(error))
+		return false
+	_has_checkpoint = true
+	return true
+
+
+func _restore_checkpoint() -> void:
+	var config := _startup_checkpoint
+	_restore_scout(config.get_value("raid", "scout", ""))
+	_load_appearance()
+	for index: int in config.get_value("raid", "secured"):
+		_secured_loot[index] = true
+	var positions: PackedVector3Array = config.get_value("raid", "positions")
+	for index in positions.size():
+		_move_world_loot(index, positions[index])
+	_powder_charges = config.get_value("raid", "powder")
+	if config.get_value("raid", "quilt_spent") and is_instance_valid(_quilt):
+		_quilt.hanging_quilt.hide()
+		_quilt.pose_quilt_drop(Vector3.ZERO, 1.0, 1.0)
+		_quilt.fallen_quilt.show()
+	_has_checkpoint = true
+	_update_view(1.0, false, 0.0)
+
+
+func _clear_checkpoint() -> bool:
+	if not _has_checkpoint:
+		return true
+	var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(RAID_CHECKPOINT_PATH))
+	if error != OK and FileAccess.file_exists(RAID_CHECKPOINT_PATH):
+		push_warning("Could not clear the raid checkpoint: %s" % error_string(error))
+		return false
+	_has_checkpoint = false
+	return true
 
 
 func show_layout(index: int) -> void:
@@ -255,10 +480,23 @@ func _load_appearance() -> void:
 	controls.show_appearance(appearance[0])
 
 
+func _movement_held() -> bool:
+	return Input.is_action_pressed(&"cottage_left") or Input.is_action_pressed(&"cottage_right") \
+		or Input.is_action_pressed(&"cottage_up") or Input.is_action_pressed(&"cottage_down")
+
+
 func _physics_process(delta: float) -> void:
 	if layout.is_empty():
 		return
-	var input := Input.get_vector(&"cottage_left", &"cottage_right", &"cottage_up", &"cottage_down")
+	# Windows can report a minimized window without a focus-loss signal.
+	if OS.has_feature("pc") and DisplayServer.get_name() != "headless" and get_window().mode == Window.MODE_MINIMIZED:
+		_pause_on_focus_loss()
+		return
+	var input := Vector2.ZERO
+	if _wait_for_movement_release:
+		_wait_for_movement_release = _movement_held()
+	if not _wait_for_movement_release:
+		input = Input.get_vector(&"cottage_left", &"cottage_right", &"cottage_up", &"cottage_down")
 	if controls.movement.length_squared() > input.length_squared():
 		input = controls.movement
 	var camera: Camera3D = $Camera3D
@@ -497,6 +735,8 @@ func _update_guard(delta: float) -> void:
 		elif in_ring and _near(_guard.position, GuardAttack.GRAB_REACH):
 			captured = true
 			controls.clear_touch()
+			if not _clear_checkpoint():
+				_pause_menu.open("Caught by the human.\nCould not clear the saved checkpoint.")
 	_guard.pose(_guard_heading, _attack.animation(), _attack.time, $Camera3D, _attack.frame())
 	if _attack.time >= _attack.duration():
 		_attack.clear()
@@ -769,6 +1009,9 @@ func _interact(requested: String) -> void:
 			"unload":
 				_unload_backpack()
 			"exit":
+				if not _clear_checkpoint():
+					_pause_menu.open("Could not clear your saved checkpoint.\nResume and choose End raid again.")
+					return
 				escaped = true
 				controls.clear_touch()
 				_senses.silence_footsteps()
@@ -865,7 +1108,7 @@ func _update_view(weight: float, walking: bool, delta: float) -> void:
 		not escaped and not captured and _senses.footstep_notification(scout.position, _guard.position))
 	controls.show_scout_position(camera.unproject_position(scout.position), not _hidden, "Hidden" if _hidden else "")
 	var secured := _secured_loot.size()
-	var message := "Bring loot to the green exit"
+	var message := "Find something to steal" if carried == 0 and secured == 0 else "Bring loot to the green exit"
 	if escaped:
 		message = "Escaped with 1 item" if secured == 1 else "Escaped with %d items" % secured
 	elif captured:

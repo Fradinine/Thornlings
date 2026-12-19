@@ -222,3 +222,185 @@ Share the movement hold and swept collision check across both Godot raids. Retur
 Keep candidate worktop positions in the furniture template. Select one with the cottage seed and fit it with the same transform used by the furniture and climb links. Preserve the loot's fixture index so the backpack, HUD, and deposit still track the same item.
 
 Move the world marker and its live pickup position together when setting a starting height or dropping loot. Keep the sight and same-surface checks in the shared pickup path. Run `godot --headless --path godot --fixed-fps 60 --script res://tests/generated_raid_smoke.gd` to reach each raised placement, attempt pickup from below, unload at the exit, and verify Retry.
+
+### 2026-12-14 · Standalone Windows export
+
+Use the matching Windows release template and the **Windows x86_64** preset. The preset explicitly includes `fixtures/*.json` because the cottage scripts open those files with `FileAccess`. Validate from the exported EXE and PCK in their own directory so source files cannot hide missing content. See the [build commands and Steam checklist](docs/steam-release.md).
+
+### 2026-12-14 · Pause and quit inside the raid
+
+Set the pause overlay to always process and pause the scene tree so the scout, AI, and raid timers freeze together. Cancel an active pointer drag and clear held touch movement when opening. Give Resume and Cancel focus when their screens open. Keep the production quit signal connected to the scene tree, and test menu input through the viewport. The generated raid smoke suite also exercises simulated controller and touch. Run the packaged scene to check the actual release menu and its exit signal.
+
+### 2026-12-14 · Desktop display switching while paused
+
+Apply display mode to the main Godot window. Keep the pause overlay processing during the switch, read the window mode for the action label, and use the visible button list for controller navigation so the quit confirmation skips the hidden display choice. The fullscreen option uses Godot's borderless, non-exclusive mode. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html)
+
+Test both modes from the exported pack with a desktop renderer. Verify focus, the paused raid clock, and the restored window size.
+
+### 2026-12-14 · Remember the display choice
+
+Store the fullscreen boolean in `user://display.cfg`, so the preference follows the Windows user across install folders. Write to a process-specific temporary file in the same directory and replace the previous preference after the write succeeds. Use the normal windowed startup when the value is absent or invalid. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
+
+For a release check, toggle fullscreen, quit, and relaunch from a second folder containing the exported build. Switch back to windowed and relaunch again. To isolate automated checks, set the custom user directory in an `override.cfg` beside a scratch copy of the pack before the renderer starts. Verify that the scratch profile is active before writing preferences. [Godot project settings overrides](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html)
+
+### 2026-12-14 · Controller extraction through the shared HUD
+
+The contextual action list keeps focus by action ID when a choice remains available. When it disappears, leave the selection empty. The next controller confirm gives the first button focus, so replacing Unload pack with End raid requires a new visible selection.
+
+The generated raid smoke suite sends left-stick axes through the input map and D-pad and A presses through the viewport. It runs the 682-100 kitchen round trip through normal physics, opens and closes the backpack, unloads, and verifies the selected End raid action before confirming it. Run the same case against the Windows pack with the desktop renderer for a release check.
+
+### 2026-12-14 · Remember the raid setup
+
+The playable cottage writes `user://raid_setup.cfg` when the player chooses New raid or changes scout appearance. Store the cottage code and scout asset key so changes to the list order keep existing profiles working. Resolve the saved code against the loaded maps before instantiating the first cottage. The editor map preview opens its usual first layout.
+
+Test by choosing a new cottage and scout, quitting, then launching from another folder with the same user profile. Verify that the chosen cottage starts a fresh raid. For stale-save testing, use a separate test profile and put unknown IDs in its setup file. Both raid setup and display settings use the same temporary-file replacement routine.
+
+### 2026-12-14 · Package the Windows release folder
+
+Run `tools/build-windows.ps1` with the matching Godot console executable and a new output path. It imports Godot assets, builds with the Windows x86_64 preset, and writes `GODOT_NOTICES.txt` using the engine's copyright and license metadata. Keep the EXE, PCK, and notices together when staging the release. [Godot license guidance](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
+
+Verify from the output folder. Launch the standalone EXE, load the five cottage layouts from the PCK, and check that the notices name the exported engine version. Audit game assets separately before distribution.
+
+### 2026-12-15 · Save an in-progress raid at the exit
+
+Offer Save and quit at the green exit after the player secures loot and empties the backpack. Write a versioned `user://raid_checkpoint.cfg` with the same temporary-file replacement routine as other settings. Validate the map code, fixture indexes, and item positions before selecting a saved layout. Restore the cottage first, then apply saved item states and equipment use. Bump the save version if a layout's fixture item indexes change.
+
+To verify a package, unload at the exit, cancel once, then confirm Save and quit. Relaunch from a second install folder under the same profile. Check the secured count, dropped loot, and spent tools, then end the raid and relaunch again. The checkpoint should be gone and setup preferences should still apply. Use a separate test profile for invalid checkpoint data.
+
+### 2026-12-15 · Verify the pack before finalizing a Windows build
+
+The Windows build script first writes a sibling staging folder. It then mounts its PCK using `--main-pack` and runs `tools/verify-release-pack.gd` from that folder. The check loads the packaged entry scene and exercises every bundled cottage. It checks the scout's starting position, guard patrol, and loot textures. The explicit success message distinguishes completed verification from an engine timeout.
+
+The requested output folder appears after verification passes. On failure, inspect the staging folder named in the build output. Test rejection with a throwaway export that omits the cottage fixtures. Use a separate desktop launch to verify the Windows executable and renderer.
+
+### 2026-12-15 · Confirm a desktop window close
+
+Disable the scene tree's auto-accept setting while the desktop cottage raid is active. Route the main window's close request to the same confirmation as the pause menu, so the raid can offer a checkpoint when available. Restore the prior tree setting and disconnect the signal when the raid leaves the tree. [Godot SceneTree](https://docs.godotengine.org/en/stable/classes/class_scenetree.html) · [Godot Window](https://docs.godotengine.org/en/stable/classes/class_window.html)
+
+The generated raid smoke suite checks opening the prompt, repeating the request, and canceling back to the raid. For a Windows build, send a native close request in a fresh profile and check that the game waits. Unload at the exit, open the close confirmation, save, and relaunch to check the checkpoint.
+
+### 2026-12-15 · Pause on controller disconnect
+
+Track the device ID from the HUD's meaningful controller input. Filter Godot's connection signal by that ID and the latest input mode. Clear the disconnected device's stick history so a reused ID registers fresh movement. Use the existing pause menu to freeze the raid and preserve its focus and quit behavior. [Godot connection signal](https://docs.godotengine.org/en/stable/classes/class_input.html#class-input-signal-joy-connection-changed) · [Godot input device ID](https://docs.godotengine.org/en/stable/classes/class_inputevent.html#class-inputevent-property-device)
+
+The generated raid smoke suite sends a stick event through the viewport and emits the connection signal. Check that a second device can disappear without interrupting play, then disconnect the active device and confirm that the raid clock stops. Reconnect and explicitly resume. For keyboard fallback through the focused button, send both Enter press and release. Repeat the hardware check on Windows and through Steam Input before claiming physical-controller support.
+
+### 2026-12-15 · Pause when the desktop window goes inactive
+
+Route the native game's `Window.focus_exited` signal to the existing pause menu. Check minimized mode before advancing physics in a real desktop window. The Windows build can report `MODE_MINIMIZED` while still reporting focus, and the headless display driver can report minimized without a real window. Keeping Resume explicit preserves the existing quit confirmation and prevents a focus change from restarting play. [Godot Window focus signals and modes](https://docs.godotengine.org/en/stable/classes/class_window.html#signals)
+
+Verify by minimizing and restoring the Windows pack, then transferring focus to a second native window. The raid timer should freeze in both cases, stay frozen when focus returns, and advance only after Resume. The generated raid smoke suite also checks that the pending interaction is cleared and the quit confirmation survives focus loss.
+
+### 2026-12-15 · Controller shortcuts for the backpack
+
+Handle the controller buttons through the cottage HUD after the shared HUD has registered controller input. Send the same contextual action IDs used by the buttons, so the live raid still validates availability. Use the action caption for the relevant prompt. B cancels a pending placement first and closes the pack on the next press.
+
+In the generated raid smoke suite, open with Y and close with B during the controller's loot-to-exit route. Start a relocation and cancel with B, then verify that the item remains in the same cells and creates no noise. In the Windows package, check the prompts at handheld-size resolution and switch to keyboard input to verify that the shortcut captions clear.
+
+### 2026-12-15 · Remember desktop window dimensions
+
+Save the windowed client size in the existing display preferences. Capture it when the window is actually in windowed mode. Defer the resize callback so a native fullscreen transition can finish updating the reported mode before the callback records the size. When restoring, allow for the window decorations and fit the frame within the current screen's usable rectangle. Apply the saved dimensions before entering fullscreen so the game can return to that window size. [Godot Window](https://docs.godotengine.org/en/stable/classes/class_window.html) · [Godot DisplayServer work area](https://docs.godotengine.org/en/stable/classes/class_displayserver.html#class-displayserver-method-screen-get-usable-rect)
+
+Test with an isolated profile. Resize, confirm quit, relaunch from a second folder, enter fullscreen, quit, and relaunch again. Returning to windowed should restore the exact previous client dimensions. Also verify old fullscreen-only preferences, invalid sizes, and an oversized size. When measuring through Win32 with display scaling enabled, use a per-monitor DPI-aware test thread and restore its previous setting after measurement. [Win32 DPI context](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddpiawarenesscontext)
+
+### 2026-12-15 · Set the Windows preview icon and file identity
+
+The project icon is a 112×112 crop of the goggled scout’s first frame, at pixel position (57, 15) in `godot/art/characters/goggled.png`. Extract the crop with Godot's `Image.get_region()` to preserve alpha. Set it as the project icon and enable resource modification in the Windows preset. Godot 4.7.2 builds the executable icon from the PNG and uses the project version for the Windows version fields. [Godot project icon](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-application-config-icon) · [Godot Windows export properties](https://docs.godotengine.org/en/stable/classes/class_editorexportplatformwindows.html)
+
+Check the file icon from the exported EXE and the window icon after launching it. File icons can be extracted with `System.Drawing.Icon.ExtractAssociatedIcon()`. Inspect the running window's native icon with `WM_GETICON`. The Windows build command checks the executable's product name and file description before moving the package out of staging.
+
+### 2026-12-15 · Recover from a checkpoint write failure
+
+Keep the pause menu open when the checkpoint write fails and focus Retry save. Offer Quit without saving as a separate action after the failure. Leave the previous checkpoint in place. Cancel clears the failure choices so the next attempt uses the normal confirmation.
+
+For a Windows package test, create a checkpoint through Save and quit in an isolated profile. Open the file with a Windows read-only share from a separate process. Launch with that profile, change the raid state, and attempt Save and quit. Verify explicit quit leaves the checkpoint bytes unchanged. For the retry case, release the handle after the error appears, select Retry save, and verify that the file contains the updated raid state.
+
+### 2026-12-16 · Explain when a saved raid cannot load
+
+Distinguish a missing checkpoint from an existing file that fails to load or match the raid fixtures. Load the player's preferred cottage on failure. Open the existing pause menu after the scene is ready so physics waits for the player. Leave the checkpoint bytes available.
+
+Verify a missing file, a valid file, malformed content, and an unsupported version in separate Windows profiles. Use a preferred cottage different from the saved one so the fallback is observable. Check that keyboard and controller confirmation start the fresh raid, and compare the checkpoint hash before and after. A deliberately malformed `ConfigFile` can log a parser error even when the game handles the failure.
+
+### 2026-12-16 · Navigate pause menus with an analog stick
+
+Track the vertical left-stick direction per controller while the menu is open and during gameplay. Use separate thresholds for moving focus and returning to neutral. A held stick then produces one move and retains the opening focus when a menu appears. The same focus function handles the D-pad.
+
+Verify with a small tilt, a full tilt, and a held tilt that briefly weakens. Open Pause and then the quit confirmation with the stick still held. Resume and Cancel should keep focus on entry. After releasing and tilting again, verify the stick can reach Quit and that confirming still requires a button press.
+
+### 2026-12-16 · Confirm restarting a raid that has a checkpoint
+
+Use the existing pause menu for a checkpoint discard confirmation. Focus Cancel and restore the previous HUD focus when returning to the raid. Keep the current raid intact if deleting the checkpoint fails. A desktop close request should replace the restart prompt with quit confirmation and perform neither action until the player confirms.
+
+In an isolated Windows profile, load a valid checkpoint and compare its hash before and after Cancel. Confirm Retry and New raid in separate profiles. Verify that Retry retains the cottage, New raid changes it, and both clear the checkpoint only after confirmation. Hold an external read share on the file to check the failed deletion path.
+
+### 2026-12-16 · Fill a 16:10 desktop display
+
+Use `window/stretch/aspect.pc="expand"` with the existing `canvas_items` stretch mode. The desktop viewport can grow to fit the window's aspect ratio. The shared HUD anchors to the viewport and the pause panel uses a center container. [Godot stretch settings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-display-window-stretch-aspect) · [Godot feature tags](https://docs.godotengine.org/en/stable/tutorials/export/feature_tags.html)
+
+Set a Windows pack to 1280×800 and compare the root texture dimensions to the window dimensions. Verify the scout and HUD are in view. Resize to 800×450, then check HUD bounds and open and close Pause with a controller at both sizes. A Windows test at a handheld resolution covers layout. Check Steam Deck inputs and Proton behavior on the device.
+
+### 2026-12-16 · Playtest the staged Windows pack
+
+After checking the entry scene and fixtures, run `godot/tests/generated_raid_smoke.gd` as an external script with `--main-pack`. Use the staging folder as the working directory so game resources come from the export. The same source suite verifies a loot-to-exit loop and controller controls against the shipped scenes. It stays outside the exported pack.
+
+Check the test's exit code and completion message, and treat Godot errors as failures even when the process exits successfully. A failed test leaves the package in staging. Verify the standalone executable with a separate launch. The headless run covers player actions through simulated input. Physical controls, Steam installation, and unaided player comprehension require playtests.
+
+### 2026-12-16 · Check the first objective through extraction
+
+Keep the opening objective in the existing raid status message. A player carrying or banking loot gets the relevant exit instruction. Threat, climbing, and pack feedback can take priority. This lets the current objective follow the player's state while using the existing HUD.
+
+Start an isolated Windows build at the green exit. Check the search objective with an empty pack, then reach and take floor loot. Read the return objective, unload at the exit, and verify the offer to leave or return for more. Run the route in 682-100 and a second layout. Measure first pickup and first bank with unfamiliar players separately from automated checks.
+
+### 2026-12-16 · Keep the exit recoverable when a checkpoint cannot clear
+
+Clear the checkpoint before marking the raid escaped. A failed clear leaves the scout at the exit with the secured loot intact. Use the pause menu for the failure notice and restore the End raid focus on Resume.
+
+In an isolated Windows profile, load a valid checkpoint at an eligible exit. Hold a read-only share on the file from a separate process and activate End raid. Check the notice, secured count, and checkpoint hash. Release the file, resume, and activate End raid again. Verify the escape result and relaunch using the same profile to check that the completed raid does not return.
+
+### 2026-12-16 · Protect loot before the first checkpoint
+
+Check for carried or secured loot before restarting a live raid. Reuse the existing restart confirmation with a message that describes what the player will lose. Keep Cancel focused by default. Keep the checkpoint-specific warning when a saved raid exists.
+
+Use separate tests for an empty raid, an active raid with carried loot, an active raid after unloading, and a saved checkpoint. Cancel should leave the scout in the same cottage with the same items. Confirm Retry and New raid to check that the chosen action resets the loot and selects the expected cottage.
+
+### 2026-12-16 · Release held movement after Pause
+
+Check the mapped movement actions when the pause menu closes. If any are held, let raid physics run and wait for the controls to return to neutral before moving the scout. Snapshot the state on the actual resume so a fresh press after an idle resume takes effect immediately.
+
+Send stick motion through the Godot input singleton so the movement action state updates as well as menu focus. Navigate away from Resume and back with the stick, then confirm while holding it. Check that the scout stays in the same place, center the stick, and verify a fresh tilt moves the scout. Repeat after returning from an idle pause with a fresh keyboard press.
+
+### 2026-12-16 · Use a keyboard shortcut for the existing display switch
+
+Handle F11 in the desktop pause menu's always-processing input handler so it works during play and Pause. Ignore key repeat. Route the shortcut through the same fullscreen toggle and save routine as the menu button.
+
+Verify a fresh press and a repeated press at the native window. Test entering fullscreen during a raid, restoring it on launch, and leaving fullscreen while a pause button has focus. Check both the saved mode and original client dimensions. A standalone launch from a folder with spaces also verifies that the PCK loads beside the executable.
+
+### 2026-12-16 · Remember the game mute setting
+
+Use the Master audio bus for the game's mute control. Keep footstep indicators independent of the bus so players can still see the guard's direction. Store the preference in `user://audio.cfg` with the existing settings writer and restore it when the pause menu is created. [Godot AudioServer mute](https://docs.godotengine.org/en/stable/classes/class_audioserver.html#class-audioserver-method-set-bus-mute)
+
+In an isolated profile, mute with controller input, start a fresh process, and unmute with the keyboard. Start again to verify both saved states. While muted, move the guard within hearing range outside the view and check for the footstep indicator. A Dummy audio driver run verifies the game's bus state and HUD. Check audible output on hardware separately.
+
+### 2026-12-17 · Verify the standalone Windows executable
+
+After building the package, run this from the repository root with the actual Windows output folder.
+
+```powershell
+.\tools\test-windows-launch.ps1 -PackageDirectory 'C:\path\to\Thornlings-Windows'
+```
+
+The check copies the package to a temporary folder with spaces. A local `override.cfg` sets a unique profile for the test. Launch the exported executable with verbose logging and a frame limit. The script checks the exit code, Godot errors, and the cottage scene load in `launch.log`. It reports the log path and removes the copied game files on success. On failure, inspect the reported temporary directory. [Godot command-line options](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)
+
+The Windows builder runs the packaged raid suite and this standalone launch check before naming the final output folder. Run the builder in a Windows session where the release renderer can start. Run the command above on its own to recheck an existing package. The standalone launcher uses the Dummy audio driver. Verify audio output and Steam Input on hardware during Steam installation testing.
+
+### 2026-12-17 · Isolate the headless Windows package checks
+
+Windows Godot uses `APPDATA` to resolve `user://`. Set a fresh process-level `APPDATA` around the package checks and restore it in `finally`. Keep the original value during editor import and export so Godot can find the installed templates. The standalone release test uses its own temporary profile. The builder prints the location of the temporary data and leaves it available for troubleshooting. [Godot data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
+
+To verify the isolation, create a pretend Windows app data directory with the matching Windows export templates. Populate its Thornlings profile with a checkpoint, display, audio, and raid setup files, plus a startup log. Compare their hashes and the profile’s file list before and after the build. Confirm a new Godot log appeared in the temporary profile. Force the pack verifier to fail in a disposable checkout and check that the builder restores the original process environment and retains staging.
+
+### 2026-12-17 · Recover from a locked checkpoint after capture
+
+Keep capture terminal even if its checkpoint cannot be removed. Pause with an explanation and retry clearing on confirmed quit. A failed retry keeps the quit menu open and focused on Retry. Offer Quit anyway alongside the warning that the saved raid may return.
+
+In an isolated profile, save a checkpoint at the exit, relaunch and hold the checkpoint open in another process with read sharing only. In 682-100, let a human grab end the raid. Use the desktop close request to open confirmation, check Cancel initially has focus, and confirm with a controller input. Check the warning and confirm the file hash is unchanged. Release the lock and retry, then launch again to verify a fresh raid. In a separate locked run, choose Quit anyway and verify the original checkpoint is still present.
