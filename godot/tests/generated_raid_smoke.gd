@@ -1423,6 +1423,7 @@ func _pause_and_quit() -> void:
 	_check_failed_save(requested)
 	_check_failed_capture_clear(requested)
 	_check_restart_confirmation()
+	_check_unreadable_checkpoint_restart()
 
 
 func _confirm_unsaved_retry() -> void:
@@ -1511,6 +1512,19 @@ func _check_failed_capture_clear(requested: Array[bool]) -> void:
 		"Choosing Quit anyway exits without attempting another clear.")
 	_send_pad_button(JOY_BUTTON_B)
 	_send_pad_button(JOY_BUTTON_B)
+
+
+func _check_unreadable_checkpoint_restart() -> void:
+	var starting_code: String = raid.layout.code
+	var menu := raid._pause_menu
+	raid._checkpoint_unavailable = true
+	raid.controls.new_raid_requested.emit()
+	_expect(paused and menu._confirming and menu._resume.has_focus()
+		and menu._detail.text.contains("unreadable checkpoint"), "New raid confirms before clearing an unreadable checkpoint.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and raid._checkpoint_unavailable and raid.layout.code == starting_code,
+		"Cancel preserves the unavailable checkpoint and current layout.")
+	raid._checkpoint_unavailable = false
 
 
 func _pause_key() -> void:

@@ -404,3 +404,9 @@ To verify the isolation, create a pretend Windows app data directory with the ma
 Keep capture terminal even if its checkpoint cannot be removed. Pause with an explanation and retry clearing on confirmed quit. A failed retry keeps the quit menu open and focused on Retry. Offer Quit anyway alongside the warning that the saved raid may return.
 
 In an isolated profile, save a checkpoint at the exit, relaunch and hold the checkpoint open in another process with read sharing only. In 682-100, let a human grab end the raid. Use the desktop close request to open confirmation, check Cancel initially has focus, and confirm with a controller input. Check the warning and confirm the file hash is unchanged. Release the lock and retry, then launch again to verify a fresh raid. In a separate locked run, choose Quit anyway and verify the original checkpoint is still present.
+
+### 2026-12-19 · Clear an unreadable checkpoint on confirmed restart
+
+The startup fallback can preserve an unreadable checkpoint while offering a fresh raid. Keep that state separate from a checkpoint the current raid successfully loaded. Retry and New raid can clear the unreadable file after confirmation. If the player has loot in the active raid, include the loot warning. Give Cancel initial focus. Capture and extraction keep their normal valid-checkpoint cleanup.
+
+Use isolated Windows profiles with a malformed config and a future checkpoint version. In one profile confirm New raid with the keyboard and in another confirm Retry with a controller event. Check that Cancel preserves the file hash and current raid. Test a read-sharing lock, unlock, confirm again, and relaunch to verify that the startup warning clears.

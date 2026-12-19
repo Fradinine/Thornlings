@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 19, 2026 — Clear an unreadable checkpoint from the raid
+
+If an old checkpoint cannot load, Thornlings explains how to clear it. Choose **Retry** or **New raid** and confirm. The confirmation also warns you about loot in the current raid. **Cancel** keeps both the checkpoint and your loot.
+
+![New raid warns about the unreadable checkpoint and the secured loot in the current raid](docs/changelog/godot-unreadable-checkpoint.jpg)
+
+The Windows package verified a malformed file in 42-100 and an unsupported version in 682-100. A locked file stayed intact until retry after unlocking. After clearing, the next launch went straight to a fresh raid. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation and hardware controller testing remain pending.
+
 ## December 17, 2026 — Recover from a locked checkpoint after capture
 
 Getting caught still ends the raid. If the game cannot clear the checkpoint, it pauses to explain. On quit, you can retry clearing the checkpoint or choose **Quit anyway** after seeing that the saved raid may return next time.
