@@ -416,3 +416,9 @@ Use isolated Windows profiles with a malformed config and a future checkpoint ve
 Derive the keyboard focus neighbors from the same visible button list used by the controller. Set the up/down and Tab neighbors when the confirmation changes or a failure reveals the extra quit button. Assign the current row as its own horizontal neighbor for this vertical menu. Keep initial focus on Resume or Cancel. [Godot Control focus properties](https://docs.godotengine.org/en/stable/classes/class_control.html#class-control-property-focus-neighbor-top)
 
 In the rendered Windows game, cycle both directions with arrows and Tab or Shift+Tab. Confirm Quit skips hidden settings. Force a failed save, resize between 800×450 and 1280×800, and verify the additional quit option is reachable. Cancel and resume, then check that focus returns to the previous raid control.
+
+### 2026-12-20 · Remember a maximized desktop window
+
+Remember the last normal client size separately from whether the last desktop window was maximized. In fullscreen, preserve the choice to use when returning to the desktop. Apply the saved normal dimensions before switching to the saved mode. Accept the optional `windowed_maximized` preference only when it is a boolean. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html#enum-window-mode)
+
+In a Windows test profile, resize to 1060×630, maximize and quit. Verify maximized mode on relaunch, then use Restore Down and check the normal dimensions. Repeat with F11 before quitting so the next launch starts fullscreen. Exit fullscreen and check that it returns to maximized. Try an older config with only fullscreen and window size, plus a config with an invalid maximized value.

@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Remember maximized windows on Windows
+
+Thornlings reopens maximized if you quit with the game maximized. If you go fullscreen from a maximized window, **F11** returns to maximized mode even after a relaunch. Windows **Restore Down** returns to your last normal window size.
+
+Verified both relaunch paths, a 1060×630 normal window, and older or invalid display preferences in the Windows package. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation and Steam Deck testing remain pending.
+
 ## December 19, 2026 — Cycle Pause and Quit options with the keyboard
 
 Use the up and down arrows, Tab, or Shift+Tab to cycle through the visible options. The selection wraps at either end, including when a failed save adds **Quit without saving**. Quit confirmation still starts with **Cancel** selected.

@@ -27,7 +27,7 @@ var _restart_action: Callable
 var _restart_label := ""
 var _restart_detail := ""
 var _pause_notice := ""
-var _previous_window_mode := Window.MODE_WINDOWED
+var _windowed_mode := Window.MODE_WINDOWED
 var _windowed_size := Vector2i.ZERO
 var _stick_directions: Dictionary[int, int] = {}
 
@@ -68,7 +68,7 @@ func _ready() -> void:
 		_display_mode.tooltip_text = "Press F11 to switch display modes"
 		# Read the size after the native window has settled on its new mode.
 		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
-		_remember_window_size()
+		_remember_windowed_state()
 		_restore_display_preference()
 	_audio_mute = _add_button(rows, _toggle_audio_mute)
 	_restore_audio_preference()
@@ -212,11 +212,10 @@ func _toggle_fullscreen() -> void:
 func _set_fullscreen(enabled: bool) -> void:
 	var window := get_window()
 	if enabled:
-		_remember_window_size()
-		_previous_window_mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
+		_remember_windowed_state()
 		window.mode = Window.MODE_FULLSCREEN
 	else:
-		window.mode = _previous_window_mode
+		window.mode = _windowed_mode
 	_update_display_label()
 
 
@@ -229,9 +228,16 @@ func _restore_display_preference() -> void:
 	var saved_size: Variant = config.get_value("display", "windowed_size", Vector2i.ZERO)
 	if saved_size is Vector2i and saved_size.x > 0 and saved_size.y > 0:
 		_restore_windowed_size(saved_size)
+	_remember_windowed_state()
+	var maximized: Variant = config.get_value("display", "windowed_maximized", false)
+	if maximized is bool and maximized:
+		_windowed_mode = Window.MODE_MAXIMIZED
 	var fullscreen: Variant = config.get_value("display", "fullscreen", false)
 	if fullscreen is bool and fullscreen:
-		_set_fullscreen(true)
+		get_window().mode = Window.MODE_FULLSCREEN
+	elif _windowed_mode == Window.MODE_MAXIMIZED:
+		get_window().mode = _windowed_mode
+	_update_display_label()
 
 
 func _restore_windowed_size(saved_size: Vector2i) -> void:
@@ -249,24 +255,29 @@ func _restore_windowed_size(saved_size: Vector2i) -> void:
 	window.position += frame_position.clamp(work_area.position, last_position) - frame_position
 
 
-func _remember_window_size() -> void:
+func _remember_windowed_state() -> void:
 	var window := get_window()
-	if window.mode == Window.MODE_WINDOWED and window.size.x > 0 and window.size.y > 0:
-		_windowed_size = window.size
+	if window.mode == Window.MODE_MAXIMIZED:
+		_windowed_mode = Window.MODE_MAXIMIZED
+	elif window.mode == Window.MODE_WINDOWED:
+		_windowed_mode = Window.MODE_WINDOWED
+		if window.size.x > 0 and window.size.y > 0:
+			_windowed_size = window.size
 
 
 func _on_window_size_changed() -> void:
-	_remember_window_size()
+	_remember_windowed_state()
 	_update_display_label()
 
 
 func _save_display_preference() -> void:
 	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless":
 		return
-	_remember_window_size()
+	_remember_windowed_state()
 	var config := ConfigFile.new()
 	config.set_value("display", "fullscreen", _fullscreen())
 	config.set_value("display", "windowed_size", _windowed_size)
+	config.set_value("display", "windowed_maximized", _windowed_mode == Window.MODE_MAXIMIZED)
 	var error := UserConfig.save(config, DISPLAY_PREFERENCES)
 	if error != OK:
 		push_warning("Could not save the display preference: %s" % error_string(error))
