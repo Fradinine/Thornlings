@@ -352,6 +352,13 @@ func _on_controller_connection_changed(device: int, _connected: bool) -> void:
 	_stick_directions.erase(device)
 
 
+func _controller_has_focus() -> bool:
+	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless":
+		return true
+	var window := get_window()
+	return window.mode != Window.MODE_MINIMIZED and window.has_focus()
+
+
 func _handle_stick(event: InputEventJoypadMotion) -> void:
 	if visible:
 		get_viewport().set_input_as_handled()
@@ -365,7 +372,7 @@ func _handle_stick(event: InputEventJoypadMotion) -> void:
 	if _stick_directions.get(event.device, 0) == direction:
 		return
 	_stick_directions[event.device] = direction
-	if visible:
+	if visible and _controller_has_focus():
 		input_used.emit(event)
 		_move_focus(direction)
 
@@ -391,6 +398,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		_handle_stick(event)
 	elif event is InputEventJoypadButton and event.pressed:
+		if not _controller_has_focus():
+			get_viewport().set_input_as_handled()
+			return
 		if visible or event.button_index == JOY_BUTTON_START:
 			input_used.emit(event)
 		if event.button_index == JOY_BUTTON_START and not visible:

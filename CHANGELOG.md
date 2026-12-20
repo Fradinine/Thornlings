@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Keep raids paused while you switch windows
+
+On Windows, controller buttons and the stick wait until Thornlings is back in focus. Switching to another window or minimizing the game keeps the raid paused. When you return, choose **Resume** to continue.
+
+Verified switching between two native Windows windows and minimizing at 1280×800 and 800×450 with simulated controller input. A stick held while returning left the selection in place, and a fresh tilt worked. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam overlay and physical-controller testing remain pending.
+
 ## December 20, 2026 — Update raid prompts when you switch controls in Pause
 
 Use a controller, keyboard, mouse, or touch to resume and the raid HUD immediately shows the corresponding controls. A controller first used in Pause also triggers the disconnect warning if it disconnects after you resume.

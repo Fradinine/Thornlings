@@ -428,3 +428,9 @@ In a Windows test profile, resize to 1060×630, maximize and quit. Verify maximi
 The pause menu processes input while the raid is paused. Send the input device to the adaptive HUD before Resume or another menu action runs. Reuse the raid controller tracking so the controller used in Pause also becomes the device checked for disconnects. Change device after a deliberate stick tilt passes the menu threshold.
 
 Open Pause with Escape and resume with controller A. Check for the left-stick hint before sending any raid input. Open Pause with Start and resume with Escape to check the keyboard hint. Check mouse and touch clicks, stick drift, and disconnect after controller Resume. Repeat in the rendered Windows build at 1280×800 and 800×450.
+
+### 2026-12-20 · Keep controller actions in the active window
+
+Use the native window’s focus and minimized state before applying controller buttons to the pause menu. Keep recording up/down stick direction while the game is in the background. This preserves the current selection when the window returns with the stick already tilted.
+
+In a rendered Windows test profile, bring a second native window forward and send simulated controller A, Start, and stick events to Thornlings. Verify the raid clock and selection stay fixed. Restore focus and check that a held stick waits for a fresh tilt and A can resume. Repeat with the game minimized. Steam overlay behavior needs a separate check.
