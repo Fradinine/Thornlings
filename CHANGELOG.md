@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Show how to save before quitting
+
+If you try to quit mid-raid, the prompt tells you to unload loot at the green exit to save. If a checkpoint already exists, it tells you that progress since that checkpoint will be lost. After escape or capture, the prompt describes how the raid ended.
+
+![The Windows quit prompt explains where to save and keeps Cancel selected](docs/changelog/godot-quit-save-guidance.jpg)
+
+Verified the quit prompts for active, saved, escaped, and captured raids at 800×450 and 1280×800 on Windows. Cancel kept the raid and loot, and Save and quit remained available at the exit. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation testing remains pending.
+
 ## December 20, 2026 — Keep raids paused while you switch windows
 
 On Windows, controller buttons and the stick wait until Thornlings is back in focus. Switching to another window or minimizing the game keeps the raid paused. When you return, choose **Resume** to continue.

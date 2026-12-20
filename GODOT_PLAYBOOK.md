@@ -434,3 +434,9 @@ Open Pause with Escape and resume with controller A. Check for the left-stick hi
 Use the native window’s focus and minimized state before applying controller buttons to the pause menu. Keep recording up/down stick direction while the game is in the background. This preserves the current selection when the window returns with the stick already tilted.
 
 In a rendered Windows test profile, bring a second native window forward and send simulated controller A, Start, and stick events to Thornlings. Verify the raid clock and selection stay fixed. Restore focus and check that a held stick waits for a fresh tilt and A can resume. Repeat with the game minimized. Steam overlay behavior needs a separate check.
+
+### 2026-12-20 · Explain the checkpoint path from Quit
+
+Build the quit detail from the raid state when Pause opens. Offer the green-exit instruction during an active raid without a save action and describe loss since the checkpoint if there is one. Keep Save and quit and checkpoint file errors in their existing confirmation paths.
+
+Try closing the rendered game with secured loot while away from the exit. Check the guidance and Cancel focus at 800×450, then cancel and return to the exit. Check that Save and quit is offered. Write a checkpoint in the isolated profile, move away, and check the progress warning. Check the ending text after escape and capture.

@@ -1384,6 +1384,7 @@ func _pause_and_quit() -> void:
 	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
 	_menu_key(KEY_ENTER)
 	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
+	_expect(menu._detail.text.contains("green exit"), "An active raid explains where to save before quitting.")
 	_menu_key(KEY_UP)
 	_expect(menu._quit.has_focus(), "Quit confirmation wraps from Cancel to Quit.")
 	_menu_key(KEY_TAB)

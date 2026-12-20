@@ -14,7 +14,7 @@ const STICK_RESET_THRESHOLD := 0.25
 
 var save_checkpoint: Callable
 var clear_checkpoint_on_quit: Callable
-var checkpoint_saved := false
+var quit_without_save_detail := ""
 var _heading: Label
 var _detail: Label
 var _resume: Button
@@ -183,8 +183,7 @@ func _show_confirmation(confirming: bool) -> void:
 	elif save_checkpoint.is_valid():
 		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
 	else:
-		_detail.text = "Progress since the checkpoint will be lost." if checkpoint_saved \
-			else "Progress in this raid will be lost."
+		_detail.text = quit_without_save_detail
 	_detail.visible = not _detail.text.is_empty()
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"

@@ -210,7 +210,7 @@ func _ready() -> void:
 		_backpack_panel.cancel_pointer_drag()
 		_requested = ""
 		_released_pickup = -1
-		_pause_menu.checkpoint_saved = _has_checkpoint
+		_pause_menu.quit_without_save_detail = _quit_without_save_detail()
 		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable()
 		_pause_menu.clear_checkpoint_on_quit = _clear_checkpoint if captured and _has_checkpoint else Callable())
 	controls.retry_requested.connect(_request_raid_restart.bind("Retry raid", _retry_raid))
@@ -344,6 +344,15 @@ func _checkpoint_matches(config: ConfigFile, cottage: Dictionary) -> bool:
 				or point.z < 0.0 or point.z > cottage.depth or point.y < 0.0 or point.y > KitchenSet.WORKTOP + 0.001:
 			return false
 	return true
+
+
+func _quit_without_save_detail() -> String:
+	if escaped:
+		return "This raid is complete."
+	if captured:
+		return "The raid ended when you were caught."
+	var warning := "Progress since the checkpoint will be lost." if _has_checkpoint else "Unsaved progress will be lost."
+	return warning + "\nTo save, unload loot at the green exit."
 
 
 func _can_save_checkpoint() -> bool:
