@@ -53,6 +53,7 @@ func _run() -> void:
 		await _pause_on_focus_loss()
 	_check_pause_stick()
 	await _check_held_movement_on_resume()
+	_check_pause_input_switch()
 	await _pause_and_quit()
 	if failures == 0:
 		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, analog pause navigation, and checkpoint failure choices.")
@@ -1332,6 +1333,20 @@ func _check_held_movement_on_resume() -> void:
 	raid._physics_process(DT)
 	_expect(not raid.scout.position.is_equal_approx(start), "A new tilt moves the scout after returning to neutral.")
 	_set_raid_stick(Vector2.ZERO)
+
+
+func _check_pause_input_switch() -> void:
+	var controls := raid.controls
+	_pause_key()
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and controls.input_mode == CottageRaid.RaidControls.InputMode.CONTROLLER
+		and controls._controls_hint.text.contains("Left stick"),
+		"Resuming with the controller updates the HUD without a second raid input.")
+	_send_pad_button(JOY_BUTTON_START)
+	_pause_key()
+	_expect(not paused and controls.input_mode == CottageRaid.RaidControls.InputMode.KEYBOARD_MOUSE
+		and controls._controls_hint.text.contains("WASD"),
+		"Resuming with the keyboard restores the keyboard HUD immediately.")
 
 
 func _pause_and_quit() -> void:

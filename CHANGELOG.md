@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Update raid prompts when you switch controls in Pause
+
+Use a controller, keyboard, mouse, or touch to resume and the raid HUD immediately shows the corresponding controls. A controller first used in Pause also triggers the disconnect warning if it disconnects after you resume.
+
+The Windows package passed simulated switches at 1280×800 and 800×450, including small stick drift, deliberate stick movement, and controller disconnect. Standalone startup, all five packaged raids, and all four Godot test suites passed. Physical input and Steam Input testing remain pending.
+
 ## December 20, 2026 — Remember maximized windows on Windows
 
 Thornlings reopens maximized if you quit with the game maximized. If you go fullscreen from a maximized window, **F11** returns to maximized mode even after a relaunch. Windows **Restore Down** returns to your last normal window size.

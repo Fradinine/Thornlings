@@ -3,6 +3,7 @@ extends Control
 signal opened
 signal resumed
 signal quit_requested
+signal input_used(event: InputEvent)
 
 const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
@@ -365,26 +366,33 @@ func _handle_stick(event: InputEventJoypadMotion) -> void:
 		return
 	_stick_directions[event.device] = direction
 	if visible:
+		input_used.emit(event)
 		_move_focus(direction)
 
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	if event is InputEventKey and event.pressed and not event.echo \
-			and (event.physical_keycode == KEY_ESCAPE or event.keycode == KEY_ESCAPE):
-		if visible:
-			_back()
+	if event is InputEventKey and event.pressed and not event.echo:
+		var pause_key: bool = event.physical_keycode == KEY_ESCAPE or event.keycode == KEY_ESCAPE
+		var fullscreen_key: bool = _display_mode != null and (event.physical_keycode == KEY_F11 or event.keycode == KEY_F11)
+		if visible or pause_key or fullscreen_key:
+			input_used.emit(event)
+		if pause_key:
+			if visible:
+				_back()
+			else:
+				open()
+		elif fullscreen_key:
+			_toggle_fullscreen()
 		else:
-			open()
-		get_viewport().set_input_as_handled()
-	elif _display_mode != null and event is InputEventKey and event.pressed and not event.echo \
-			and (event.physical_keycode == KEY_F11 or event.keycode == KEY_F11):
-		_toggle_fullscreen()
+			return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		_handle_stick(event)
 	elif event is InputEventJoypadButton and event.pressed:
+		if visible or event.button_index == JOY_BUTTON_START:
+			input_used.emit(event)
 		if event.button_index == JOY_BUTTON_START and not visible:
 			open()
 		elif visible:
@@ -402,7 +410,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			return
 		get_viewport().set_input_as_handled()
+	elif visible and event is InputEventMouseButton and event.pressed:
+		input_used.emit(event)
 	elif visible and event is InputEventScreenTouch and event.pressed and not event.canceled:
+		input_used.emit(event)
 		for button in _menu_buttons():
 			if button.get_global_rect().has_point(event.position):
 				button.pressed.emit()

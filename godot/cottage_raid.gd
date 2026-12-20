@@ -195,6 +195,7 @@ func _ready() -> void:
 	_pause_menu = RaidPauseMenu.new()
 	canvas.add_child(_pause_menu)
 	controls.pause_requested.connect(_pause_menu.open)
+	_pause_menu.input_used.connect(controls.track_pause_input)
 	controls.controller_disconnected.connect(func() -> void:
 		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
 	_pause_menu.resumed.connect(func() -> void: _wait_for_movement_release = _movement_held())

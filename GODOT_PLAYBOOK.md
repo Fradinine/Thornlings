@@ -422,3 +422,9 @@ In the rendered Windows game, cycle both directions with arrows and Tab or Shift
 Remember the last normal client size separately from whether the last desktop window was maximized. In fullscreen, preserve the choice to use when returning to the desktop. Apply the saved normal dimensions before switching to the saved mode. Accept the optional `windowed_maximized` preference only when it is a boolean. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html#enum-window-mode)
 
 In a Windows test profile, resize to 1060×630, maximize and quit. Verify maximized mode on relaunch, then use Restore Down and check the normal dimensions. Repeat with F11 before quitting so the next launch starts fullscreen. Exit fullscreen and check that it returns to maximized. Try an older config with only fullscreen and window size, plus a config with an invalid maximized value.
+
+### 2026-12-20 · Carry the active input across Pause
+
+The pause menu processes input while the raid is paused. Send the input device to the adaptive HUD before Resume or another menu action runs. Reuse the raid controller tracking so the controller used in Pause also becomes the device checked for disconnects. Change device after a deliberate stick tilt passes the menu threshold.
+
+Open Pause with Escape and resume with controller A. Check for the left-stick hint before sending any raid input. Open Pause with Start and resume with Escape to check the keyboard hint. Check mouse and touch clicks, stick drift, and disconnect after controller Resume. Repeat in the rendered Windows build at 1280×800 and 800×450.
