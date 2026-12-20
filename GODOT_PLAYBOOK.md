@@ -410,3 +410,9 @@ In an isolated profile, save a checkpoint at the exit, relaunch and hold the che
 The startup fallback can preserve an unreadable checkpoint while offering a fresh raid. Keep that state separate from a checkpoint the current raid successfully loaded. Retry and New raid can clear the unreadable file after confirmation. If the player has loot in the active raid, include the loot warning. Give Cancel initial focus. Capture and extraction keep their normal valid-checkpoint cleanup.
 
 Use isolated Windows profiles with a malformed config and a future checkpoint version. In one profile confirm New raid with the keyboard and in another confirm Retry with a controller event. Check that Cancel preserves the file hash and current raid. Test a read-sharing lock, unlock, confirm again, and relaunch to verify that the startup warning clears.
+
+### 2026-12-19 · Keep keyboard focus inside the current Pause dialog
+
+Derive the keyboard focus neighbors from the same visible button list used by the controller. Set the up/down and Tab neighbors when the confirmation changes or a failure reveals the extra quit button. Assign the current row as its own horizontal neighbor for this vertical menu. Keep initial focus on Resume or Cancel. [Godot Control focus properties](https://docs.godotengine.org/en/stable/classes/class_control.html#class-control-property-focus-neighbor-top)
+
+In the rendered Windows game, cycle both directions with arrows and Tab or Shift+Tab. Confirm Quit skips hidden settings. Force a failed save, resize between 800×450 and 1280×800, and verify the additional quit option is reachable. Cancel and resume, then check that focus returns to the previous raid control.

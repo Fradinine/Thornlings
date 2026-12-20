@@ -1345,6 +1345,15 @@ func _pause_and_quit() -> void:
 	await physics_frame
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Up wraps from Resume to Quit.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._resume.has_focus(), "Down wraps from Quit to Resume.")
+	_menu_key(KEY_TAB, true)
+	_expect(menu._quit.has_focus(), "Shift+Tab wraps to the last visible option.")
+	_menu_key(KEY_TAB)
+	_menu_key(KEY_RIGHT)
+	_expect(menu._resume.has_focus(), "Tab wraps to Resume and Right keeps that focus.")
 	_menu_key(KEY_DOWN)
 	if menu._display_mode != null:
 		_expect(menu._display_mode.has_focus(), "The down arrow reaches the display setting.")
@@ -1360,6 +1369,10 @@ func _pause_and_quit() -> void:
 	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
 	_menu_key(KEY_ENTER)
 	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Quit confirmation wraps from Cancel to Quit.")
+	_menu_key(KEY_TAB)
+	_expect(menu._resume.has_focus(), "Tab from Quit returns to Cancel and skips hidden settings.")
 	_pause_key()
 	_expect(not menu._confirming and paused, "Escape backs out of confirmation.")
 	_pause_key()
@@ -1470,6 +1483,13 @@ func _check_failed_save(requested: Array[bool]) -> void:
 	_expect(paused and requested.size() == 1 and menu._quit.has_focus()
 		and menu._quit.text == "Retry save" and menu._quit_without_saving.visible,
 		"A failed save keeps the game open and focuses Retry save.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._quit_without_saving.has_focus(), "The keyboard reaches the fallback after a failed save.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._resume.has_focus(), "Down wraps from the fallback back to Cancel.")
+	_menu_key(KEY_TAB, true)
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Reverse keyboard navigation returns to Retry save.")
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested.size() == 2, "A successful retry requests a normal quit.")
 
@@ -1531,10 +1551,11 @@ func _pause_key() -> void:
 	_menu_key(KEY_ESCAPE)
 
 
-func _menu_key(key: Key) -> void:
+func _menu_key(key: Key, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
 	event.keycode = key
+	event.shift_pressed = shift
 	event.pressed = true
 	root.push_input(event, true)
 	event.pressed = false

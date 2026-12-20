@@ -2,6 +2,12 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 19, 2026 — Cycle Pause and Quit options with the keyboard
+
+Use the up and down arrows, Tab, or Shift+Tab to cycle through the visible options. The selection wraps at either end, including when a failed save adds **Quit without saving**. Quit confirmation still starts with **Cancel** selected.
+
+Verified keyboard and simulated controller navigation in the Windows package at 800×450 and 1280×800, including resizing with the save warning open and restoring raid focus when resuming. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam Input and Steam Deck hardware testing remain pending.
+
 ## December 19, 2026 — Clear an unreadable checkpoint from the raid
 
 If an old checkpoint cannot load, Thornlings explains how to clear it. Choose **Retry** or **New raid** and confirm. The confirmation also warns you about loot in the current raid. **Cancel** keeps both the checkpoint and your loot.

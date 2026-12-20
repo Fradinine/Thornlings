@@ -157,6 +157,7 @@ func _show_quit_failure(detail: String, retry_label: String, quit_label: String)
 	_quit.text = retry_label
 	_quit_without_saving.text = quit_label
 	_quit_without_saving.show()
+	_update_keyboard_focus()
 	_quit.grab_focus()
 
 
@@ -195,6 +196,7 @@ func _show_confirmation(confirming: bool) -> void:
 	if _display_mode != null:
 		_display_mode.visible = not confirming
 		_update_display_label()
+	_update_keyboard_focus()
 	_resume.grab_focus()
 
 
@@ -311,6 +313,20 @@ func _menu_buttons() -> Array[Button]:
 	if _quit_without_saving.visible:
 		buttons.append(_quit_without_saving)
 	return buttons
+
+
+func _update_keyboard_focus() -> void:
+	var buttons := _menu_buttons()
+	for index in buttons.size():
+		var button := buttons[index]
+		var previous := button.get_path_to(buttons[posmod(index - 1, buttons.size())])
+		var next := button.get_path_to(buttons[(index + 1) % buttons.size()])
+		button.focus_neighbor_top = previous
+		button.focus_neighbor_bottom = next
+		button.focus_neighbor_left = NodePath(".")
+		button.focus_neighbor_right = NodePath(".")
+		button.focus_previous = previous
+		button.focus_next = next
 
 
 func _move_focus(direction: int) -> void:
