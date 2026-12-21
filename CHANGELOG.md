@@ -2,6 +2,14 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Show controller disconnects in Pause and Quit
+
+If the active controller disconnects while Pause or a confirmation is open, Thornlings tells you to reconnect or use another input. The warning appears alongside the current save or quit message and clears when you resume.
+
+![The Windows quit confirmation shows the controller disconnect and keeps the save warning visible with Cancel selected](docs/changelog/godot-controller-disconnect-notice.jpg)
+
+Verified simulated disconnects during a raid, in Pause, and in Quit at 800×450 and 1280×800. Standalone startup, all five packaged raids, and all four Godot test suites passed. Physical-controller and Steam Input testing remain pending.
+
 ## December 20, 2026 — Show how to save before quitting
 
 If you try to quit mid-raid, the prompt tells you to unload loot at the green exit to save. If a checkpoint already exists, it tells you that progress since that checkpoint will be lost. After escape or capture, the prompt describes how the raid ended.

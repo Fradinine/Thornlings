@@ -440,3 +440,9 @@ In a rendered Windows test profile, bring a second native window forward and sen
 Build the quit detail from the raid state when Pause opens. Offer the green-exit instruction during an active raid without a save action and describe loss since the checkpoint if there is one. Keep Save and quit and checkpoint file errors in their existing confirmation paths.
 
 Try closing the rendered game with secured loot while away from the exit. Check the guidance and Cancel focus at 800×450, then cancel and return to the exit. Check that Save and quit is offered. Write a checkpoint in the isolated profile, move away, and check the progress warning. Check the ending text after escape and capture.
+
+### 2026-12-20 · Show a controller disconnect alongside a confirmation
+
+Give the controller warning its own label in the pause panel. A disconnect opens Pause during a raid and updates the label when a confirmation is already visible. Clear the label on actual Resume so Cancel can return to Pause with the notice still present.
+
+Open Pause with a simulated controller and open the quit confirmation. Disconnect that device and check the save warning and focus. Cancel, resume with the keyboard, then reopen Pause to check that the old notice has cleared. Repeat with a disconnect during active play and during ordinary Pause.

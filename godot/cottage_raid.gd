@@ -196,8 +196,7 @@ func _ready() -> void:
 	canvas.add_child(_pause_menu)
 	controls.pause_requested.connect(_pause_menu.open)
 	_pause_menu.input_used.connect(controls.track_pause_input)
-	controls.controller_disconnected.connect(func() -> void:
-		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
+	controls.controller_disconnected.connect(_pause_menu.notify_controller_disconnected)
 	_pause_menu.resumed.connect(func() -> void: _wait_for_movement_release = _movement_held())
 	_pause_menu.quit_requested.connect(get_tree().quit)
 	if OS.has_feature("pc"):

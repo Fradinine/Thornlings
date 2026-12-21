@@ -1219,8 +1219,8 @@ func _controller_disconnect() -> void:
 
 	var age := raid._age
 	Input.joy_connection_changed.emit(2, false)
-	_expect(paused and menu._resume.has_focus() and menu._detail.visible
-		and menu._detail.text.begins_with("Controller disconnected."), "Losing the active stick pauses with an explanation.")
+	_expect(paused and menu._resume.has_focus() and menu._controller_notice.visible,
+		"Losing the active stick pauses with an explanation.")
 	await physics_frame
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The raid freezes after a controller disconnect.")
@@ -1238,6 +1238,18 @@ func _controller_disconnect() -> void:
 	_menu_key(KEY_F8)
 	Input.joy_connection_changed.emit(2, false)
 	_expect(not paused, "A controller disconnect leaves keyboard play uninterrupted.")
+
+	_send_pad_button(JOY_BUTTON_START, 2)
+	menu.request_quit()
+	var quit_detail: String = menu._detail.text
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused and menu._confirming and menu._resume.has_focus()
+		and menu._controller_notice.visible and menu._detail.text == quit_detail,
+		"A disconnect explains the lost input without replacing the quit warning.")
+	_pause_key()
+	_expect(paused and menu._controller_notice.visible, "Cancel keeps the controller warning in Pause.")
+	_pause_key()
+	_expect(not paused and not menu._controller_notice.visible, "Resume clears the controller warning.")
 	raid.set_physics_process(false)
 
 

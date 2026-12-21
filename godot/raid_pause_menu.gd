@@ -17,6 +17,7 @@ var clear_checkpoint_on_quit: Callable
 var quit_without_save_detail := ""
 var _heading: Label
 var _detail: Label
+var _controller_notice: Label
 var _resume: Button
 var _display_mode: Button
 var _audio_mute: Button
@@ -63,6 +64,11 @@ func _ready() -> void:
 	_detail = Label.new()
 	_detail.add_theme_font_size_override("font_size", 16)
 	rows.add_child(_detail)
+	_controller_notice = Label.new()
+	_controller_notice.add_theme_font_size_override("font_size", 16)
+	_controller_notice.text = "Controller disconnected.\nReconnect or use another input."
+	rows.add_child(_controller_notice)
+	_controller_notice.hide()
 	_resume = _add_button(rows, _back)
 	if OS.has_feature("pc"):
 		_display_mode = _add_button(rows, _toggle_fullscreen)
@@ -101,6 +107,11 @@ func open(notice := "") -> void:
 	_show_confirmation(false)
 
 
+func notify_controller_disconnected() -> void:
+	open()
+	_controller_notice.show()
+
+
 func request_quit() -> void:
 	open()
 	if not _confirming or _restart_action.is_valid():
@@ -124,6 +135,7 @@ func _back() -> void:
 	elif _confirming:
 		_show_confirmation(false)
 		return
+	_controller_notice.hide()
 	hide()
 	get_tree().paused = false
 	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
