@@ -3,6 +3,7 @@ extends Control
 signal opened
 signal resumed
 signal quit_requested
+signal input_used(event: InputEvent)
 
 const UserConfig := preload("res://user_config.gd")
 const DISPLAY_PREFERENCES := "user://display.cfg"
@@ -13,9 +14,10 @@ const STICK_RESET_THRESHOLD := 0.25
 
 var save_checkpoint: Callable
 var clear_checkpoint_on_quit: Callable
-var checkpoint_saved := false
+var quit_without_save_detail := ""
 var _heading: Label
 var _detail: Label
+var _controller_notice: Label
 var _resume: Button
 var _display_mode: Button
 var _audio_mute: Button
@@ -27,7 +29,7 @@ var _restart_action: Callable
 var _restart_label := ""
 var _restart_detail := ""
 var _pause_notice := ""
-var _previous_window_mode := Window.MODE_WINDOWED
+var _windowed_mode := Window.MODE_WINDOWED
 var _windowed_size := Vector2i.ZERO
 var _stick_directions: Dictionary[int, int] = {}
 
@@ -62,13 +64,18 @@ func _ready() -> void:
 	_detail = Label.new()
 	_detail.add_theme_font_size_override("font_size", 16)
 	rows.add_child(_detail)
+	_controller_notice = Label.new()
+	_controller_notice.add_theme_font_size_override("font_size", 16)
+	_controller_notice.text = "Controller disconnected.\nReconnect or use another input."
+	rows.add_child(_controller_notice)
+	_controller_notice.hide()
 	_resume = _add_button(rows, _back)
 	if OS.has_feature("pc"):
 		_display_mode = _add_button(rows, _toggle_fullscreen)
 		_display_mode.tooltip_text = "Press F11 to switch display modes"
 		# Read the size after the native window has settled on its new mode.
 		get_window().size_changed.connect(_on_window_size_changed, CONNECT_DEFERRED)
-		_remember_window_size()
+		_remember_windowed_state()
 		_restore_display_preference()
 	_audio_mute = _add_button(rows, _toggle_audio_mute)
 	_restore_audio_preference()
@@ -100,6 +107,11 @@ func open(notice := "") -> void:
 	_show_confirmation(false)
 
 
+func notify_controller_disconnected() -> void:
+	open()
+	_controller_notice.show()
+
+
 func request_quit() -> void:
 	open()
 	if not _confirming or _restart_action.is_valid():
@@ -123,6 +135,7 @@ func _back() -> void:
 	elif _confirming:
 		_show_confirmation(false)
 		return
+	_controller_notice.hide()
 	hide()
 	get_tree().paused = false
 	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
@@ -157,6 +170,7 @@ func _show_quit_failure(detail: String, retry_label: String, quit_label: String)
 	_quit.text = retry_label
 	_quit_without_saving.text = quit_label
 	_quit_without_saving.show()
+	_update_keyboard_focus()
 	_quit.grab_focus()
 
 
@@ -181,8 +195,7 @@ func _show_confirmation(confirming: bool) -> void:
 	elif save_checkpoint.is_valid():
 		_detail.text = "Resume at the exit with your secured loot.\nThe human starts a fresh patrol."
 	else:
-		_detail.text = "Progress since the checkpoint will be lost." if checkpoint_saved \
-			else "Progress in this raid will be lost."
+		_detail.text = quit_without_save_detail
 	_detail.visible = not _detail.text.is_empty()
 	_resume.text = "Cancel" if confirming else "Resume"
 	_quit.text = "Save and quit" if save_checkpoint.is_valid() else "Quit to desktop"
@@ -195,6 +208,7 @@ func _show_confirmation(confirming: bool) -> void:
 	if _display_mode != null:
 		_display_mode.visible = not confirming
 		_update_display_label()
+	_update_keyboard_focus()
 	_resume.grab_focus()
 
 
@@ -210,11 +224,10 @@ func _toggle_fullscreen() -> void:
 func _set_fullscreen(enabled: bool) -> void:
 	var window := get_window()
 	if enabled:
-		_remember_window_size()
-		_previous_window_mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
+		_remember_windowed_state()
 		window.mode = Window.MODE_FULLSCREEN
 	else:
-		window.mode = _previous_window_mode
+		window.mode = _windowed_mode
 	_update_display_label()
 
 
@@ -227,9 +240,16 @@ func _restore_display_preference() -> void:
 	var saved_size: Variant = config.get_value("display", "windowed_size", Vector2i.ZERO)
 	if saved_size is Vector2i and saved_size.x > 0 and saved_size.y > 0:
 		_restore_windowed_size(saved_size)
+	_remember_windowed_state()
+	var maximized: Variant = config.get_value("display", "windowed_maximized", false)
+	if maximized is bool and maximized:
+		_windowed_mode = Window.MODE_MAXIMIZED
 	var fullscreen: Variant = config.get_value("display", "fullscreen", false)
 	if fullscreen is bool and fullscreen:
-		_set_fullscreen(true)
+		get_window().mode = Window.MODE_FULLSCREEN
+	elif _windowed_mode == Window.MODE_MAXIMIZED:
+		get_window().mode = _windowed_mode
+	_update_display_label()
 
 
 func _restore_windowed_size(saved_size: Vector2i) -> void:
@@ -247,24 +267,29 @@ func _restore_windowed_size(saved_size: Vector2i) -> void:
 	window.position += frame_position.clamp(work_area.position, last_position) - frame_position
 
 
-func _remember_window_size() -> void:
+func _remember_windowed_state() -> void:
 	var window := get_window()
-	if window.mode == Window.MODE_WINDOWED and window.size.x > 0 and window.size.y > 0:
-		_windowed_size = window.size
+	if window.mode == Window.MODE_MAXIMIZED:
+		_windowed_mode = Window.MODE_MAXIMIZED
+	elif window.mode == Window.MODE_WINDOWED:
+		_windowed_mode = Window.MODE_WINDOWED
+		if window.size.x > 0 and window.size.y > 0:
+			_windowed_size = window.size
 
 
 func _on_window_size_changed() -> void:
-	_remember_window_size()
+	_remember_windowed_state()
 	_update_display_label()
 
 
 func _save_display_preference() -> void:
 	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless":
 		return
-	_remember_window_size()
+	_remember_windowed_state()
 	var config := ConfigFile.new()
 	config.set_value("display", "fullscreen", _fullscreen())
 	config.set_value("display", "windowed_size", _windowed_size)
+	config.set_value("display", "windowed_maximized", _windowed_mode == Window.MODE_MAXIMIZED)
 	var error := UserConfig.save(config, DISPLAY_PREFERENCES)
 	if error != OK:
 		push_warning("Could not save the display preference: %s" % error_string(error))
@@ -313,6 +338,20 @@ func _menu_buttons() -> Array[Button]:
 	return buttons
 
 
+func _update_keyboard_focus() -> void:
+	var buttons := _menu_buttons()
+	for index in buttons.size():
+		var button := buttons[index]
+		var previous := button.get_path_to(buttons[posmod(index - 1, buttons.size())])
+		var next := button.get_path_to(buttons[(index + 1) % buttons.size()])
+		button.focus_neighbor_top = previous
+		button.focus_neighbor_bottom = next
+		button.focus_neighbor_left = NodePath(".")
+		button.focus_neighbor_right = NodePath(".")
+		button.focus_previous = previous
+		button.focus_next = next
+
+
 func _move_focus(direction: int) -> void:
 	var buttons := _menu_buttons()
 	var focused := buttons.find(get_viewport().gui_get_focus_owner())
@@ -322,6 +361,13 @@ func _move_focus(direction: int) -> void:
 
 func _on_controller_connection_changed(device: int, _connected: bool) -> void:
 	_stick_directions.erase(device)
+
+
+func _controller_has_focus() -> bool:
+	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless":
+		return true
+	var window := get_window()
+	return window.mode != Window.MODE_MINIMIZED and window.has_focus()
 
 
 func _handle_stick(event: InputEventJoypadMotion) -> void:
@@ -337,27 +383,37 @@ func _handle_stick(event: InputEventJoypadMotion) -> void:
 	if _stick_directions.get(event.device, 0) == direction:
 		return
 	_stick_directions[event.device] = direction
-	if visible:
+	if visible and _controller_has_focus():
+		input_used.emit(event)
 		_move_focus(direction)
 
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	if event is InputEventKey and event.pressed and not event.echo \
-			and (event.physical_keycode == KEY_ESCAPE or event.keycode == KEY_ESCAPE):
-		if visible:
-			_back()
+	if event is InputEventKey and event.pressed and not event.echo:
+		var pause_key: bool = event.physical_keycode == KEY_ESCAPE or event.keycode == KEY_ESCAPE
+		var fullscreen_key: bool = _display_mode != null and (event.physical_keycode == KEY_F11 or event.keycode == KEY_F11)
+		if visible or pause_key or fullscreen_key:
+			input_used.emit(event)
+		if pause_key:
+			if visible:
+				_back()
+			else:
+				open()
+		elif fullscreen_key:
+			_toggle_fullscreen()
 		else:
-			open()
-		get_viewport().set_input_as_handled()
-	elif _display_mode != null and event is InputEventKey and event.pressed and not event.echo \
-			and (event.physical_keycode == KEY_F11 or event.keycode == KEY_F11):
-		_toggle_fullscreen()
+			return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		_handle_stick(event)
 	elif event is InputEventJoypadButton and event.pressed:
+		if not _controller_has_focus():
+			get_viewport().set_input_as_handled()
+			return
+		if visible or event.button_index == JOY_BUTTON_START:
+			input_used.emit(event)
 		if event.button_index == JOY_BUTTON_START and not visible:
 			open()
 		elif visible:
@@ -375,7 +431,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			return
 		get_viewport().set_input_as_handled()
+	elif visible and event is InputEventMouseButton and event.pressed:
+		input_used.emit(event)
 	elif visible and event is InputEventScreenTouch and event.pressed and not event.canceled:
+		input_used.emit(event)
 		for button in _menu_buttons():
 			if button.get_global_rect().has_point(event.position):
 				button.pressed.emit()

@@ -195,8 +195,8 @@ func _ready() -> void:
 	_pause_menu = RaidPauseMenu.new()
 	canvas.add_child(_pause_menu)
 	controls.pause_requested.connect(_pause_menu.open)
-	controls.controller_disconnected.connect(func() -> void:
-		_pause_menu.open("Controller disconnected.\nReconnect or use another input to resume."))
+	_pause_menu.input_used.connect(controls.track_pause_input)
+	controls.controller_disconnected.connect(_pause_menu.notify_controller_disconnected)
 	_pause_menu.resumed.connect(func() -> void: _wait_for_movement_release = _movement_held())
 	_pause_menu.quit_requested.connect(get_tree().quit)
 	if OS.has_feature("pc"):
@@ -209,7 +209,7 @@ func _ready() -> void:
 		_backpack_panel.cancel_pointer_drag()
 		_requested = ""
 		_released_pickup = -1
-		_pause_menu.checkpoint_saved = _has_checkpoint
+		_pause_menu.quit_without_save_detail = _quit_without_save_detail()
 		_pause_menu.save_checkpoint = _save_checkpoint if _can_save_checkpoint() else Callable()
 		_pause_menu.clear_checkpoint_on_quit = _clear_checkpoint if captured and _has_checkpoint else Callable())
 	controls.retry_requested.connect(_request_raid_restart.bind("Retry raid", _retry_raid))
@@ -225,7 +225,8 @@ func _ready() -> void:
 		_restore_checkpoint()
 		_startup_checkpoint = null
 	elif _checkpoint_unavailable and not layout.is_empty():
-		_pause_menu.open("Could not restore your saved raid.\nA fresh raid is ready.")
+		_pause_menu.open("Could not restore your saved raid.\nA fresh raid is ready."
+			+ "\nRetry or start a new raid to clear the old checkpoint.")
 
 
 func _exit_tree() -> void:
@@ -277,23 +278,30 @@ func _initial_layout_index() -> int:
 
 func _request_raid_restart(label: String, restart: Callable) -> void:
 	var has_unsaved_loot := not escaped and not captured and (carried > 0 or not _secured_loot.is_empty())
-	if _has_checkpoint or has_unsaved_loot:
-		var detail := "Your saved checkpoint will be discarded." if _has_checkpoint \
-			else "You will lose the loot from this raid."
-		_pause_menu.request_restart(label, restart, detail)
-	else:
+	var detail := ""
+	if _has_checkpoint:
+		detail = "Your saved checkpoint will be discarded."
+	elif _checkpoint_unavailable:
+		detail = "The unreadable checkpoint will be discarded."
+		if has_unsaved_loot:
+			detail += "\nYou will lose the loot from this raid."
+	elif has_unsaved_loot:
+		detail = "You will lose the loot from this raid."
+	if detail.is_empty():
 		restart.call()
+	else:
+		_pause_menu.request_restart(label, restart, detail)
 
 
 func _retry_raid() -> bool:
-	if not _clear_checkpoint():
+	if not _clear_checkpoint(true):
 		return false
 	show_layout(_map_picker.selected)
 	return true
 
 
 func _new_raid() -> bool:
-	if not _clear_checkpoint():
+	if not _clear_checkpoint(true):
 		return false
 	_roll_layout()
 	_save_raid_setup()
@@ -337,6 +345,15 @@ func _checkpoint_matches(config: ConfigFile, cottage: Dictionary) -> bool:
 	return true
 
 
+func _quit_without_save_detail() -> String:
+	if escaped:
+		return "This raid is complete."
+	if captured:
+		return "The raid ended when you were caught."
+	var warning := "Progress since the checkpoint will be lost." if _has_checkpoint else "Unsaved progress will be lost."
+	return warning + "\nTo save, unload loot at the green exit."
+
+
 func _can_save_checkpoint() -> bool:
 	return DisplayServer.get_name() != "headless" and not escaped and not captured \
 		and not layout.is_empty() and _at_exit() and carried == 0 and not _secured_loot.is_empty()
@@ -358,6 +375,7 @@ func _save_checkpoint() -> bool:
 		push_warning("Could not save the raid checkpoint: %s" % error_string(error))
 		return false
 	_has_checkpoint = true
+	_checkpoint_unavailable = false
 	return true
 
 
@@ -379,14 +397,15 @@ func _restore_checkpoint() -> void:
 	_update_view(1.0, false, 0.0)
 
 
-func _clear_checkpoint() -> bool:
-	if not _has_checkpoint:
+func _clear_checkpoint(discard_unavailable := false) -> bool:
+	if not _has_checkpoint and not (discard_unavailable and _checkpoint_unavailable):
 		return true
 	var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(RAID_CHECKPOINT_PATH))
 	if error != OK and FileAccess.file_exists(RAID_CHECKPOINT_PATH):
 		push_warning("Could not clear the raid checkpoint: %s" % error_string(error))
 		return false
 	_has_checkpoint = false
+	_checkpoint_unavailable = false
 	return true
 
 

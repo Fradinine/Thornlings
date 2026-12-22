@@ -2,6 +2,54 @@
 
 Major changes with screenshots from the running builds. See the [development tracker](DEVELOPMENT_TRACKER.md) for the full task list and test record.
 
+## December 20, 2026 — Show controller disconnects in Pause and Quit
+
+If the active controller disconnects while Pause or a confirmation is open, Thornlings tells you to reconnect or use another input. The warning appears alongside the current save or quit message and clears when you resume.
+
+![The Windows quit confirmation shows the controller disconnect and keeps the save warning visible with Cancel selected](docs/changelog/godot-controller-disconnect-notice.jpg)
+
+Verified simulated disconnects during a raid, in Pause, and in Quit at 800×450 and 1280×800. Standalone startup, all five packaged raids, and all four Godot test suites passed. Physical-controller and Steam Input testing remain pending.
+
+## December 20, 2026 — Show how to save before quitting
+
+If you try to quit mid-raid, the prompt tells you to unload loot at the green exit to save. If a checkpoint already exists, it tells you that progress since that checkpoint will be lost. After escape or capture, the prompt describes how the raid ended.
+
+![The Windows quit prompt explains where to save and keeps Cancel selected](docs/changelog/godot-quit-save-guidance.jpg)
+
+Verified the quit prompts for active, saved, escaped, and captured raids at 800×450 and 1280×800 on Windows. Cancel kept the raid and loot, and Save and quit remained available at the exit. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation testing remains pending.
+
+## December 20, 2026 — Keep raids paused while you switch windows
+
+On Windows, controller buttons and the stick wait until Thornlings is back in focus. Switching to another window or minimizing the game keeps the raid paused. When you return, choose **Resume** to continue.
+
+Verified switching between two native Windows windows and minimizing at 1280×800 and 800×450 with simulated controller input. A stick held while returning left the selection in place, and a fresh tilt worked. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam overlay and physical-controller testing remain pending.
+
+## December 20, 2026 — Update raid prompts when you switch controls in Pause
+
+Use a controller, keyboard, mouse, or touch to resume and the raid HUD immediately shows the corresponding controls. A controller first used in Pause also triggers the disconnect warning if it disconnects after you resume.
+
+The Windows package passed simulated switches at 1280×800 and 800×450, including small stick drift, deliberate stick movement, and controller disconnect. Standalone startup, all five packaged raids, and all four Godot test suites passed. Physical input and Steam Input testing remain pending.
+
+## December 20, 2026 — Remember maximized windows on Windows
+
+Thornlings reopens maximized if you quit with the game maximized. If you go fullscreen from a maximized window, **F11** returns to maximized mode even after a relaunch. Windows **Restore Down** returns to your last normal window size.
+
+Verified both relaunch paths, a 1060×630 normal window, and older or invalid display preferences in the Windows package. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation and Steam Deck testing remain pending.
+
+## December 19, 2026 — Cycle Pause and Quit options with the keyboard
+
+Use the up and down arrows, Tab, or Shift+Tab to cycle through the visible options. The selection wraps at either end, including when a failed save adds **Quit without saving**. Quit confirmation still starts with **Cancel** selected.
+
+Verified keyboard and simulated controller navigation in the Windows package at 800×450 and 1280×800, including resizing with the save warning open and restoring raid focus when resuming. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam Input and Steam Deck hardware testing remain pending.
+
+## December 19, 2026 — Clear an unreadable checkpoint from the raid
+
+If an old checkpoint cannot load, Thornlings explains how to clear it. Choose **Retry** or **New raid** and confirm. The confirmation also warns you about loot in the current raid. **Cancel** keeps both the checkpoint and your loot.
+
+![New raid warns about the unreadable checkpoint and the secured loot in the current raid](docs/changelog/godot-unreadable-checkpoint.jpg)
+
+The Windows package verified a malformed file in 42-100 and an unsupported version in 682-100. A locked file stayed intact until retry after unlocking. After clearing, the next launch went straight to a fresh raid. Standalone startup, all five packaged raids, and all four Godot test suites passed. Steam installation and hardware controller testing remain pending.
+
 ## December 17, 2026 — Recover from a locked checkpoint after capture
 
 Getting caught still ends the raid. If the game cannot clear the checkpoint, it pauses to explain. On quit, you can retry clearing the checkpoint or choose **Quit anyway** after seeing that the saved raid may return next time.

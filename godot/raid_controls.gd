@@ -268,6 +268,20 @@ func _set_input_mode(mode: InputMode) -> void:
 	_layout()
 
 
+func _use_controller(device: int) -> void:
+	_active_controller = device
+	_set_input_mode(InputMode.CONTROLLER)
+
+
+func track_pause_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_use_controller(event.device)
+	elif event is InputEventScreenTouch:
+		_set_input_mode(InputMode.TOUCH)
+	else:
+		_set_input_mode(InputMode.KEYBOARD_MOUSE)
+
+
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if connected:
 		return
@@ -281,8 +295,7 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
-		_active_controller = event.device
-		_set_input_mode(InputMode.CONTROLLER)
+		_use_controller(event.device)
 		_gamepad_action(event.button_index)
 		return
 	if event is InputEventJoypadMotion:
@@ -294,8 +307,7 @@ func _input(event: InputEvent) -> void:
 			elif absf(event.axis_value) >= STICK_WAKE_THRESHOLD \
 					and absf(event.axis_value - previous) >= STICK_CHANGE_THRESHOLD:
 				_stick_axes[axis] = event.axis_value
-				_active_controller = event.device
-				_set_input_mode(InputMode.CONTROLLER)
+				_use_controller(event.device)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_set_input_mode(InputMode.KEYBOARD_MOUSE)

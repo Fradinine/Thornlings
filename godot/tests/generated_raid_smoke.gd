@@ -53,6 +53,7 @@ func _run() -> void:
 		await _pause_on_focus_loss()
 	_check_pause_stick()
 	await _check_held_movement_on_resume()
+	_check_pause_input_switch()
 	await _pause_and_quit()
 	if failures == 0:
 		print("Generated raids passed: raised sugar, mirrored climbs, floor extractions, repeat unloading, pursuit, capture, controller extraction and disconnect, desktop focus loss, analog pause navigation, and checkpoint failure choices.")
@@ -1218,8 +1219,8 @@ func _controller_disconnect() -> void:
 
 	var age := raid._age
 	Input.joy_connection_changed.emit(2, false)
-	_expect(paused and menu._resume.has_focus() and menu._detail.visible
-		and menu._detail.text.begins_with("Controller disconnected."), "Losing the active stick pauses with an explanation.")
+	_expect(paused and menu._resume.has_focus() and menu._controller_notice.visible,
+		"Losing the active stick pauses with an explanation.")
 	await physics_frame
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The raid freezes after a controller disconnect.")
@@ -1237,6 +1238,18 @@ func _controller_disconnect() -> void:
 	_menu_key(KEY_F8)
 	Input.joy_connection_changed.emit(2, false)
 	_expect(not paused, "A controller disconnect leaves keyboard play uninterrupted.")
+
+	_send_pad_button(JOY_BUTTON_START, 2)
+	menu.request_quit()
+	var quit_detail: String = menu._detail.text
+	Input.joy_connection_changed.emit(2, false)
+	_expect(paused and menu._confirming and menu._resume.has_focus()
+		and menu._controller_notice.visible and menu._detail.text == quit_detail,
+		"A disconnect explains the lost input without replacing the quit warning.")
+	_pause_key()
+	_expect(paused and menu._controller_notice.visible, "Cancel keeps the controller warning in Pause.")
+	_pause_key()
+	_expect(not paused and not menu._controller_notice.visible, "Resume clears the controller warning.")
 	raid.set_physics_process(false)
 
 
@@ -1334,6 +1347,20 @@ func _check_held_movement_on_resume() -> void:
 	_set_raid_stick(Vector2.ZERO)
 
 
+func _check_pause_input_switch() -> void:
+	var controls := raid.controls
+	_pause_key()
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and controls.input_mode == CottageRaid.RaidControls.InputMode.CONTROLLER
+		and controls._controls_hint.text.contains("Left stick"),
+		"Resuming with the controller updates the HUD without a second raid input.")
+	_send_pad_button(JOY_BUTTON_START)
+	_pause_key()
+	_expect(not paused and controls.input_mode == CottageRaid.RaidControls.InputMode.KEYBOARD_MOUSE
+		and controls._controls_hint.text.contains("WASD"),
+		"Resuming with the keyboard restores the keyboard HUD immediately.")
+
+
 func _pause_and_quit() -> void:
 	raid.show_layout(0)
 	var menu := raid._pause_menu
@@ -1345,6 +1372,15 @@ func _pause_and_quit() -> void:
 	await physics_frame
 	await physics_frame
 	_expect(is_equal_approx(raid._age, age), "The live raid stands still while paused.")
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Up wraps from Resume to Quit.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._resume.has_focus(), "Down wraps from Quit to Resume.")
+	_menu_key(KEY_TAB, true)
+	_expect(menu._quit.has_focus(), "Shift+Tab wraps to the last visible option.")
+	_menu_key(KEY_TAB)
+	_menu_key(KEY_RIGHT)
+	_expect(menu._resume.has_focus(), "Tab wraps to Resume and Right keeps that focus.")
 	_menu_key(KEY_DOWN)
 	if menu._display_mode != null:
 		_expect(menu._display_mode.has_focus(), "The down arrow reaches the display setting.")
@@ -1360,6 +1396,11 @@ func _pause_and_quit() -> void:
 	_expect(menu._quit.has_focus(), "The down arrow reaches Quit to desktop.")
 	_menu_key(KEY_ENTER)
 	_expect(menu._confirming and menu._resume.has_focus(), "Enter opens confirmation with Cancel focused.")
+	_expect(menu._detail.text.contains("green exit"), "An active raid explains where to save before quitting.")
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Quit confirmation wraps from Cancel to Quit.")
+	_menu_key(KEY_TAB)
+	_expect(menu._resume.has_focus(), "Tab from Quit returns to Cancel and skips hidden settings.")
 	_pause_key()
 	_expect(not menu._confirming and paused, "Escape backs out of confirmation.")
 	_pause_key()
@@ -1423,6 +1464,7 @@ func _pause_and_quit() -> void:
 	_check_failed_save(requested)
 	_check_failed_capture_clear(requested)
 	_check_restart_confirmation()
+	_check_unreadable_checkpoint_restart()
 
 
 func _confirm_unsaved_retry() -> void:
@@ -1469,6 +1511,13 @@ func _check_failed_save(requested: Array[bool]) -> void:
 	_expect(paused and requested.size() == 1 and menu._quit.has_focus()
 		and menu._quit.text == "Retry save" and menu._quit_without_saving.visible,
 		"A failed save keeps the game open and focuses Retry save.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._quit_without_saving.has_focus(), "The keyboard reaches the fallback after a failed save.")
+	_menu_key(KEY_DOWN)
+	_expect(menu._resume.has_focus(), "Down wraps from the fallback back to Cancel.")
+	_menu_key(KEY_TAB, true)
+	_menu_key(KEY_UP)
+	_expect(menu._quit.has_focus(), "Reverse keyboard navigation returns to Retry save.")
 	_send_pad_button(JOY_BUTTON_A)
 	_expect(requested.size() == 2, "A successful retry requests a normal quit.")
 
@@ -1513,14 +1562,28 @@ func _check_failed_capture_clear(requested: Array[bool]) -> void:
 	_send_pad_button(JOY_BUTTON_B)
 
 
+func _check_unreadable_checkpoint_restart() -> void:
+	var starting_code: String = raid.layout.code
+	var menu := raid._pause_menu
+	raid._checkpoint_unavailable = true
+	raid.controls.new_raid_requested.emit()
+	_expect(paused and menu._confirming and menu._resume.has_focus()
+		and menu._detail.text.contains("unreadable checkpoint"), "New raid confirms before clearing an unreadable checkpoint.")
+	_send_pad_button(JOY_BUTTON_A)
+	_expect(not paused and raid._checkpoint_unavailable and raid.layout.code == starting_code,
+		"Cancel preserves the unavailable checkpoint and current layout.")
+	raid._checkpoint_unavailable = false
+
+
 func _pause_key() -> void:
 	_menu_key(KEY_ESCAPE)
 
 
-func _menu_key(key: Key) -> void:
+func _menu_key(key: Key, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
 	event.keycode = key
+	event.shift_pressed = shift
 	event.pressed = true
 	root.push_input(event, true)
 	event.pressed = false

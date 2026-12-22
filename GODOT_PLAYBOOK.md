@@ -404,3 +404,45 @@ To verify the isolation, create a pretend Windows app data directory with the ma
 Keep capture terminal even if its checkpoint cannot be removed. Pause with an explanation and retry clearing on confirmed quit. A failed retry keeps the quit menu open and focused on Retry. Offer Quit anyway alongside the warning that the saved raid may return.
 
 In an isolated profile, save a checkpoint at the exit, relaunch and hold the checkpoint open in another process with read sharing only. In 682-100, let a human grab end the raid. Use the desktop close request to open confirmation, check Cancel initially has focus, and confirm with a controller input. Check the warning and confirm the file hash is unchanged. Release the lock and retry, then launch again to verify a fresh raid. In a separate locked run, choose Quit anyway and verify the original checkpoint is still present.
+
+### 2026-12-19 · Clear an unreadable checkpoint on confirmed restart
+
+The startup fallback can preserve an unreadable checkpoint while offering a fresh raid. Keep that state separate from a checkpoint the current raid successfully loaded. Retry and New raid can clear the unreadable file after confirmation. If the player has loot in the active raid, include the loot warning. Give Cancel initial focus. Capture and extraction keep their normal valid-checkpoint cleanup.
+
+Use isolated Windows profiles with a malformed config and a future checkpoint version. In one profile confirm New raid with the keyboard and in another confirm Retry with a controller event. Check that Cancel preserves the file hash and current raid. Test a read-sharing lock, unlock, confirm again, and relaunch to verify that the startup warning clears.
+
+### 2026-12-19 · Keep keyboard focus inside the current Pause dialog
+
+Derive the keyboard focus neighbors from the same visible button list used by the controller. Set the up/down and Tab neighbors when the confirmation changes or a failure reveals the extra quit button. Assign the current row as its own horizontal neighbor for this vertical menu. Keep initial focus on Resume or Cancel. [Godot Control focus properties](https://docs.godotengine.org/en/stable/classes/class_control.html#class-control-property-focus-neighbor-top)
+
+In the rendered Windows game, cycle both directions with arrows and Tab or Shift+Tab. Confirm Quit skips hidden settings. Force a failed save, resize between 800×450 and 1280×800, and verify the additional quit option is reachable. Cancel and resume, then check that focus returns to the previous raid control.
+
+### 2026-12-20 · Remember a maximized desktop window
+
+Remember the last normal client size separately from whether the last desktop window was maximized. In fullscreen, preserve the choice to use when returning to the desktop. Apply the saved normal dimensions before switching to the saved mode. Accept the optional `windowed_maximized` preference only when it is a boolean. [Godot Window modes](https://docs.godotengine.org/en/stable/classes/class_window.html#enum-window-mode)
+
+In a Windows test profile, resize to 1060×630, maximize and quit. Verify maximized mode on relaunch, then use Restore Down and check the normal dimensions. Repeat with F11 before quitting so the next launch starts fullscreen. Exit fullscreen and check that it returns to maximized. Try an older config with only fullscreen and window size, plus a config with an invalid maximized value.
+
+### 2026-12-20 · Carry the active input across Pause
+
+The pause menu processes input while the raid is paused. Send the input device to the adaptive HUD before Resume or another menu action runs. Reuse the raid controller tracking so the controller used in Pause also becomes the device checked for disconnects. Change device after a deliberate stick tilt passes the menu threshold.
+
+Open Pause with Escape and resume with controller A. Check for the left-stick hint before sending any raid input. Open Pause with Start and resume with Escape to check the keyboard hint. Check mouse and touch clicks, stick drift, and disconnect after controller Resume. Repeat in the rendered Windows build at 1280×800 and 800×450.
+
+### 2026-12-20 · Keep controller actions in the active window
+
+Use the native window’s focus and minimized state before applying controller buttons to the pause menu. Keep recording up/down stick direction while the game is in the background. This preserves the current selection when the window returns with the stick already tilted.
+
+In a rendered Windows test profile, bring a second native window forward and send simulated controller A, Start, and stick events to Thornlings. Verify the raid clock and selection stay fixed. Restore focus and check that a held stick waits for a fresh tilt and A can resume. Repeat with the game minimized. Steam overlay behavior needs a separate check.
+
+### 2026-12-20 · Explain the checkpoint path from Quit
+
+Build the quit detail from the raid state when Pause opens. Offer the green-exit instruction during an active raid without a save action and describe loss since the checkpoint if there is one. Keep Save and quit and checkpoint file errors in their existing confirmation paths.
+
+Try closing the rendered game with secured loot while away from the exit. Check the guidance and Cancel focus at 800×450, then cancel and return to the exit. Check that Save and quit is offered. Write a checkpoint in the isolated profile, move away, and check the progress warning. Check the ending text after escape and capture.
+
+### 2026-12-20 · Show a controller disconnect alongside a confirmation
+
+Give the controller warning its own label in the pause panel. A disconnect opens Pause during a raid and updates the label when a confirmation is already visible. Clear the label on actual Resume so Cancel can return to Pause with the notice still present.
+
+Open Pause with a simulated controller and open the quit confirmation. Disconnect that device and check the save warning and focus. Cancel, resume with the keyboard, then reopen Pause to check that the old notice has cleared. Repeat with a disconnect during active play and during ordinary Pause.
